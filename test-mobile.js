@@ -207,6 +207,18 @@ test('mobile : dernières lignes sans séquences d\'échappement, sans répétit
   assert.equal(l.split('\n').filter((x) => x === 'ligne propre').length, 1, 'répétitions de suite retirées');
   assert.match(l, /fin$/);
   assert.equal(mobile.dernieresLignes('un\ndeux\ntrois\nquatre\ncinq\nsix', 5).split('\n').length, 5);
+  // Clé privée dont le début est au-dessus de la coupe : masquée jusqu'à sa dernière ligne, même courte.
+  const corps = Array.from({ length: 24 }, (_, i) => `${'MIIEowIBAAKCAQEA'.repeat(4)}${i}`);
+  const pem = ['avant', '-----BEGIN RSA PRIVATE KEY-----', ...corps, 'q7Zx9Pw2Ab==', '-----END RSA PRIVATE KEY-----', 'apres'];
+  const coupe = mobile.dernieresLignes(pem.join('\n'), 4).split('\n');
+  const { MASQUE } = require('./bilan-session');
+  assert.deepEqual(coupe, [MASQUE, MASQUE, MASQUE, 'apres']);
+  // Début de la clé perdu (au-delà du tampon lu) : la fin de clé masque tout ce qui la précède.
+  const sansDebut = mobile.dernieresLignes(pem.slice(20).join('\n'), 6);
+  assert.ok(!sansDebut.includes('q7Zx9Pw2Ab') && !sansDebut.includes('MIIEow'), sansDebut);
+  assert.match(sansDebut, /apres$/);
+  // Le filtre du pied de page ne retire pas un vrai message qui cite « advisor ».
+  assert.equal(mobile.dernieresLignes('● Edit(src/advisor.js)\nAdvisor Tool (experimental) is on and may use more tokens · /advisor\n · esc to interrupt', 10), '● Edit(src/advisor.js)');
 });
 
 test('mobile : dernières lignes d\'une vraie sortie de Claude Code (fixtures) : messages, outils et fins de tour, sans le bruit du spinner', () => {

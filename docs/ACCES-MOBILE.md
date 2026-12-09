@@ -150,10 +150,14 @@ Routes ajoutées au cockpit (`127.0.0.1`, jeton du bureau, `Host`, `Origin`, JSO
      les messages (●), les résultats d'outils (⎿), les options de menu et les fins de tour. Un test le vérifie sur les
      deux vraies sorties de Claude Code capturées (`fixtures/claude-2.1-*.json`). Une ligne de moins de deux lettres
      (un nombre seul, par exemple) est retirée, sauf une option de menu ou un résultat d'outil.
-  4. Le serveur garde les `n` dernières lignes, puis les masque.
+  4. Le serveur masque tout le texte lu, **puis** garde les `n` dernières lignes. Ainsi, un bloc de clé privée dont la
+     ligne `BEGIN` est au-dessus de la coupe reste masqué jusqu'à sa dernière ligne, même courte. Une ligne `END … PRIVATE
+     KEY` sans son `BEGIN` (perdu au-delà des 96 Ko lus) masque tout ce qui la précède. Les deux cas sont testés.
 
   Le rendu reste une lecture du flux, pas un écran émulé : un redessin partiel peut laisser une ligne tronquée. Pour
-  tout voir, il faut le terminal du bureau.
+  tout voir, il faut le terminal du bureau. Le filtre du pied de page ne retient que les formes complètes de Claude
+  Code (« · /advisor » en fin de ligne, « ? for shortcuts »…). Un message qui cite `src/advisor.js` reste donc, mais
+  un message qui reproduirait exactement un pied de page serait retiré.
 
 ## Modèle de menace
 
@@ -220,7 +224,12 @@ Routes ajoutées au cockpit (`127.0.0.1`, jeton du bureau, `Host`, `Origin`, JSO
 ## Vérification visuelle (390 x 844, Chrome headless)
 
 Elle a été faite le 9 décembre 2026, de bout en bout sur la vraie adresse Tailscale du poste, avec des sessions
-simulées.
+simulées, sur l'état du commit `8c46217`.
+
+Les commits suivants ne touchent ni `mobile.html`, ni `mobile.js`, ni `mobile.css`. Ils changent :
+- le message de Paramètres après l'appairage ;
+- le filtre des dernières lignes, couvert par les tests sur les sorties réelles ;
+- l'ordre d'arrêt.
 
 1. Page d'appairage.
 2. Ouverture du lien du code QR : appairé, le fragment est retiré de l'adresse, `document.cookie` est vide (cookie

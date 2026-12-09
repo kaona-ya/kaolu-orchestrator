@@ -128,7 +128,8 @@ const BRUIT = [
   /^\s*[✢✶✻✽*·]?\s*[A-Z][a-z]+(?:ing|ed)…/,
   /thinking with \w+ effort|thought for \d+s\)/,
   /↓\s*[\d.]+k?\s/,
-  /^\s*(?:[❯>]\s*|.*(?:shift\+tab to cycle|for shortcuts|← for agents|· \/effort|\/advisor|esc to interrupt|of your (?:weekly|daily|session|\d+-hour) limit).*)$/,
+  // Pied de page : des formes complètes de Claude Code, pas un mot isolé (un chemin « src/advisor.js » reste).
+  /^\s*(?:[❯>]\s*|.*(?:shift\+tab to cycle|\? for shortcuts|← for agents|· \/effort|· \/advisor\s*$|· esc to interrupt\)?\s*$|of your (?:weekly|daily|session|\d+-hour) limit).*)$/,
   /^\s*⎿?\s*Tip:/,
 ];
 const OPTION_MENU = /^\s*[❯>]?\s*\d+\.\s+\S/;
@@ -148,7 +149,15 @@ function dernieresLignes(tampon, n = LIGNES_DEFAUT) {
     if (!l.trim() || bruit(l) || l === lignes[lignes.length - 1]) continue;
     lignes.push(l);
   }
-  return masquerSecrets(lignes.slice(-n).join('\n'));
+  // Masquer tout le texte lu, puis couper : un bloc de clé privée dont le début est au-dessus de la coupe reste masqué
+  // jusqu'à sa dernière ligne (même courte). Une fin de clé sans son début (coupé par la limite du tampon) masque aussi
+  // tout ce qui la précède.
+  const masquees = masquerSecrets(lignes.join('\n')).split('\n');
+  const finCle = masquees.findIndex((l) => /-----END [A-Z ]*PRIVATE KEY-----/.test(l));
+  if (finCle > 0 && !masquees.slice(0, finCle).some((l) => /-----BEGIN [A-Z ]*PRIVATE KEY-----/.test(l))) {
+    for (let i = 0; i < finCle; i++) masquees[i] = MASQUE;
+  }
+  return masquees.slice(-n).join('\n');
 }
 
 // La vue d'une session pour le téléphone, en liste fermée de champs : ni dossier, ni pid, ni compte, ni tâche, ni id de

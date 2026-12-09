@@ -79,13 +79,14 @@ PB=/usr/libexec/PlistBuddy
 "$PB" -c "Set :CFBundleIconFile orchestrateur.icns" "$PLIST" 2>/dev/null || "$PB" -c "Add :CFBundleIconFile string orchestrateur.icns" "$PLIST"
 "$PB" -c "Delete :CFBundleIconName" "$PLIST" 2>/dev/null || true
 
-# Icône : electron/icone-mac.png (512 px), convertie par les outils du Mac (sips, iconutil).
+# Icône : electron/icone-mac.png (1024 px, grille d'Apple : coins arrondis sur un corps de 824 px centré, comme les autres
+# icônes du Dock ; voir scripts/creer-icones.py), convertie par les outils du Mac (sips, iconutil).
 JEU="$(mktemp -d)/orchestrateur.iconset"
 mkdir -p "$JEU"
 for taille in 16 32 128 256 512; do
   sips -z "$taille" "$taille" "$ICI/electron/icone-mac.png" --out "$JEU/icon_${taille}x${taille}.png" >/dev/null
   double=$((taille * 2))
-  if [ "$double" -le 512 ]; then
+  if [ "$double" -le 1024 ]; then
     sips -z "$double" "$double" "$ICI/electron/icone-mac.png" --out "$JEU/icon_${taille}x${taille}@2x.png" >/dev/null
   fi
 done

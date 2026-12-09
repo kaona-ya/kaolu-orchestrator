@@ -1227,6 +1227,8 @@ test('cloisonnement : 127.0.0.1, jeton et garde-fous sur chaque route d\'exécut
       '/api/orchestrateur-claude/apercu', '/api/orchestrateur-claude/lancer', '/api/orchestrateur-claude/lot', '/api/preferences/langue',
       // Modules du cockpit (Paramètres) : mêmes contrôles.
       '/api/preferences/modules',
+      // (09/12) Mises à jour (Paramètres) : vérifier, installer, redémarrer, mêmes contrôles.
+      '/api/mises-a-jour/verifier', '/api/mises-a-jour/installer', '/api/mises-a-jour/redemarrer',
       // Paramètres : dépôts, comptes, modèles, dépôt de l'orchestrateur, document de coordination, mise de côté.
       '/api/config/depot', '/api/config/depot/supprimer', '/api/config/compte', '/api/config/compte/supprimer', '/api/config/compte/defaut',
       '/api/config/modeles', '/api/config/orchestrateur', '/api/config/docs', '/api/config/mettre-de-cote']);
@@ -1321,7 +1323,7 @@ test('démarrage caché : raccourci wscript, script sans console, aucun processu
   // la fenêtre d'application (navigateur), la console de Claude Code et claude.exe dans cette console.
   // terminaux.js (pseudo-terminaux, taskkill) n'ouvre aucune fenêtre.
   const visiblesPermis = [/spawn\(n\.exe,/, /spawn\(terminal\.exe,/, /spawn\(claude,/];
-  for (const nom of ['serveur.js', 'chantiers.js', 'relais.js', 'noyau.js', 'terminaux.js', 'captures-locales.js', 'config.js']) {
+  for (const nom of ['serveur.js', 'chantiers.js', 'relais.js', 'noyau.js', 'terminaux.js', 'captures-locales.js', 'config.js', 'mises-a-jour.js']) {
     const texte = fs.readFileSync(path.join(__dirname, nom), 'utf8');
     // (`/…/.exec(texte)`, la méthode des expressions régulières, n'est pas child_process.exec.)
     assert.doesNotMatch(texte, /shell:\s*true|(?<![\w.])exec(Sync)?\(|\{[^}]*\bexec\b[^}]*\}\s*=\s*require\('child_process'\)|spawnSync\(|\bfork\(/, nom);
@@ -3419,13 +3421,25 @@ test('langue : dictionnaire anglais complet (HTML statique et chaque tx() des vu
   assert.match(orch, /const statutLisible = \(t, v\) => \(t\.tourFini\(v\) \? 'tour fini'/);
 });
 
-test('langue : sélecteur FR / EN dans la barre du haut, choix persisté par le serveur, vues redessinées', () => {
+test('langue : sélecteur Français / English dans Paramètres (plus dans la barre du haut), choix persisté par le serveur, vues redessinées', () => {
   const html = fs.readFileSync(path.join(__dirname, 'public', 'index.html'), 'utf8');
   assert.match(html, /<html lang="fr">/);
-  assert.match(html, /<div class="kad-seg kad-langue" id="langue" role="radiogroup" aria-label="Langue">/);
-  assert.match(html, /data-langue="fr" lang="fr" aria-checked="true"[^>]*>FR</);
-  assert.match(html, /data-langue="en" lang="en" aria-checked="false"[^>]*>EN</);
+  // (09/12) Barre du haut épurée : ni FR / EN, ni pastille 127.0.0.1 ; le repère #mode n'apparaît qu'en mode essai.
+  const barre = html.slice(html.indexOf('<header class="kad-top">'), html.indexOf('</header>'));
+  assert.doesNotMatch(barre, /data-langue|id="langue"|127\.0\.0\.1/);
+  assert.match(barre, /<span id="mode" class="kad-chip kad-chip--alert" hidden><\/span>/);
+  assert.match(html, /<div class="kad-seg" id="parametres-langue" role="radiogroup" aria-label="Langue de l'interface">/);
+  assert.match(html, /data-langue="fr" lang="fr" aria-checked="true"[^>]*>Français</);
+  assert.match(html, /data-langue="en" lang="en" aria-checked="false"[^>]*>English</);
+  // Adresse locale dans Paramètres : l'hôte de la page (127.0.0.1:<port>), jamais une donnée du serveur.
+  assert.match(html, /<code id="parametres-adresse" data-i18n-non>127\.0\.0\.1<\/code>/);
+  const app = fs.readFileSync(path.join(__dirname, 'public', 'app.js'), 'utf8');
+  assert.match(app, /\$\('parametres-adresse'\)\.textContent = location\.host;/);
+  assert.match(app, /\$\('mode'\)\.hidden = false;/);
+  assert.doesNotMatch(fs.readFileSync(path.join(__dirname, 'public', 'style.css'), 'utf8'), /\.kad-langue|#mode\.kad-chip--accent/);
   const i18n = fs.readFileSync(path.join(__dirname, 'public', 'i18n.js'), 'utf8');
+  assert.match(i18n, /document\.getElementById\('parametres-langue'\)/);
+  assert.doesNotMatch(i18n, /'#langue|getElementById\('langue'\)/);
   assert.match(i18n, /window\.KaonaApi\('\/api\/preferences\/langue', \{ langue \}\)/);
   assert.doesNotMatch(i18n, /localStorage|sessionStorage/, 'le port change à chaque lancement : le serveur garde la langue');
   for (const f of ['app.js', 'orchestrateur-vue.js', 'terminaux-vue.js', 'parametres-vue.js', 'orchestrateur-claude-vue.js']) {
@@ -3624,7 +3638,7 @@ test('audit P1-2 : ACL réelle du dossier des tâches (Windows : protégée, l\'
 });
 
 test('audit P1-3 : aucun programme du système appelé par son seul nom (rundll32, icacls, whoami, taskkill)', () => {
-  for (const f of ['noyau.js', 'serveur.js', 'terminaux.js', 'chantiers.js', 'electron/serveur-local.js', 'electron/main.js']) {
+  for (const f of ['noyau.js', 'serveur.js', 'terminaux.js', 'chantiers.js', 'mises-a-jour.js', 'relance.js', 'electron/serveur-local.js', 'electron/main.js']) {
     const code = fs.readFileSync(path.join(__dirname, f), 'utf8').split(/\r?\n/).filter((l) => !/^\s*\/\//.test(l)).join('\n');
     assert.doesNotMatch(code, /(exe:\s*|execFile(Sync)?\(\s*|spawn\(\s*)['"](rundll32|icacls|whoami|taskkill)(\.exe)?['"]/i, f);
   }
@@ -4227,4 +4241,209 @@ test('paramètres : routes /api/config (jeton, Origin, clés exactes), premier l
   // Les tests n'ont jamais touché le vrai dossier de données de ce poste.
   assert.ok(noyau.DOSSIER_DONNEES.startsWith(RACINE_ESSAI));
   assert.equal(fs.existsSync(VRAI_DOSSIER_DONNEES), VRAI_DOSSIER_EXISTAIT);
+});
+
+// ---------------------------------------------------------------------------
+// (09/12) Paramètres > Mises à jour : git fetch / git pull --ff-only vers origin, dans le serveur local seulement.
+// Dépôts d'essai : un « origin » nu, un clone qui publie, et le clone de l'application. Aucun réseau, jamais le vrai dépôt.
+
+const misesAJourModule = require('./mises-a-jour');
+const relanceModule = require('./relance');
+const GIT_ESSAI_ENV = { ...process.env, GIT_AUTHOR_NAME: 'Essai', GIT_AUTHOR_EMAIL: 'essai@example.invalid', GIT_COMMITTER_NAME: 'Essai', GIT_COMMITTER_EMAIL: 'essai@example.invalid', GIT_TERMINAL_PROMPT: '0' };
+const SANS_GIT = spawnSync('git', ['--version'], { windowsHide: true }).status !== 0;
+
+function gitEssai(dossier, ...args) {
+  const r = spawnSync('git', ['-C', dossier, '-c', 'commit.gpgsign=false', '-c', 'core.autocrlf=false', ...args], { windowsHide: true, encoding: 'utf8', env: GIT_ESSAI_ENV });
+  if (r.status !== 0) throw new Error(`git ${args.join(' ')} : ${r.stderr}`);
+  return r.stdout.trim();
+}
+
+function depotsMiseAJour() {
+  const racine = fs.mkdtempSync(path.join(RACINE_ESSAI, 'maj-'));
+  const origine = path.join(racine, 'origine.git');
+  const auteur = path.join(racine, 'auteur');
+  const app = path.join(racine, 'app');
+  spawnSync('git', ['init', '-q', '--bare', '-b', 'main', origine], { windowsHide: true });
+  spawnSync('git', ['clone', '-q', origine, auteur], { windowsHide: true, env: GIT_ESSAI_ENV });
+  gitEssai(auteur, 'switch', '-q', '-c', 'main');
+  const publier = (fichiers, sujet) => {
+    for (const [f, contenu] of Object.entries(fichiers)) fs.writeFileSync(path.join(auteur, f), contenu);
+    gitEssai(auteur, 'add', '-A');
+    gitEssai(auteur, 'commit', '-q', '-m', sujet);
+    gitEssai(auteur, 'push', '-q', 'origin', 'main');
+  };
+  publier({ 'package.json': '{ "version": "1.0.0" }\n', 'package-lock.json': '{ "v": 1 }\n', 'icone.ico': 'a' }, 'premier dépôt');
+  spawnSync('git', ['clone', '-q', origine, app], { windowsHide: true, env: GIT_ESSAI_ENV });
+  return { racine, origine, auteur, app, publier };
+}
+
+test('mises à jour : vérifier (fetch origin), refus propres (fichiers modifiés, avance locale, tête détachée), installer en avance rapide, npm ci seulement si package-lock.json change', { skip: SANS_GIT }, async () => {
+  const d = depotsMiseAJour();
+  const journalMaj = [];
+  const maj = misesAJourModule.creerMisesAJour({ dossier: d.app, journal: (l) => journalMaj.push(l) });
+  let v = await maj.etat();
+  assert.equal(v.version, '1.0.0');
+  assert.equal(v.branche, 'main');
+  assert.equal(v.amont, 'origin/main');
+  assert.equal(v.propre, true);
+  assert.match(v.commit, /^[0-9a-f]{7}$/);
+  v = await maj.verifier();
+  assert.equal(v.verifie, true);
+  assert.equal(v.disponible, false);
+  assert.equal(v.retard, 0);
+
+  // Une nouvelle version sur origin : la vérification la voit, sans rien changer au dossier.
+  d.publier({ 'package.json': '{ "version": "1.1.0" }\n', 'package-lock.json': '{ "v": 2 }\n' }, 'feat : une nouveauté');
+  const tete = gitEssai(d.app, 'rev-parse', 'HEAD');
+  v = await maj.verifier();
+  assert.equal(v.disponible, true);
+  assert.equal(v.retard, 1);
+  assert.equal(v.distant.version, '1.1.0');
+  assert.deepEqual(v.nouveautes, ['feat : une nouveauté']);
+  assert.equal(v.installable, true);
+  assert.equal(gitEssai(d.app, 'rev-parse', 'HEAD'), tete, 'vérifier ne change rien');
+
+  // Fichier suivi modifié : la vérification se fait, l'installation est refusée, rien ne bouge.
+  fs.writeFileSync(path.join(d.app, 'icone.ico'), 'modifié à la main');
+  v = await maj.verifier();
+  assert.equal(v.installable, false);
+  assert.match(v.obstacle, /1 fichier suivi modifié/);
+  await assert.rejects(maj.installer(), (e) => e.statut === 409 && /fichier suivi modifié/.test(e.message));
+  assert.equal(gitEssai(d.app, 'rev-parse', 'HEAD'), tete);
+  gitEssai(d.app, 'checkout', '--', 'icone.ico');
+  // Un fichier non suivi ne bloque pas.
+  fs.writeFileSync(path.join(d.app, 'note-perso.txt'), 'x');
+
+  // Mode essai : ni réseau ni changement.
+  const essaiMaj = misesAJourModule.creerMisesAJour({ dossier: d.app, essai: true });
+  assert.equal((await essaiMaj.verifier()).verifie, false);
+  assert.equal((await essaiMaj.installer()).installe, false);
+  assert.equal(gitEssai(d.app, 'rev-parse', 'HEAD'), tete);
+
+  // Installation : avance rapide, package-lock.json changé -> npm ci à la relance ; icône inchangée -> pas de raccourci.
+  v = await maj.installer();
+  assert.equal(v.installe, true);
+  assert.equal(v.version, '1.1.0');
+  assert.deepEqual({ npmCi: v.installee.npmCi, raccourci: v.installee.raccourci }, { npmCi: true, raccourci: false });
+  assert.equal(gitEssai(d.app, 'rev-parse', 'HEAD'), gitEssai(d.auteur, 'rev-parse', 'HEAD'));
+  assert.equal((await maj.installer()).installe, false, 'déjà à jour');
+
+  // Icône changée seule : raccourci à refaire, pas de npm ci.
+  d.publier({ 'icone.ico': 'b' }, 'icône arrondie');
+  v = await maj.installer();
+  assert.deepEqual({ npmCi: v.installee.npmCi, raccourci: v.installee.raccourci }, { npmCi: false, raccourci: true });
+
+  // Commit local en avance et nouveauté sur origin : avance rapide impossible, refus sans rien changer.
+  fs.writeFileSync(path.join(d.app, 'local.txt'), 'x');
+  gitEssai(d.app, 'add', 'local.txt');
+  gitEssai(d.app, 'commit', '-q', '-m', 'local');
+  d.publier({ 'package.json': '{ "version": "1.2.0" }\n' }, 'version 1.2.0');
+  const avantRefus = gitEssai(d.app, 'rev-parse', 'HEAD');
+  v = await maj.verifier();
+  assert.equal(v.installable, false);
+  await assert.rejects(maj.installer(), (e) => e.statut === 409 && /avance rapide impossible/.test(e.message));
+  assert.equal(gitEssai(d.app, 'rev-parse', 'HEAD'), avantRefus);
+
+  // Tête détachée, puis branche sans amont : refus propres.
+  gitEssai(d.app, 'switch', '-q', '--detach', 'HEAD');
+  await assert.rejects(maj.verifier(), (e) => e.statut === 409 && /tête du dépôt est détachée/.test(e.message));
+  gitEssai(d.app, 'switch', '-q', '-c', 'perso');
+  await assert.rejects(maj.installer(), (e) => e.statut === 409 && /ne suit pas origin\/perso/.test(e.message));
+  // Pas un clone Git.
+  const nu = fs.mkdtempSync(path.join(d.racine, 'nu-'));
+  fs.writeFileSync(path.join(nu, 'package.json'), '{ "version": "2.0.0" }');
+  const sansGit = misesAJourModule.creerMisesAJour({ dossier: nu });
+  const etatNu = await sansGit.etat();
+  assert.deepEqual([etatNu.depot, etatNu.version], [false, '2.0.0']);
+  await assert.rejects(sansGit.installer(), /pas un clone Git/);
+  assert.ok(journalMaj.some((l) => /installé : [0-9a-f]{7} -> [0-9a-f]{7}, npm ci à la relance/.test(l)));
+});
+
+test('mises à jour : seulement git (chemin absolu, sans shell, sans invite) vers « origin » ; jamais push, clone, reset, ni adresse', () => {
+  const code = fs.readFileSync(path.join(__dirname, 'mises-a-jour.js'), 'utf8');
+  const sans = code.split(/\r?\n/).filter((l) => !/^\s*\/\//.test(l)).join('\n');
+  assert.match(sans, /const DISTANT = 'origin';/);
+  assert.match(sans, /'fetch', '--quiet', '--no-tags', '--no-recurse-submodules', DISTANT, v\.branche/);
+  assert.match(sans, /'pull', '--ff-only', '--no-edit', '--no-tags', '--no-recurse-submodules', DISTANT, v\.branche/);
+  assert.doesNotMatch(sans, /'(push|clone|reset|checkout|switch|remote|config|merge|rebase|stash|clean)'|https?:\/\/|shell:\s*true/);
+  assert.match(sans, /GIT_TERMINAL_PROMPT: '0'/);
+  assert.match(sans, /trouverGit/);
+  // La page ne joint jamais le réseau : elle demande au serveur, par KaonaApi, sur un clic.
+  const app = fs.readFileSync(path.join(__dirname, 'public', 'app.js'), 'utf8');
+  for (const route of ['/api/mises-a-jour/verifier', '/api/mises-a-jour/installer', '/api/mises-a-jour/redemarrer']) assert.ok(app.includes(`'${route}'`), route);
+  assert.doesNotMatch(app, /\bfetch\(\s*['"`]https?:/);
+  // Ouvrir Paramètres ne lit que l'état local (GET), jamais « vérifier ».
+  const ouvrir = app.slice(app.indexOf('async function ouvrirParametres'), app.indexOf('function fermerParametres'));
+  assert.match(ouvrir, /lireMisesAJour\(\);/);
+  assert.doesNotMatch(ouvrir, /verifier/);
+});
+
+test('mises à jour : routes du serveur (état local, vérifier, installer, redémarrer avec le garde-fou des terminaux), mode essai inerte', { skip: SANS_GIT }, async () => {
+  const d = depotsMiseAJour();
+  const relances = [];
+  let arrets = 0;
+  const s = await demarrer({ essai: false, ouvrirNavigateur: false, journal: () => {}, dossierApplication: d.app, relancer: (o) => relances.push(o), quitter: () => { arrets++; } });
+  try {
+    const lire = (chemin) => requete(s.port, { chemin, entetes: { Host: `127.0.0.1:${s.port}`, 'X-Lanceur-Jeton': s.jeton } });
+    let r = await lire('/api/mises-a-jour');
+    assert.equal(r.statut, 200, r.texte);
+    const v = JSON.parse(r.texte);
+    assert.deepEqual([v.version, v.branche, v.relance, v.essai], ['1.0.0', 'main', true, false]);
+    assert.equal((await requete(s.port, { chemin: '/api/mises-a-jour', entetes: { Host: `127.0.0.1:${s.port}` } })).statut, 403, 'jeton exigé');
+    assert.equal((await poster(s, '/api/mises-a-jour/verifier', { url: 'https://example.com/x.git' })).statut, 400, 'clés exactes : jamais d\'adresse');
+    assert.equal((await poster(s, '/api/mises-a-jour/verifier', {}, { ...bonsEntetes(s), Origin: 'http://127.0.0.1:1' })).statut, 403);
+    d.publier({ 'package.json': '{ "version": "1.0.1" }\n', 'package-lock.json': '{ "v": 3 }\n' }, 'correctif');
+    r = await poster(s, '/api/mises-a-jour/verifier', {});
+    assert.equal(r.statut, 200, r.texte);
+    assert.equal(JSON.parse(r.texte).disponible, true);
+    r = await poster(s, '/api/mises-a-jour/installer', {});
+    assert.equal(r.statut, 200, r.texte);
+    assert.equal(JSON.parse(r.texte).version, '1.0.1');
+    assert.equal((await poster(s, '/api/mises-a-jour/redemarrer', { arreterTerminaux: false })).statut, 400);
+    r = await poster(s, '/api/mises-a-jour/redemarrer', {});
+    assert.equal(r.statut, 200, r.texte);
+    await attendreQue(() => arrets === 1, 5000, 'arrêt après redémarrage');
+    assert.deepEqual(relances, [{ npmCi: true, raccourci: false }]);
+  } finally {
+    s.serveur.close();
+  }
+  // Mode essai : état lisible, rien ne part, aucun redémarrage.
+  const e = await demarrer({ essai: true, ouvrirNavigateur: false, journal: () => {}, dossierApplication: d.app, relancer: () => { throw new Error('jamais en essai'); }, quitter: () => { throw new Error('jamais en essai'); } });
+  try {
+    const avant = gitEssai(d.app, 'rev-parse', 'HEAD');
+    d.publier({ 'package.json': '{ "version": "1.0.2" }\n' }, 'encore');
+    assert.equal(JSON.parse((await poster(e, '/api/mises-a-jour/verifier', {})).texte).verifie, false);
+    assert.equal(JSON.parse((await poster(e, '/api/mises-a-jour/installer', {})).texte).installe, false);
+    assert.equal(JSON.parse((await poster(e, '/api/mises-a-jour/redemarrer', {})).texte).redemarrage, false);
+    assert.equal(gitEssai(d.app, 'rev-parse', 'HEAD'), avant);
+  } finally {
+    e.serveur.close();
+  }
+  // Sans relance possible (mode console) : refus clair.
+  const c = await demarrer({ essai: false, ouvrirNavigateur: false, journal: () => {}, dossierApplication: d.app, quitter: () => { throw new Error('jamais'); } });
+  try {
+    const r = await poster(c, '/api/mises-a-jour/redemarrer', {});
+    assert.equal(r.statut, 409);
+    assert.match(JSON.parse(r.texte).erreur, /redémarrage automatique indisponible/);
+  } finally {
+    c.serveur.close();
+  }
+});
+
+test('relance après mise à jour : arguments en liste fermée, npm par chemin absolu, aucun shell', () => {
+  assert.deepEqual(relanceModule.lireArguments(['--attendre', '123', '--attendre', '456', '--npm-ci', '--mode', 'bureau']), { attendre: [123, 456], npmCi: true, raccourci: false, mode: 'bureau' });
+  const args = relanceModule.argumentsRelance({ pids: [7, 8], npmCi: false, raccourci: true, mode: 'fenetre' });
+  assert.equal(args[0], path.join(__dirname, 'relance.js'));
+  assert.deepEqual(relanceModule.lireArguments(args.slice(1)), { attendre: [7, 8], npmCi: false, raccourci: true, mode: 'fenetre' });
+  for (const mauvais of [[], ['--mode', 'bureau'], ['--attendre', '1'], ['--attendre', '0', '--mode', 'bureau'], ['--attendre', '-1', '--mode', 'bureau'],
+    ['--attendre', '1', '--mode', 'shell'], ['--attendre', '1', '--mode', 'bureau', '--exec', 'calc'], ['--attendre', '1', '--attendre', '2', '--attendre', '3', '--mode', 'bureau']]) {
+    assert.throws(() => relanceModule.lireArguments(mauvais), Error, mauvais.join(' '));
+  }
+  const win = 'C:\\Program Files\\nodejs\\node.exe';
+  const npmWin = path.join(path.dirname(win), 'node_modules', 'npm', 'bin', 'npm-cli.js');
+  assert.equal(relanceModule.trouverNpmCli(win, (c) => c === npmWin), npmWin);
+  assert.equal(relanceModule.trouverNpmCli(win, () => false), null);
+  const code = fs.readFileSync(path.join(__dirname, 'relance.js'), 'utf8');
+  assert.doesNotMatch(code, /shell:\s*true|(?<![\w.])exec(Sync)?\(|spawnSync\(|\bfork\(|https?:\/\//);
+  assert.match(code, /lancer\(process\.execPath, \[npm, 'ci'/);
 });

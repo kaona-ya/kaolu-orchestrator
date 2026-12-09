@@ -1,4 +1,30 @@
-# Kaona Orchestrator
+<p align="center">
+  <img src="public/icone.png" alt="Kaona Orchestrator" width="112" height="112">
+</p>
+
+<h1 align="center">Kaona Orchestrator</h1>
+
+<p align="center">
+  Run several Claude Code sessions side by side, planned by a web orchestrator. Local only.
+</p>
+
+<p align="center">
+  <img alt="Windows | macOS" src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS-2b2b2b?style=flat-square">
+  <img alt="Node.js 22.12+" src="https://img.shields.io/badge/node-%E2%89%A5%2022.12-2b2b2b?style=flat-square">
+  <img alt="Electron 45" src="https://img.shields.io/badge/electron-45-2b2b2b?style=flat-square">
+  <img alt="Local server on 127.0.0.1" src="https://img.shields.io/badge/server-127.0.0.1%20only-2b2b2b?style=flat-square">
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-2b2b2b?style=flat-square"></a>
+</p>
+
+| Home: review the batch, then launch | Tasks: orders and repositories |
+| --- | --- |
+| ![Home tab with three task cards to review](docs/screenshots/home.png) | ![Tasks tab with personal orders and repository status](docs/screenshots/tasks.png) |
+| **Settings: repositories and accounts** | **Settings: updates** |
+| ![Settings dialog with repositories and Claude Code accounts](docs/screenshots/settings.png) | ![Settings, Updates section with a new version found on origin](docs/screenshots/updates.png) |
+
+<sub>Screenshots taken with demo data only: fictional repositories, accounts and orders.</sub>
+
+---
 
 A local desktop cockpit (Windows and macOS) for running several **Claude Code CLI** sessions side by side, with a
 **web orchestrator** (Gemini Web by default, any https chat works) that plans the work as small tasks you review and
@@ -72,7 +98,8 @@ Nothing has to be edited by hand. On the first launch **Settings** opens by itse
    - The app never runs that command and never reads anything from the account folder.
 4. **Models**: `opus`, `sonnet` and `haiku` are built in. You can add a custom model alias that your account can use;
    it is passed to `claude --model`.
-5. **Language**: FR / EN. It switches live and is also available in the top bar.
+5. **Language**: Français / English. It switches live. The same section shows the **local address**
+   (`127.0.0.1:<port>`, a new port at each launch, this computer only).
 6. **Web orchestrator address**: `https://` only. The default is <https://gemini.google.com/app>. A Gem's URL works too.
 7. **Optional modules**: *Coordination document* (off by default) shows a Markdown file of your choice in the *Tasks*
    tab and gives a filtered summary to the orchestrators.
@@ -91,6 +118,22 @@ Nothing has to be edited by hand. On the first launch **Settings** opens by itse
 5. **Claude Orchestrator** (optional) runs a *read-only* Claude Code session in plan mode with `Read`, `Grep` and
    `Glob` only. It proposes a batch the same way.
 
+## Updates
+
+**Settings → Updates** shows the current version and commit, with three buttons:
+
+- **Check for updates**: the local server runs `git fetch origin <branch>` and lists what's new. Nothing in the
+  folder changes.
+- **Install update**: `git pull --ff-only origin <branch>`. It refuses cleanly when tracked files are modified, when
+  you have local commits (no fast-forward possible), on a detached HEAD, or when the branch doesn't track `origin`.
+- **Restart**: the app closes and opens again. If built-in terminals are running, a second click is required and says
+  how many will be stopped. After the app exits, `npm ci` runs **only if `package-lock.json` changed**, and the
+  Windows shortcut or the macOS app is rebuilt **only if the icon changed** (and only if you had created one).
+
+All of this runs in the local Node server, only on your click, and only towards the `origin` remote of the folder you
+cloned. The Electron window itself never makes a network request. In browser mode started from a console
+(`npm run browser`), restart the cockpit yourself after an update.
+
 ## Where your data lives
 
 | | |
@@ -103,7 +146,7 @@ That folder holds the following, and **nothing from it is ever inside the Git re
 - `config.json` (repositories, accounts, language, address, modules);
 - personal orders (`ordres.json`);
 - pasted screenshots (`captures/`);
-- one-time task files and logs (`taches/`, with `lanceur.log` and `bureau.log`);
+- one-time task files and logs (`taches/`, with `lanceur.log`, `bureau.log` and `mise-a-jour.log`);
 - the Electron profile.
 
 The folder is restricted to you: an explicit ACL for you and SYSTEM on Windows, mode `0700` on macOS.
@@ -130,8 +173,9 @@ If `config.json` becomes invalid, Settings says why and refuses to overwrite it.
   - A second session in a repository that already has one requires a worktree.
 - **What leaves the machine.** Summaries copied for the web orchestrator go through a secret filter (tokens, keys,
   passwords, private addresses).
-- **What the repository contains.** No telemetry and no network calls of its own. The only outside page is the web
-  orchestrator, which you open yourself.
+- **What the repository contains.** No telemetry. The only outside page is the web orchestrator, which you open
+  yourself. The only network call of its own is *Settings → Updates*, on your click: `git fetch` / `git pull
+  --ff-only` towards the `origin` remote, run by the local server (never by the window).
 
 ## Tests
 
@@ -157,6 +201,12 @@ npm test
     (`/opt/homebrew/bin`, `/usr/local/bin`), npm global in `~/.npm-global`, Volta, or nvm.
   - Settings shows the exact folders searched when `claude` isn't found.
 - **Logs**: `taches/lanceur.log` (server) and `taches/bureau.log` (desktop app), in the data folder above.
+
+## App icon
+
+`assets/icone-source.png` (1024 px) is the source. `python scripts/creer-icones.py` (Pillow) rebuilds `icone.ico`
+(Windows, 16 to 256 px), `public/icone.png` (favicon and top bar) and `electron/icone-mac.png` (macOS: an 824 px body
+on a 1024 px canvas, like other Dock icons), with the same rounded mask as the other Kaona apps.
 
 ## License
 
@@ -210,7 +260,8 @@ lances d'un clic.
   - Le compte par défaut (`~/.claude`) est toujours là.
   - Un compte de plus, c'est un nom de dossier (`.claude-<nom>`, via `CLAUDE_CONFIG_DIR`).
   - Copie la **commande de connexion** affichée, lance-la une fois dans un terminal, puis `/login` dans Claude Code.
-- **Langue FR / EN** : appliquée tout de suite.
+- **Langue Français / English** : appliquée tout de suite. La même section montre l'**adresse locale**
+  (`127.0.0.1:<port>`, ce poste seulement).
 - **Adresse de l'orchestrateur Web** : https seulement.
 - **Modules** : le document de coordination est éteint par défaut.
 - **Guide Gemini Web** : *Copier le prompt d'amorçage Gemini*, puis colle-le dans une **nouvelle** conversation.
@@ -221,6 +272,21 @@ lances d'un clic.
 2. Copie la réponse, puis clique sur **Importer depuis le presse-papiers**. Relis les cartes.
 3. Lance une carte, ou **Tout lancer**. Chaque session s'ouvre dans un terminal intégré.
 4. **Copier le bilan complet**, puis colle-le au chat. Il répond par le texte à taper, `FERMER`, ou des actions locales.
+
+### Mises à jour
+
+**Paramètres → Mises à jour** montre la version et le commit, avec trois boutons :
+
+- **Vérifier les mises à jour** : `git fetch origin <branche>`, puis la liste des nouveautés. Rien ne change dans le
+  dossier.
+- **Installer la mise à jour** : `git pull --ff-only origin <branche>`. Refus propre si des fichiers suivis sont
+  modifiés, s'il y a des commits locaux, sur une tête détachée, ou si la branche ne suit pas `origin`.
+- **Redémarrer** : l'application se ferme et se rouvre. Avec des terminaux intégrés actifs, un second clic est demandé
+  et dit combien seront arrêtés. `npm ci` ne repasse que si `package-lock.json` a changé ; le raccourci Windows ou
+  l'application du Mac n'est refait que si l'icône a changé.
+
+Tout passe par le serveur Node local, seulement sur ton clic, et seulement vers le dépôt `origin`. La fenêtre Electron
+ne fait aucune requête réseau.
 
 ### Données
 

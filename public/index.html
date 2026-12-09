@@ -29,12 +29,9 @@
       </nav>
     </div>
     <div class="kad-top__actions">
-      <span id="mode" class="kad-chip kad-chip--accent" title="Le cockpit n'écoute que sur ce poste">127.0.0.1</span>
-      <div class="kad-seg kad-langue" id="langue" role="radiogroup" aria-label="Langue">
-        <button type="button" role="radio" data-langue="fr" lang="fr" aria-checked="true" title="Français" data-i18n-non>FR</button>
-        <button type="button" role="radio" data-langue="en" lang="en" aria-checked="false" tabindex="-1" title="English" data-i18n-non>EN</button>
-      </div>
-      <button type="button" class="kad-btn kad-btn--ghost" id="parametres" aria-haspopup="dialog" aria-controls="parametres-dialogue" title="Dépôts, comptes Claude Code, modèles, langue, adresse de Gemini Web, modules et guide">Paramètres</button>
+      <!-- Barre épurée (09/12) : la langue et l'adresse locale sont dans Paramètres ; ce repère n'apparaît qu'en mode essai. -->
+      <span id="mode" class="kad-chip kad-chip--alert" hidden></span>
+      <button type="button" class="kad-btn kad-btn--ghost" id="parametres" aria-haspopup="dialog" aria-controls="parametres-dialogue" title="Dépôts, comptes Claude Code, modèles, langue, adresse locale, Gemini Web, modules et mises à jour">Paramètres</button>
       <button type="button" class="kad-btn kad-btn--ghost" id="actualiser" title="Relit la configuration (dépôts, comptes, modèles), les ordres perso, l'état Git des dépôts, le document de coordination et les sessions">Actualiser</button>
       <button type="button" class="kad-btn kad-btn--ghost" id="quitter" title="Arrête le serveur local du cockpit">Quitter</button>
     </div>
@@ -517,7 +514,12 @@
         <button type="button" role="radio" data-langue="fr" lang="fr" aria-checked="true" data-i18n-non>Français</button>
         <button type="button" role="radio" data-langue="en" lang="en" aria-checked="false" tabindex="-1" data-i18n-non>English</button>
       </div>
-      <p class="aide">Même choix que le raccourci FR / EN de la barre du haut, appliqué tout de suite. Les bilans et les questions copiés pour Gemini restent en français ; le prompt d'amorçage suit cette langue.</p>
+      <p class="aide">Appliquée tout de suite et gardée sur ce poste. Les bilans et les questions copiés pour Gemini restent en français ; le prompt d'amorçage suit cette langue.</p>
+    </section>
+    <section class="parametres-section">
+      <h3>Adresse locale</h3>
+      <p class="parametres-adresse"><code id="parametres-adresse" data-i18n-non>127.0.0.1</code> <span class="kad-chip kad-chip--accent">ce poste seulement</span></p>
+      <p class="aide">Le cockpit n'écoute que sur ce poste (127.0.0.1), sur un port choisi à chaque lancement. Rien n'est joignable depuis le réseau.</p>
     </section>
     <section class="parametres-section">
       <h3>Orchestrateur Web</h3>
@@ -545,6 +547,23 @@
     <section class="parametres-section">
       <h3>Gemini Web</h3>
       <button type="button" id="parametres-guide" class="kad-btn">Guide Gemini Web</button>
+    </section>
+    <!-- Mises à jour (09/12) : tout passe par le serveur local (git fetch / git pull --ff-only vers origin, mises-a-jour.js) ;
+         la page ne joint jamais le réseau. Vérifier et installer seulement sur un clic. -->
+    <section class="parametres-section" id="maj">
+      <div class="kad-block__head">
+        <h3>Mises à jour</h3>
+        <span class="kad-chip kad-chip--subtle" id="maj-version" data-i18n-non></span>
+      </div>
+      <p class="aide" id="maj-etat"></p>
+      <div class="ligne">
+        <button type="button" id="maj-verifier" class="kad-btn">Vérifier les mises à jour</button>
+        <button type="button" id="maj-installer" class="kad-btn kad-btn--primary" disabled>Installer la mise à jour</button>
+        <button type="button" id="maj-redemarrer" class="kad-btn" hidden>Redémarrer</button>
+      </div>
+      <ul id="maj-nouveautes" class="maj-nouveautes" hidden></ul>
+      <p id="maj-message" class="message" role="status"></p>
+      <p class="aide">Le dossier de l'application est un clone Git : la mise à jour avance sa branche sur celle du dépôt <code>origin</code>, en avance rapide seulement, et refuse si des fichiers suivis sont modifiés. <code>npm ci</code> ne repasse que si <code>package-lock.json</code> change, au redémarrage. Aucune requête ne part de cette fenêtre : le serveur local fait tout, et seulement sur ton clic.</p>
     </section>
     <p id="parametres-message" class="message" role="status"></p>
   </dialog>

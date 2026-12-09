@@ -162,8 +162,9 @@
   // ---------------------------------------------------------------------------
   // Langue de la page
 
+  // (09/12) Le choix de langue vit dans Paramètres (#parametres-langue) : la barre du haut n'a plus de FR / EN.
   function marquerChoix() {
-    for (const b of document.querySelectorAll('#langue button')) {
+    for (const b of document.querySelectorAll('#parametres-langue button')) {
       const oui = b.dataset.langue === langue;
       b.setAttribute('aria-checked', String(oui));
       b.tabIndex = oui ? 0 : -1;
@@ -199,7 +200,7 @@
   }
 
   function brancher() {
-    const choix = document.getElementById('langue');
+    const choix = document.getElementById('parametres-langue');
     if (!choix) return;
     for (const b of choix.querySelectorAll('button')) b.addEventListener('click', () => changer(b.dataset.langue));
     choix.addEventListener('keydown', (ev) => {

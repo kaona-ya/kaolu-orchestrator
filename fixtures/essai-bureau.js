@@ -134,8 +134,8 @@ app.whenReady().then(async () => {
       fs.writeFileSync(path.join(captures, nom), (await wc.capturePage()).toPNG());
     };
     await capturer('cockpit-fr.png');
-    // Bascule vers l'anglais par le sélecteur de la barre du haut.
-    await wc.executeJavaScript("document.querySelector('#langue button[data-langue=\"en\"]').click()");
+    // Bascule vers l'anglais par le sélecteur de Paramètres (la barre du haut n'en a plus, 09/12).
+    await wc.executeJavaScript("document.querySelector('#parametres-langue button[data-langue=\"en\"]').click()");
     await pause(800);
     r.anglais = await etatLangue();
     r.titreFenetreEn = fenetre.getTitle();
@@ -166,7 +166,7 @@ app.whenReady().then(async () => {
     const effortsCarte = () => wc.executeJavaScript("[...document.querySelectorAll('#cartes .carte .kad-seg[data-reglage=\"effort\"] button')].map((b) => b.textContent)");
     r.effortsAvant = await effortsCarte();
     // Retour au français.
-    await wc.executeJavaScript("document.querySelector('#langue button[data-langue=\"fr\"]').click()");
+    await wc.executeJavaScript("document.querySelector('#parametres-langue button[data-langue=\"fr\"]').click()");
     await pause(800);
     r.francais = await etatLangue();
     r.effortsApres = await effortsCarte();
@@ -220,7 +220,7 @@ app.whenReady().then(async () => {
     await pause(1500);
     // Témoin : le même relevé, page en français, trouve bien du français.
     r.temoinFrancais = (await releverFrancais()).length;
-    await wc.executeJavaScript("document.querySelector('#langue button[data-langue=\"en\"]').click()");
+    await wc.executeJavaScript("document.querySelector('#parametres-langue button[data-langue=\"en\"]').click()");
     await pause(800);
     await wc.executeJavaScript("document.getElementById('prompt').value = 'Objectif : carte de relevé.'; document.getElementById('preparer').click(); document.getElementById('orch-claude-ouvrir').click(); document.getElementById('ordre-local').open = true");
     await pause(2000);

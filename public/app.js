@@ -1220,7 +1220,7 @@
     brancherCompteLot();
     if (r.essai) {
       $('mode').textContent = tx('mode essai : rien ne sera lancé');
-      $('mode').className = 'kad-chip kad-chip--alert';
+      $('mode').hidden = false;
     }
     modeEssai = Boolean(r.essai);
   }
@@ -1263,8 +1263,128 @@
 
   // ---------------------------------------------------------------------------
   // Paramètres : dépôts, comptes, modèles, Orchestrateur Claude et document de coordination (parametres-vue.js), puis
-  // langue (même état que le raccourci FR / EN de la barre), adresse de Gemini Web (mêmes vérifications que le bouton ✎
-  // de l'Accueil), module « Document de coordination » et guide Gemini Web (ici).
+  // langue (branchée par i18n.js), adresse locale, adresse de Gemini Web (mêmes vérifications que le bouton ✎ de
+  // l'Accueil), module « Document de coordination », guide Gemini Web et mises à jour (ici).
+
+  // (09/12) Mises à jour : le serveur local fait tout (git fetch / git pull --ff-only vers origin, mises-a-jour.js) ; la
+  // page ne fait que demander, sur un clic. Redémarrer : même garde-fou que « Quitter » (second clic, terminaux comptés).
+  let maj = null;
+  let majOccupe = false;
+  let confirmationRedemarrer = null;
+  let actifsRedemarrer = 0;
+
+  function messageMaj(texte, ko = false) {
+    message(texte, ko, 'maj-message');
+  }
+
+  function texteEtatMaj(v) {
+    if (!v) return '';
+    if (v.essai) return tx('Mode essai : ni vérification ni installation.');
+    if (!v.depot) return tx("Ce dossier n'est pas un clone Git : pour mettre à jour, télécharge à nouveau l'application.");
+    if (v.installee) {
+      return v.installee.npmCi
+        ? tx('Mise à jour installée ({de} → {vers}). Redémarre pour l\'appliquer : les dépendances seront réinstallées (npm ci).', { de: v.installee.de, vers: v.installee.vers })
+        : tx('Mise à jour installée ({de} → {vers}). Redémarre pour l\'appliquer.', { de: v.installee.de, vers: v.installee.vers });
+    }
+    if (v.verifie && v.disponible) {
+      const t = tx('Nouvelle version sur origin : {version} ({n} {n|commit|commits} de plus).', { version: v.distant.version || v.distant.commit, n: v.retard });
+      return v.obstacle ? `${t} ${tx('Installation impossible : {raison}', { raison: v.obstacle })}` : t;
+    }
+    if (v.verifie) return v.avance ? tx('Rien de nouveau sur origin ({n} {n|commit local|commits locaux} en avance).', { n: v.avance }) : tx('À jour : rien de plus récent sur origin.');
+    if (!v.branche) return tx('Tête détachée : reviens sur une branche pour mettre à jour.');
+    return tx('Branche {branche} ({date}). Rien ne part sans ton clic sur « Vérifier ».', { branche: v.branche, date: v.date || '?' });
+  }
+
+  function afficherMisesAJour() {
+    const v = maj;
+    $('maj-version').textContent = v && v.version ? `v${v.version}${v.commit ? ` · ${v.commit}` : ''}` : '';
+    $('maj-etat').textContent = texteEtatMaj(v);
+    const bloque = majOccupe || !v || v.essai || !v.depot;
+    $('maj-verifier').disabled = bloque;
+    $('maj-installer').disabled = bloque || !v.installable || Boolean(v.installee);
+    $('maj-redemarrer').hidden = !(v && v.installee);
+    if (!confirmationRedemarrer) $('maj-redemarrer').textContent = tx('Redémarrer');
+    const liste = $('maj-nouveautes');
+    liste.replaceChildren();
+    const nouveautes = v && v.verifie && v.disponible && !v.installee ? v.nouveautes || [] : [];
+    for (const n of nouveautes) {
+      const li = document.createElement('li');
+      li.textContent = n;
+      liste.append(li);
+    }
+    liste.hidden = !nouveautes.length;
+  }
+
+  async function lireMisesAJour() {
+    try {
+      const r = await api('/api/mises-a-jour');
+      // Une vérification déjà faite sur le même commit reste affichée.
+      maj = { ...(maj && maj.verifie && maj.commit === r.commit ? maj : {}), ...r };
+    } catch (e) {
+      messageMaj(tx('État des mises à jour illisible : {raison}', { raison: e.message }), true);
+    }
+    afficherMisesAJour();
+  }
+
+  async function demanderMaj(route, attente, reussite) {
+    majOccupe = true;
+    afficherMisesAJour();
+    messageMaj(attente);
+    try {
+      maj = await api(route, {});
+      messageMaj(reussite(maj));
+    } catch (e) {
+      messageMaj(tx('Refusé : {raison}', { raison: e.message }), true);
+    } finally {
+      majOccupe = false;
+      afficherMisesAJour();
+    }
+  }
+
+  async function redemarrer() {
+    const bouton = $('maj-redemarrer');
+    if (!maj || !maj.relance) return messageMaj(tx('Redémarrage automatique indisponible dans ce mode : quitte le cockpit, puis relance-le.'), true);
+    if (!confirmationRedemarrer) {
+      actifsRedemarrer = terminaux.nbVivantes();
+      bouton.textContent = actifsRedemarrer
+        ? tx('Arrêter {n} {n|terminal|terminaux} et redémarrer', { n: actifsRedemarrer })
+        : tx('Confirmer le redémarrage');
+      confirmationRedemarrer = setTimeout(() => { bouton.textContent = tx('Redémarrer'); confirmationRedemarrer = null; }, actifsRedemarrer ? 6000 : 4000);
+      return;
+    }
+    clearTimeout(confirmationRedemarrer);
+    confirmationRedemarrer = null;
+    bouton.textContent = tx('Redémarrer');
+    bouton.disabled = true;
+    try {
+      const r = await api('/api/mises-a-jour/redemarrer', actifsRedemarrer ? { arreterTerminaux: true } : {});
+      if (!r.redemarrage) {
+        bouton.disabled = false;
+        return messageMaj(tx('Mode essai : pas de redémarrage.'));
+      }
+      quitte = true;
+      fermerParametres();
+      signalerArret(tx('Redémarrage de Kaona Orchestrator…'));
+    } catch (e) {
+      bouton.disabled = false;
+      if (e.statut === 409 && e.donnees && e.donnees.terminauxActifs) {
+        return messageMaj(tx('{raison}. Clique encore deux fois sur Redémarrer pour les arrêter.', { raison: e.message }), true);
+      }
+      messageMaj(tx('Redémarrage refusé : {raison}', { raison: e.message }), true);
+    }
+  }
+
+  function brancherMisesAJour() {
+    $('maj-verifier').addEventListener('click', () => demanderMaj('/api/mises-a-jour/verifier', tx('Vérification auprès de origin…'), (v) => {
+      if (!v.verifie) return tx('Mode essai : aucune vérification.');
+      return v.disponible ? tx('Mise à jour disponible.') : tx('Déjà à jour.');
+    }));
+    $('maj-installer').addEventListener('click', () => demanderMaj('/api/mises-a-jour/installer', tx('Installation (git pull --ff-only)…'), (v) => {
+      if (!v.installe) return v.raison === 'déjà à jour' ? tx('Déjà à jour.') : tx('Mode essai : rien n\'est installé.');
+      return tx('Mise à jour installée. Redémarre pour l\'appliquer.');
+    }));
+    $('maj-redemarrer').addEventListener('click', redemarrer);
+  }
 
   function messageParametres(texte, ko = false) {
     message(texte, ko, 'parametres-message');
@@ -1302,19 +1422,11 @@
     }
   }
 
-  function marquerLangueParametres() {
-    const langue = window.KaonaLangue.langue();
-    for (const b of document.querySelectorAll('#parametres-langue button')) {
-      const oui = b.dataset.langue === langue;
-      b.setAttribute('aria-checked', String(oui));
-      b.tabIndex = oui ? 0 : -1;
-    }
-  }
-
   async function ouvrirParametres() {
     const d = $('parametres-dialogue');
     messageParametres('');
-    marquerLangueParametres();
+    $('parametres-adresse').textContent = location.host;
+    lireMisesAJour();
     const v = window.KaonaParametres ? await window.KaonaParametres.lire() : null;
     if (v) {
       $('parametres-gemini-url').value = v.urlOrchestrateur;
@@ -1336,16 +1448,8 @@
   function brancherParametres() {
     $('parametres').addEventListener('click', ouvrirParametres);
     $('parametres-fermer').addEventListener('click', fermerParametres);
-    for (const b of document.querySelectorAll('#parametres-langue button')) {
-      b.addEventListener('click', () => window.KaonaLangue.changer(b.dataset.langue));
-    }
-    $('parametres-langue').addEventListener('keydown', (ev) => {
-      if (!['ArrowLeft', 'ArrowRight'].includes(ev.key)) return;
-      ev.preventDefault();
-      window.KaonaLangue.changer(window.KaonaLangue.langue() === 'fr' ? 'en' : 'fr');
-      const b = document.querySelector(`#parametres-langue button[data-langue="${window.KaonaLangue.langue()}"]`);
-      if (b) b.focus();
-    });
+    // Langue : branchée par i18n.js (#parametres-langue). Mises à jour : ci-dessous.
+    brancherMisesAJour();
     const enregistrer = async (url) => {
       const o = window.KaonaOrchestrateur;
       if (!o) return;
@@ -1361,7 +1465,7 @@
       fermerParametres();
       if (window.KaonaOrchestrateur) window.KaonaOrchestrateur.ouvrirGuide();
     });
-    window.KaonaLangue.surChangement(marquerLangueParametres);
+    window.KaonaLangue.surChangement(() => afficherMisesAJour());
     // Un changement de configuration (dépôt, compte, modèle…) : tout ce qui en dépend est relu.
     if (window.KaonaParametres) {
       window.KaonaParametres.initialiser({

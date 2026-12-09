@@ -15,8 +15,9 @@
 //   les autres (127.0.0.1, Host, Origin, JSON, jeton) et ne reçoit qu'un changement en clés exactes, revalidé en entier.
 // - Orchestrateur Claude (07/12) : une session en lecture seule (mode plan, outils Read, Grep, Glob), lancée sur un clic ;
 //   la page n'envoie que { cible, compte?, modele?, effort?, demande?, captures? (ids) }, le contexte est assemblé ici.
-// - Aucune requête sortante de lui-même. Une seule exception, sur un clic : « Ouvrir Gemini Web » (l'adresse de
-//   l'orchestrateur Web, ouverte par le navigateur par défaut du système).
+// - Aucune requête sortante de lui-même. Deux exceptions, chacune sur un clic : « Ouvrir Gemini Web » (l'adresse de
+//   l'orchestrateur Web, ouverte par le navigateur par défaut du système), et Paramètres > Mises à jour (`git fetch` et
+//   `git pull --ff-only` vers le dépôt « origin » de l'application seulement, voir mises-a-jour.js ; jamais en mode essai).
 // - config.json, ordres perso et images jointes aux consignes : dans le dossier de données de l'application, sur ce
 //   poste seulement, jamais dans le dépôt Git.
 // - Terminaux intégrés (terminaux.js) : Claude Code dans un pseudo-terminal ConPTY, relié à la page par un WebSocket qui
@@ -42,6 +43,8 @@ const ordresLocaux = require('./ordres-locaux');
 const configModule = require('./config');
 const capturesLocales = require('./captures-locales');
 const bilanSession = require('./bilan-session');
+const misesAJourModule = require('./mises-a-jour');
+const relance = require('./relance');
 
 const PUBLIC = path.join(__dirname, 'public');
 const FICHIERS = {
@@ -114,6 +117,7 @@ const ROUTES_POST = [
   '/api/preferences/gemini', '/api/captures/ajouter', '/api/captures/supprimer',
   '/api/orchestrateur-claude/apercu', '/api/orchestrateur-claude/lancer', '/api/orchestrateur-claude/lot',
   '/api/preferences/langue', '/api/preferences/modules',
+  '/api/mises-a-jour/verifier', '/api/mises-a-jour/installer', '/api/mises-a-jour/redemarrer',
   ...Object.keys(ROUTES_CONFIG),
 ];
 // Orchestrateur Claude (lecture seule) : les images collées dans son panneau (8 au plus) et les sessions lancées depuis ce
@@ -322,6 +326,11 @@ function demarrer({
   // Dossier où lire les .claude.json des comptes (badge « dépôt à autoriser ») : le dossier de l'utilisateur ; un dossier
   // d'essai pour les tests, jamais le vrai ~/.claude.json.
   maisonClaude = os.homedir(),
+  // Mises à jour (Paramètres) : le dossier de l'application (un dépôt d'essai dans les tests, jamais depuis une requête),
+  // et la relance après installation (posée par principal() selon le mode ; null : redémarrage à faire à la main).
+  dossierApplication = __dirname,
+  gitMisesAJour = null,
+  relancer = null,
 } = {}) {
   // Cloisonnement : jamais sur un serveur, dans une image ou en production, même par erreur.
   const refus = noyau.refusModeLocal();
@@ -357,6 +366,7 @@ function demarrer({
   let pont = null;
   const ordres = ordresLocaux.creerStockage({ fichier: fichierOrdresLocaux, profils: depots });
   const captures = capturesLocales.creerCaptures({ dossier: dossierCaptures });
+  const misesAJour = misesAJourModule.creerMisesAJour({ dossier: dossierApplication, essai, journal, ...(gitMisesAJour ? { git: gitMisesAJour } : {}) });
   // Les images de plus de 7 jours partent au démarrage (seulement les noms tirés par captures-locales.js).
   try {
     const n = captures.purger();
@@ -878,6 +888,11 @@ function demarrer({
       return repondreJson(res, 200, noyau.construireAmorcageGemini(config.depots, comptes(), langue, noyau.modelesDisponibles(config)));
     }
 
+    // Mises à jour : version et état Git du dossier de l'application, lus sur ce poste (aucun réseau).
+    if (req.method === 'GET' && url.pathname === '/api/mises-a-jour') {
+      return repondreJson(res, 200, { ...(await misesAJour.etat()), relance: Boolean(relancer) && !essai, plateforme: process.platform });
+    }
+
     if (req.method === 'POST' && ROUTES_POST.includes(url.pathname)) {
       if (req.headers.origin !== origine) return repondreJson(res, 403, { erreur: 'origine refusée' });
       if (!String(req.headers['content-type'] || '').startsWith('application/json')) {
@@ -901,6 +916,34 @@ function demarrer({
         }
         res.once('finish', () => setImmediate(() => arreter('« Quitter »')));
         return repondreJson(res, 200, actifs ? { arret: true, terminauxArretes: actifs } : { arret: true });
+      }
+      // Mises à jour : vérifier (git fetch origin) et installer (git pull --ff-only origin), corps exactement {} ;
+      // redémarrer, avec le même garde-fou que « Quitter » pour les terminaux intégrés actifs.
+      if (url.pathname === '/api/mises-a-jour/verifier' || url.pathname === '/api/mises-a-jour/installer') {
+        noyau.clesExactes(lireJson(corps), [], 'requête');
+        return repondreJson(res, 200, url.pathname === '/api/mises-a-jour/verifier' ? await misesAJour.verifier() : await misesAJour.installer());
+      }
+      if (url.pathname === '/api/mises-a-jour/redemarrer') {
+        const d = lireJson(corps);
+        if (!d || typeof d !== 'object' || Array.isArray(d)) throw new noyau.ErreurLanceur('requête : objet attendu');
+        if (Object.keys(d).length) noyau.clesExactes(d, ['arreterTerminaux'], 'requête');
+        if (d.arreterTerminaux !== undefined && d.arreterTerminaux !== true) throw new noyau.ErreurLanceur('arreterTerminaux doit valoir true');
+        if (essai) return repondreJson(res, 200, { redemarrage: false, essai: true });
+        if (!relancer) throw new noyau.ErreurLanceur('redémarrage automatique indisponible dans ce mode : arrête le cockpit, puis relance-le', 409);
+        const actifs = terminaux.nbVivantes();
+        if (actifs && d.arreterTerminaux !== true) {
+          return repondreJson(res, 409, { erreur: `${actifs} ${actifs > 1 ? 'terminaux' : 'terminal'} intégré${actifs > 1 ? 's' : ''} encore actif${actifs > 1 ? 's' : ''} : confirme leur arrêt`, terminauxActifs: actifs });
+        }
+        const a = misesAJour.installee() || {};
+        res.once('finish', () => setImmediate(() => {
+          try {
+            relancer({ npmCi: a.npmCi === true, raccourci: a.raccourci === true });
+          } catch (e) {
+            journal(`[lanceur] relance impossible : ${e.message}`);
+          }
+          arreter('redémarrage après mise à jour');
+        }));
+        return repondreJson(res, 200, { redemarrage: true, ...(actifs ? { terminauxArretes: actifs } : {}) });
       }
       // Routes sans paramètre : le corps doit être exactement {}.
       if (url.pathname === '/api/terminal/retirer-termines' || url.pathname === '/api/gemini') {
@@ -1067,6 +1110,18 @@ function brancherCoquille({ arreter, terminaux, origine, jeton }, canal, { journ
   envoyer({ t: 'pret', origine, pid, jeton });
 }
 
+// Relance après une mise à jour : relance.js, détaché et caché, attend la fin de ces processus (le serveur, et
+// l'application de bureau qui le porte), refait ce qu'il faut (npm ci, raccourci), puis rouvre l'application.
+function relanceur(mode, pids) {
+  return ({ npmCi = false, raccourci = false } = {}) => {
+    const enfant = spawn(process.execPath, relance.argumentsRelance({ pids, npmCi, raccourci, mode }), {
+      cwd: __dirname, detached: true, stdio: 'ignore', shell: false, windowsHide: true,
+    });
+    enfant.on('error', () => {});
+    enfant.unref();
+  };
+}
+
 // Signaux (console fermée, Ctrl+C dans lancer.cmd --console, arrêt du système) : arrêt propre des terminaux intégrés,
 // et en tout dernier recours, à la sortie du processus, fermeture de chaque pseudo-terminal.
 function surveillerSortie({ arreter, terminaux }) {
@@ -1084,7 +1139,7 @@ async function principal() {
   if (process.argv.includes('--coquille')) {
     if (typeof process.send !== 'function') throw new Error('--coquille sans canal IPC : lancer l\'application de bureau (electron/main.js)');
     const journal = journalFichier();
-    const s = await demarrer({ essai, ouvrirNavigateur: false, journal });
+    const s = await demarrer({ essai, ouvrirNavigateur: false, journal, relancer: relanceur('bureau', [process.pid, process.ppid]) });
     surveillerSortie(s);
     brancherCoquille(s, process, { journal });
     journal(`[lanceur] prêt pour l'application de bureau sur ${s.origine}/ (pid ${process.pid}${essai ? ', mode essai' : ''})`);
@@ -1113,7 +1168,7 @@ async function principal() {
     }
     journal(`[lanceur] instance déjà ouverte (pid ${deja.pid}) sans adresse d'ouverture : nouvelle instance`);
   }
-  const s = await demarrer({ essai, ouvrirNavigateur, journal, fenetre: true, fichierInstance: FICHIER_INSTANCE });
+  const s = await demarrer({ essai, ouvrirNavigateur, journal, fenetre: true, fichierInstance: FICHIER_INSTANCE, relancer: relanceur('fenetre', [process.pid]) });
   surveillerSortie(s);
   journal(`[lanceur] prêt sur ${s.origine}/ (pid ${process.pid}${essai ? ', mode essai' : ''})`);
 }

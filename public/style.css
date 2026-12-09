@@ -85,12 +85,8 @@ html.i18n-attente body { visibility: hidden; }
 .kad-top__actions .kad-btn { height: 30px; padding: 0 12px; }
 .kad-brand { display: inline-flex; align-items: center; gap: 9px; font-weight: 600; font-size: 15px; flex: none; }
 .kad-brand img { border-radius: 6px; width: 24px; height: 24px; }
-/* Fenêtre étroite : la pastille 127.0.0.1 (sauf en mode essai), puis le nom, laissent la place aux onglets. */
-@media (max-width: 1280px) { #mode.kad-chip--accent { display: none; } }
+/* Fenêtre étroite : le nom laisse la place aux onglets. (09/12) La langue et l'adresse 127.0.0.1 sont dans Paramètres. */
 @media (max-width: 1100px) { .kad-brand__nom { display: none; } }
-/* Bascule Français / English */
-.kad-langue { padding: 2px; border-radius: 8px; }
-.kad-langue button { padding: 2px 8px; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; border-radius: 6px; }
 
 /* Onglets */
 .kad-tabs {
@@ -637,6 +633,12 @@ body.vue-large .kad-main { flex: 1; min-height: 0; width: 100%; max-width: none;
 .parametres-section { padding: 12px 0; border-top: 1px solid var(--kad-border); }
 .parametres-section:first-of-type { border-top: 0; }
 .parametres-section .kad-label { margin-top: 0; }
+/* Adresse locale et mises à jour */
+.parametres-adresse { display: flex; align-items: center; gap: 10px; margin: 6px 0 0; }
+.parametres-adresse code { font-size: 13px; }
+#maj .ligne { margin-top: 8px; }
+.maj-nouveautes { margin: 10px 0 0; padding-left: 18px; color: var(--kad-ink-soft); font-size: 13px; }
+.maj-nouveautes li { margin: 2px 0; }
 .parametres-module { display: flex; align-items: flex-start; gap: 10px; padding: 6px 0; cursor: pointer; }
 .parametres-module input { margin-top: 3px; accent-color: var(--kad-accent); }
 .parametres-module .kad-muted { display: block; font-size: 0.85rem; }

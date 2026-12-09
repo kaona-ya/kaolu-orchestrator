@@ -155,10 +155,12 @@
     // Le dernier argument est le contexte, affiché en entier juste en dessous.
     const montre = r.args.slice(0, -1).map((a) => (/[\s"]/.test(a) ? JSON.stringify(a) : a));
     const variables = Object.entries(r.env || {});
+    // claude.exe sous Windows, claude ailleurs.
+    const NOM_CLAUDE = (typeof navigator !== 'undefined' && /Win/i.test(navigator.platform || navigator.userAgent || '') ? 'claude.exe' : 'claude');
     const env = variables.length
-      ? variables.map(([k, v]) => `env ${k}=${v}${tx('   (pour claude.exe seulement)')}`).join('\n')
+      ? variables.map(([k, v]) => `env ${k}=${v}${tx('   (pour claude seulement)')}`).join('\n')
       : tx("env (rien d'ajouté : config par défaut ~/.claude)");
-    $('oc-args').textContent = `${env}\nclaude.exe ${montre.join(' ')} "${tx('<le contexte ci-dessous>')}"`;
+    $('oc-args').textContent = `${env}\n${NOM_CLAUDE} ${montre.join(' ')} "${tx('<le contexte ci-dessous>')}"`;
     $('oc-texte').textContent = r.prompt;
   }
 

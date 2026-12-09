@@ -239,25 +239,48 @@ function permissionCockpit(permission, origineDemandeur, origine) {
 function candidatsNode({ plateforme = process.platform, env = process.env, maison = require('os').homedir() } = {}) {
   const p = plateforme === 'win32' ? path.win32 : path.posix;
   const nom = plateforme === 'win32' ? 'node.exe' : 'node';
+  // (Audit P2-5) KAONA_NODE : le Node trouvé par creer-app-macos.sh (nvm, fnm, asdf, mise, Homebrew…), écrit dans
+  // l'application ; une application ouverte depuis le Finder n'a que le PATH minimal du système.
+  const choisi = env.KAONA_NODE && p.isAbsolute(env.KAONA_NODE) ? [env.KAONA_NODE] : [];
   const fixes = plateforme === 'win32'
     ? [p.join(env.ProgramFiles || 'C:\\Program Files', 'nodejs', nom), p.join(env.LOCALAPPDATA || p.join(maison, 'AppData', 'Local'), 'Programs', 'nodejs', nom)]
     : ['/opt/homebrew/bin/node', '/usr/local/bin/node', p.join(maison, '.volta', 'bin', 'node'), p.join(maison, '.local', 'bin', 'node')];
   const chemin = String(env.PATH || env.Path || '').split(plateforme === 'win32' ? ';' : ':').filter((d) => d && p.isAbsolute(d)).map((d) => p.join(d, nom));
-  return [...new Set([...fixes, ...chemin])];
+  return [...new Set([...choisi, ...fixes, ...chemin])];
 }
 
 function trouverNode({ plateforme = process.platform, env = process.env, maison, existe = require('fs').existsSync } = {}) {
   const candidats = candidatsNode({ plateforme, env, ...(maison ? { maison } : {}) });
   const trouve = candidats.find((c) => existe(c));
-  if (!trouve) throw new Error(`Node.js introuvable (cherché dans ${candidats.slice(0, 6).join(' ; ')}…) : installe Node.js 20 ou plus`);
+  if (!trouve) throw new Error(`Node.js introuvable (cherché dans ${candidats.slice(0, 6).join(' ; ')}…) : installe Node.js 22.12 ou plus`);
   return trouve;
+}
+
+// (Audit P2-1) Node.js 22.12.0 ou plus : le minimum d'Electron 45 (son installation charge un module ESM par require()).
+const NODE_MIN = Object.freeze([22, 12, 0]);
+function versionNodeSuffisante(version) {
+  const m = /^v?(\d+)\.(\d+)\.(\d+)/.exec(String(version).trim());
+  if (!m) return false;
+  const v = [Number(m[1]), Number(m[2]), Number(m[3])];
+  for (let i = 0; i < 3; i++) if (v[i] !== NODE_MIN[i]) return v[i] > NODE_MIN[i];
+  return true;
 }
 
 // Environnement du serveur : celui de la coquille, sans les variables propres à Electron (ELECTRON_RUN_AS_NODE…), qui
 // changeraient le comportement de toute application Electron lancée plus tard par Claude Code.
-function envServeur(env = process.env) {
+// (Audit P2-5) Avec `node`, le dossier de ce Node passe en tête du PATH : les sessions voient le même Node que le
+// serveur, donc un `claude` installé par npm (#!/usr/bin/env node) démarre aussi depuis une application du Finder.
+function envServeur(env = process.env, node = null, plateforme = process.platform) {
   const r = {};
   for (const [k, v] of Object.entries(env)) if (!/^ELECTRON_/i.test(k)) r[k] = v;
+  if (node) {
+    const p = plateforme === 'win32' ? path.win32 : path.posix;
+    const sep = plateforme === 'win32' ? ';' : ':';
+    const cle = Object.keys(r).find((k) => k.toUpperCase() === 'PATH') || 'PATH';
+    const dossier = p.dirname(node);
+    const actuel = String(r[cle] || '').split(sep).filter(Boolean);
+    if (!actuel.includes(dossier)) r[cle] = [dossier, ...actuel].join(sep);
+  }
   return r;
 }
 
@@ -319,6 +342,8 @@ module.exports = {
   candidatsNode,
   trouverNode,
   envServeur,
+  versionNodeSuffisante,
+  NODE_MIN,
   lireMessageServeur,
   texteConfirmation,
 };

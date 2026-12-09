@@ -17,13 +17,13 @@ for c in /opt/homebrew/bin/node /usr/local/bin/node "$HOME/.volta/bin/node" "$HO
   if [ -n "$c" ] && [ -x "$c" ]; then NODE="$c"; break; fi
 done
 if [ -z "$NODE" ]; then
-  echo "Node.js introuvable : installe Node.js 20 ou plus (brew install node, ou https://nodejs.org), puis relance." >&2
+  echo "Node.js introuvable : installe Node.js 22.12 ou plus (brew install node, ou https://nodejs.org), puis relance." >&2
   read -r -p "Entrée pour fermer… " _ || true
   exit 1
 fi
-MAJEURE="$("$NODE" -p 'process.versions.node.split(".")[0]')"
-if [ "$MAJEURE" -lt 20 ]; then
-  echo "Node.js $("$NODE" -v) trouvé ($NODE) : il faut la version 20 ou plus." >&2
+# Node.js 22.12.0 ou plus (Electron 45 : son installation charge un module ESM avec require()).
+if ! "$NODE" -e 'const [a, b] = process.versions.node.split(".").map(Number); process.exit(a > 22 || (a === 22 && b >= 12) ? 0 : 1)'; then
+  echo "Node.js $("$NODE" -v) trouvé ($NODE) : il faut la version 22.12 ou plus (brew upgrade node, ou https://nodejs.org)." >&2
   read -r -p "Entrée pour fermer… " _ || true
   exit 1
 fi

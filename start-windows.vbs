@@ -30,7 +30,7 @@ electron = dossier & "\node_modules\electron\dist\electron.exe"
 If Not fso.FolderExists(dossier & "\node_modules") Then
   MsgBox "Les dependances ne sont pas installees." & vbCrLf & vbCrLf & _
     "Ouvre un terminal dans ce dossier et lance :" & vbCrLf & "  npm install" & vbCrLf & vbCrLf & _
-    "(Node.js 20 ou plus requis : https://nodejs.org)", vbExclamation, "Kaona Orchestrator"
+    "(Node.js 22.12 ou plus requis : https://nodejs.org)", vbExclamation, "Kaona Orchestrator"
   WScript.Quit 1
 End If
 
@@ -52,6 +52,16 @@ End If
 ' (Audit P1-3) Le Node de C:\Program Files\nodejs d'abord ; le PATH seulement s'il n'y est pas.
 nodeExe = sh.ExpandEnvironmentStrings("%ProgramFiles%") & "\nodejs\node.exe"
 If Not fso.FileExists(nodeExe) Then nodeExe = "node"
+
+' (Audit P2-1) Node.js 22.12 ou plus : Electron 45 l'exige. Code 0 = assez recent ; 1 = trop ancien ; autre = introuvable.
+On Error Resume Next
+verif = sh.Run("""" & nodeExe & """ -e ""const [a,b]=process.versions.node.split('.').map(Number);process.exit(a>22||(a===22&&b>=12)?0:1)""", 0, True)
+If Err.Number = 0 And verif = 1 Then
+  MsgBox "Ce cockpit demande Node.js 22.12 ou plus (Electron 45)." & vbCrLf & "Installe la version actuelle : https://nodejs.org", vbCritical, "Kaona Orchestrator"
+  WScript.Quit 1
+End If
+Err.Clear
+On Error GoTo 0
 commande = """" & nodeExe & """ """ & dossier & "\serveur.js"" --fenetre"
 If essai Then commande = commande & " --essai"
 
@@ -59,7 +69,7 @@ On Error Resume Next
 ' 0 = fenetre cachee, True = attendre la fin du serveur (wscript reste invisible lui aussi).
 code = sh.Run(commande, 0, True)
 If Err.Number <> 0 Then
-  MsgBox "Node.js est introuvable : installe Node.js 20 ou plus (https://nodejs.org), ou ajoute-le au PATH." & vbCrLf & Err.Description, vbCritical, "Kaona Orchestrator"
+  MsgBox "Node.js est introuvable : installe Node.js 22.12 ou plus (https://nodejs.org), ou ajoute-le au PATH." & vbCrLf & Err.Description, vbCritical, "Kaona Orchestrator"
   WScript.Quit 1
 End If
 On Error GoTo 0

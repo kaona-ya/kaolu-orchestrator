@@ -60,7 +60,7 @@ function durcirSessionCockpit(ses, origine, jeton) {
 // ---------------------------------------------------------------------------
 // Fenêtre du cockpit
 
-// `langue` : celle du dernier lancement (preferences-locales.json), pour le titre avant que la page ne charge ;
+// `langue` : celle du dernier lancement (config.json, lue par le serveur local), pour le titre avant que la page ne charge ;
 // `surLangue(l)` : appelé quand la page passe à l'autre langue (main.js refait le menu du Mac).
 function creerFenetreCockpit({ origine, jeton, icone = undefined, journal = () => {}, montrer = true, langue = 'fr', surLangue = () => {}, plateforme = process.platform }) {
   politique.validerOrigine(origine);

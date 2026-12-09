@@ -7,6 +7,7 @@
 // ne pas prendre le verrou de l'index d'une session Claude Code en cours.
 
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const { execFile } = require('child_process');
 const noyau = require('./noyau');
@@ -14,9 +15,37 @@ const noyau = require('./noyau');
 const ETAT_AFFICHE_MAX = 400 * 1024;
 const GIT_DELAI_MS = 6000;
 
+// (Audit P2-3) `git` est appelé par chemin absolu, comme claude et node : jamais par son seul nom, que Windows chercherait
+// d'abord dans le dossier courant. Emplacements connus d'abord ; le PATH ne sert qu'à défaut, et seuls ses dossiers
+// absolus comptent. Introuvable : les dépôts s'affichent sans statut Git (git() renvoie null).
+function candidatsGit({ plateforme = process.platform, env = process.env, maison = os.homedir() } = {}) {
+  const win = plateforme === 'win32';
+  const p = win ? path.win32 : path.posix;
+  const nom = win ? 'git.exe' : 'git';
+  const fixes = win
+    ? [env.ProgramFiles || 'C:\\Program Files', env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)'].map((d) => p.join(d, 'Git', 'cmd', nom))
+      .concat(p.join(env.LOCALAPPDATA || p.join(maison, 'AppData', 'Local'), 'Programs', 'Git', 'cmd', nom))
+    : ['/opt/homebrew/bin/git', '/usr/local/bin/git', '/usr/bin/git'];
+  const chemin = String(env.PATH || env.Path || '').split(win ? ';' : ':').filter((d) => d && p.isAbsolute(d)).map((d) => p.join(d, nom));
+  return [...new Set([...fixes, ...chemin])];
+}
+
+function trouverGit(options = {}) {
+  const { existe = fs.existsSync, ...reste } = options;
+  return candidatsGit(reste).find((c) => existe(c)) || null;
+}
+
+let gitChemin; // trouvé au premier besoin ; null : introuvable (on réessaie au prochain appel)
+function cheminGit() {
+  if (!gitChemin) gitChemin = trouverGit();
+  return gitChemin;
+}
+
 function git(dossier, args) {
   return new Promise((ok) => {
-    execFile('git', ['--no-optional-locks', '-C', dossier, ...args], {
+    const exe = cheminGit();
+    if (!exe) return ok(null);
+    execFile(exe, ['--no-optional-locks', '-C', dossier, ...args], {
       shell: false,
       windowsHide: true,
       timeout: GIT_DELAI_MS,
@@ -105,4 +134,4 @@ async function construireChantiers(profils = noyau.chargerProfils(), {
   };
 }
 
-module.exports = { construireChantiers, lireStatut, etatDepot };
+module.exports = { construireChantiers, lireStatut, etatDepot, candidatsGit, trouverGit };

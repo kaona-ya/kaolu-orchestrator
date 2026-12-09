@@ -12,7 +12,7 @@
 set -euo pipefail
 
 if [ "$(uname -s)" != "Darwin" ]; then
-  echo "Ce script est pour macOS. Sous Windows : creer-raccourci.vbs (ou npm run raccourci)." >&2
+  echo "Ce script est pour macOS. Sous Windows : creer-raccourci.vbs (ou npm run shortcut)." >&2
   exit 1
 fi
 
@@ -22,18 +22,17 @@ NOM="Kaona Orchestrator"
 APPLI="$DESTINATION/$NOM.app"
 IDENTIFIANT="local.kaona.orchestrator"
 
-# Node.js 20 ou plus : le serveur local du cockpit tourne sous le Node du système (pas celui d'Electron).
+# Node.js 22.12 ou plus : le serveur local du cockpit tourne sous le Node du système (pas celui d'Electron).
 NODE=""
 for c in /opt/homebrew/bin/node /usr/local/bin/node "$HOME/.volta/bin/node" "$HOME/.local/bin/node" "$(command -v node || true)"; do
   if [ -n "$c" ] && [ -x "$c" ]; then NODE="$c"; break; fi
 done
 if [ -z "$NODE" ]; then
-  echo "Node.js introuvable : installe Node.js 20 ou plus (par exemple : brew install node), puis relance ce script." >&2
+  echo "Node.js introuvable : installe Node.js 22.12 ou plus (par exemple : brew install node), puis relance ce script." >&2
   exit 1
 fi
-MAJEURE="$("$NODE" -p 'process.versions.node.split(".")[0]')"
-if [ "$MAJEURE" -lt 20 ]; then
-  echo "Node.js $("$NODE" -v) trouvé ($NODE) : il faut la version 20 ou plus." >&2
+if ! "$NODE" -e 'const [a, b] = process.versions.node.split(".").map(Number); process.exit(a > 22 || (a === 22 && b >= 12) ? 0 : 1)'; then
+  echo "Node.js $("$NODE" -v) trouvé ($NODE) : il faut la version 22.12 ou plus (Electron 45 l'exige)." >&2
   exit 1
 fi
 
@@ -66,10 +65,10 @@ APP="$APPLI/Contents/Resources/app"
 mkdir -p "$APP"
 "$NODE" -e '
   const fs = require("fs");
-  const [app, main] = process.argv.slice(1);
+  const [app, main, node] = process.argv.slice(1);
   fs.writeFileSync(`${app}/package.json`, JSON.stringify({ name: "kaona-orchestrator", productName: "Kaona Orchestrator", version: "1.0.0", private: true, main: "index.js" }, null, 2) + "\n");
-  fs.writeFileSync(`${app}/index.js`, `"use strict";\n// Point d entree de Kaona Orchestrator.app : le cockpit reste dans son dossier.\nrequire(${JSON.stringify(main)});\n`);
-' "$APP" "$ICI/electron/main.js"
+  fs.writeFileSync(`${app}/index.js`, `"use strict";\n// Point d entree de Kaona Orchestrator.app : le cockpit reste dans son dossier.\n// Application ouverte depuis le Finder ou le Dock : pas de PATH du shell. Le Node trouvé à la création de cette application\n// (nvm, fnm, asdf, mise, Homebrew…) est transmis à electron/politique.js (trouverNode) et ajouté au PATH des sessions.\nif (!process.env.KAONA_NODE) process.env.KAONA_NODE = ${JSON.stringify(node)};\nrequire(${JSON.stringify(main)});\n`);
+' "$APP" "$ICI/electron/main.js" "$NODE"
 
 # Nom, identifiant et icône de l'application.
 PLIST="$APPLI/Contents/Info.plist"

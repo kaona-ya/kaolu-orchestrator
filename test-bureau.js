@@ -211,6 +211,20 @@ test('bureau : Node du serveur trouvé à des chemins fixes d\'abord (Windows : 
   assert.throws(() => politique.trouverNode({ plateforme: 'darwin', env: {}, maison: '/Users/moi', existe: () => false }), /Node\.js introuvable/);
 });
 
+test('bureau : Node 22.12 minimum, Node de creer-app-macos.sh (KAONA_NODE) en premier et son dossier dans le PATH des sessions (audit P2-1, P2-5)', () => {
+  for (const [v, ok] of [['v22.12.0', true], ['22.12.0', true], ['v22.11.9', false], ['v20.18.0', false], ['v23.0.0', true], ['v24.1.2', true], ['v22.13.1', true], ['n’importe quoi', false]]) {
+    assert.equal(politique.versionNodeSuffisante(v), ok, v);
+  }
+  const env = { PATH: '/usr/bin:/bin', KAONA_NODE: '/Users/moi/.nvm/versions/node/v22.14.0/bin/node' };
+  assert.equal(politique.candidatsNode({ plateforme: 'darwin', env, maison: '/Users/moi' })[0], env.KAONA_NODE);
+  assert.equal(politique.trouverNode({ plateforme: 'darwin', env, maison: '/Users/moi', existe: (c) => c === env.KAONA_NODE }), env.KAONA_NODE);
+  assert.ok(!politique.candidatsNode({ plateforme: 'darwin', env: { KAONA_NODE: 'relatif/node' }, maison: '/Users/moi' }).includes('relatif/node'), 'chemin relatif refusé');
+  const sess = politique.envServeur(env, env.KAONA_NODE, 'darwin');
+  assert.equal(sess.PATH, '/Users/moi/.nvm/versions/node/v22.14.0/bin:/usr/bin:/bin');
+  assert.equal(politique.envServeur({ PATH: '/a:/b' }, '/a/node', 'darwin').PATH, '/a:/b', 'sans doublon');
+  assert.equal(politique.envServeur({ Path: 'C:\\x' }, 'C:\\Program Files\\nodejs\\node.exe', 'win32').Path, 'C:\\Program Files\\nodejs;C:\\x');
+});
+
 // ---------------------------------------------------------------------------
 // Chemins des dépôts sur chaque système (dossier tapé dans Paramètres)
 

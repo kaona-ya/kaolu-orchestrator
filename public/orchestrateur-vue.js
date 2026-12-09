@@ -43,33 +43,9 @@
     'Interdit (gaspillage de quota) : relancer une session terminée, ou écrire à une session opus/max (audit), pour copier un fichier déjà écrit, relire un résultat ou demander un statut (mets plutôt la commande dans « Actions locales hors Claude ») ; demander `gh pr checks` ou d\'attendre une CI pour une session marquée « CI GitHub : aucune ».',
   ];
 
-  // Ce qui ressemble à un secret, ligne par ligne (mêmes motifs que bilan-session.js et noyau.js côté serveur) : longues
-  // suites hexadécimales, préfixes de jetons, IP privées, ligne de .env, mot de passe, Bearer, clé privée, identifiant
-  // dans une adresse, jeton base64.
-  const MOTIFS_SECRETS = [
-    /[0-9a-f]{32,}/i,
-    /\b(sk|pk|rk|ghp|gho|ghs|github_pat|xox[abp]|AKIA|AIza)[-_A-Za-z0-9]{8,}/,
-    /\b(10\.\d{1,3}|127\.\d{1,3}|192\.168|172\.(1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}\b/,
-    /^\s*(?:export\s+)?[A-Z][A-Z0-9_]{1,80}\s*=\s*\S/,
-    /\b(?:api[_-]?key|secret|token|password|passwd|pwd|mot de passe|client[_-]?secret)\b["']?\s*[:=]\s*\S/i,
-    /\bBearer\s+[A-Za-z0-9._~+/=-]{8,}/i,
-    /-----BEGIN [A-Z ]*PRIVATE KEY-----/,
-    /\b[a-z][a-z0-9+.-]{1,20}:\/\/[^\s/:@]+:[^\s/@]+@/i,
-  ];
-  const MASQUE = '(ligne masquée)';
-  const ressembleAUnJeton = (l) => (l.match(/[A-Za-z0-9+/_-]{32,}={0,2}/g) || []).some((x) => /[a-z]/.test(x) && /[A-Z]/.test(x) && /\d/.test(x));
-
-  function masquerSecrets(texte) {
-    let dansCle = false;
-    return String(texte).split('\n').map((l) => {
-      if (/-----BEGIN [A-Z ]*PRIVATE KEY-----/.test(l)) dansCle = true;
-      if (dansCle) {
-        if (/-----END [A-Z ]*PRIVATE KEY-----/.test(l)) dansCle = false;
-        return MASQUE;
-      }
-      return MOTIFS_SECRETS.some((m) => m.test(l)) || ressembleAUnJeton(l) ? MASQUE : l;
-    }).join('\n');
-  }
+  // Le filtre de secrets est celui de terminaux-vue.js (chargé avant cette vue) : le même pour les copies d'ici et pour
+  // « Copier les dernières lignes » du terminal.
+  const masquerSecrets = (texte) => window.KaonaTerminaux.masquerSecrets(texte);
 
   // Dépôt et CI d'une session (champ `depot` du serveur), en français pour Gemini.
   function lignesDepot(v) {

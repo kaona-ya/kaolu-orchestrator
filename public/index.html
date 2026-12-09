@@ -182,7 +182,7 @@
           <div class="tout-lancer">
             <div class="kad-seg" id="destination" role="radiogroup" aria-label="Où lancer">
               <button type="button" role="radio" data-cible="cockpit" aria-checked="true" title="Un terminal intégré par carte, dans l'onglet Terminaux">Cockpit</button>
-              <button type="button" role="radio" data-cible="console" aria-checked="false" tabindex="-1" title="Une console Windows par carte">Consoles</button>
+              <button type="button" role="radio" data-cible="console" aria-checked="false" tabindex="-1" title="Une console par carte">Consoles</button>
             </div>
             <button id="tout-lancer" type="button" class="kad-btn kad-btn--primary" disabled title="Lance toutes les cartes prêtes, dans le cockpit ou chacune dans sa console">Tout lancer</button>
           </div>
@@ -195,7 +195,7 @@
           <button id="vider-lancees" type="button" class="kad-btn kad-btn--ghost" disabled title="Retire les cartes déjà lancées ; les cartes à valider restent">Vider les lancées</button>
           <label class="kad-case" title="Une carte lancée sans erreur disparaît aussitôt de la liste (choix gardé sur ce poste)"><input type="checkbox" id="vider-auto"> Vider auto au lancement</label>
         </div>
-        <p class="aide">Compte, modèle, effort et worktree se règlent sur chaque carte jusqu'au lancement. « Lancer dans le cockpit » ouvre Claude Code dans un terminal intégré (onglet Terminaux) ; « Ouvrir en console externe », une console Windows. « Tout lancer » refuse le départ si un dépôt revient deux fois (ou a déjà une session en cours) sans Worktree = Oui.</p>
+        <p class="aide">Compte, modèle, effort et worktree se règlent sur chaque carte jusqu'au lancement. « Lancer dans le cockpit » ouvre Claude Code dans un terminal intégré (onglet Terminaux) ; « Ouvrir en console externe », une console à part. « Tout lancer » refuse le départ si un dépôt revient deux fois (ou a déjà une session en cours) sans Worktree = Oui.</p>
         <p id="message-tout" class="message" role="status"></p>
         <div id="cartes"></div>
         <p id="vide" class="vide">Aucune carte pour l'instant : importe un lot, crée une carte ci-dessous, ou « Préparer un chantier » dans Chantiers.</p>
@@ -305,7 +305,7 @@
       </details>
     </section>
 
-    <!-- Vue « Terminaux » : sessions Claude Code intégrées (pseudo-terminal ConPTY, xterm.js) -->
+    <!-- Vue « Terminaux » : sessions Claude Code intégrées (pseudo-terminal, xterm.js) -->
     <section id="vue-terminaux" role="tabpanel" aria-labelledby="onglet-terminaux" hidden>
       <div class="term-barre">
         <div class="kad-seg" id="term-mode" role="radiogroup" aria-label="Affichage des terminaux">
@@ -358,12 +358,12 @@
       <dl class="detail"></dl>
       <p class="etiquette">Prompt entier</p>
       <pre class="texte-prompt"></pre>
-      <p class="etiquette">Environnement et arguments de claude.exe</p>
+      <p class="etiquette">Environnement et arguments de claude</p>
       <pre class="texte-args"></pre>
       <p class="kad-error erreur"></p>
       <div class="ligne">
         <button type="button" class="kad-btn kad-btn--primary lancer-cockpit">Lancer dans le cockpit</button>
-        <button type="button" class="kad-btn lancer" title="Roue de secours : une console Windows à part, comme avant">Ouvrir en console externe</button>
+        <button type="button" class="kad-btn lancer" title="Roue de secours : une console à part, comme avant">Ouvrir en console externe</button>
         <button type="button" class="kad-btn kad-btn--ghost retirer">Retirer</button>
       </div>
     </article>

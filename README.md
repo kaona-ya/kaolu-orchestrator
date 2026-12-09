@@ -18,7 +18,7 @@ launch with one click.
 
 | | |
 | --- | --- |
-| **Node.js 20 or newer** | Windows: installer from <https://nodejs.org>. macOS: `brew install node` ([Homebrew](https://brew.sh)) or the installer from nodejs.org. Check with `node -v`. |
+| **Node.js 22.12 or newer** | Windows: installer from <https://nodejs.org>. macOS: `brew install node` ([Homebrew](https://brew.sh)) or the installer from nodejs.org. Check with `node -v`. |
 | **Git** | Your projects must be Git repositories. |
 | **Claude Code CLI, signed in** | Install it (see Anthropic's Claude Code docs), then run `claude` once in a terminal and sign in with `/login`. |
 | A web chat account (optional) | Gemini Web by default. Any https chat works as the "web orchestrator". |
@@ -117,6 +117,10 @@ If `config.json` becomes invalid, Settings says why and refuses to overwrite it.
   - It listens on `127.0.0.1` only and checks the `Host` and `Origin` of every request.
   - Each launch gets a random session token, delivered to the desktop window over IPC and never written into the page.
     In browser mode it arrives as an `HttpOnly; SameSite=Strict` cookie instead.
+  - **Browser mode assumes a single-user machine.** The one-time opening secret is passed on the command line of the
+    browser (or `open`, `rundll32`), where other accounts of a shared computer can read it (`ps` on macOS) and use it
+    before the browser does; the cookie is also sent to any other local port on `127.0.0.1`. Use the desktop
+    application (the default) on a shared computer, and keep browser mode (`npm run browser`) for a machine only you use.
   - Strict CSP with a per-page nonce.
   - POST routes accept JSON with an exact list of keys.
 - **Launching Claude Code.**
@@ -170,11 +174,15 @@ lances d'un clic.
 - Le cockpit utilise **ta propre connexion à Claude Code CLI** : aucune clé API, aucun mot de passe, rien de ton
   compte n'est gardé par l'application.
 - L'orchestrateur Web s'ouvre seulement dans ton navigateur. L'application ne lui parle jamais : tu copies et colles.
+- **Mode navigateur (`npm run browser`) : poste à un seul utilisateur.** Le secret d'ouverture, à usage unique, passe
+  par la ligne de commande du navigateur (ou de `open`, `rundll32`) : sur un ordinateur partagé, un autre compte peut
+  la lire (`ps` sur le Mac) et s'en servir avant le navigateur ; le cookie de session part aussi vers tout autre port
+  de `127.0.0.1`. Sur un ordinateur partagé, utilise l'application de bureau (le mode par défaut).
 
 ### Installation (3 étapes)
 
 1. **Prérequis**
-   - **Node.js 20 ou plus**. Windows : installeur de <https://nodejs.org>. Mac : `brew install node`.
+   - **Node.js 22.12 ou plus** (Electron 45 l'exige pour son installation). Windows : installeur de <https://nodejs.org>. Mac : `brew install node`. Vérifie avec `node -v`.
    - **Git** : tes projets doivent être des dépôts Git.
    - **Claude Code CLI installé et connecté** : lance `claude` une fois dans un terminal, puis `/login`.
 2. **Récupérer et installer** :

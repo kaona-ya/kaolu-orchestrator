@@ -818,6 +818,12 @@ test('chantiers : jeton exigé, document de coordination lu seulement si le modu
   const s = chantiers.lireStatut('# branch.oid abc\n# branch.head main\n# branch.upstream origin/main\n# branch.ab +2 -3\n1 .M N... 1 1 1 a b f1\n2 R. N... 1 1 1 a b R100 f2\tf3\nu UU N... 1 1 1 1 a b c f4\n? f5\n? f6\n');
   assert.deepEqual(s, { branche: 'main', amont: 'origin/main', avance: 2, retard: 3, modifies: 2, nonSuivis: 2, conflits: 1 });
   assert.equal(chantiers.lireStatut('# branch.head (detached)\n').branche, null);
+  // (Audit P2-3) git par chemin absolu : emplacements connus d'abord, dossiers absolus du PATH ensuite, jamais un nom nu.
+  const gitWin = chantiers.candidatsGit({ plateforme: 'win32', env: { PATH: 'C:\\outils;relatif', ProgramFiles: 'C:\\Program Files', 'ProgramFiles(x86)': 'C:\\Program Files (x86)', LOCALAPPDATA: 'C:\\Users\\l\\AppData\\Local' }, maison: 'C:\\Users\\l' });
+  assert.deepEqual(gitWin, ['C:\\Program Files\\Git\\cmd\\git.exe', 'C:\\Program Files (x86)\\Git\\cmd\\git.exe', 'C:\\Users\\l\\AppData\\Local\\Programs\\Git\\cmd\\git.exe', 'C:\\outils\\git.exe']);
+  assert.deepEqual(chantiers.candidatsGit({ plateforme: 'darwin', env: { PATH: '/usr/bin:rel' }, maison: '/Users/moi' }), ['/opt/homebrew/bin/git', '/usr/local/bin/git', '/usr/bin/git']);
+  assert.equal(chantiers.trouverGit({ plateforme: 'darwin', env: {}, maison: '/Users/moi', existe: () => false }), null);
+  assert.equal(chantiers.trouverGit({ plateforme: 'darwin', env: {}, maison: '/Users/moi', existe: (c) => c === '/usr/bin/git' }), '/usr/bin/git');
   // Aucun fetch, aucune commande réseau dans le module.
   assert.doesNotMatch(fs.readFileSync(path.join(__dirname, 'chantiers.js'), 'utf8'), /'(fetch|pull|push|clone|remote)'|https?:\/\//);
 });
@@ -3618,7 +3624,7 @@ test('audit P1-2 : ACL réelle du dossier des tâches (Windows : protégée, l\'
 });
 
 test('audit P1-3 : aucun programme du système appelé par son seul nom (rundll32, icacls, whoami, taskkill)', () => {
-  for (const f of ['noyau.js', 'serveur.js', 'terminaux.js', 'electron/serveur-local.js', 'electron/main.js']) {
+  for (const f of ['noyau.js', 'serveur.js', 'terminaux.js', 'chantiers.js', 'electron/serveur-local.js', 'electron/main.js']) {
     const code = fs.readFileSync(path.join(__dirname, f), 'utf8').split(/\r?\n/).filter((l) => !/^\s*\/\//.test(l)).join('\n');
     assert.doesNotMatch(code, /(exe:\s*|execFile(Sync)?\(\s*|spawn\(\s*)['"](rundll32|icacls|whoami|taskkill)(\.exe)?['"]/i, f);
   }

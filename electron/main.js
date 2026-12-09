@@ -147,13 +147,15 @@ if (creerRaccourci) {
     let node;
     try {
       node = politique.trouverNode();
+      const version = require('child_process').execFileSync(node, ['-p', 'process.versions.node'], { encoding: 'utf8', windowsHide: true, timeout: 10000 }).trim();
+      if (!politique.versionNodeSuffisante(version)) throw new Error(`Node.js ${version} trouvé (${node}) : il faut la version 22.12 ou plus (site nodejs.org)`);
     } catch (e) {
       dialog.showErrorBox(politique.titreDe(langue), e.message);
       app.exit(1);
       return;
     }
     journal(`[bureau] démarrage (Electron ${process.versions.electron}, ${process.platform}, Node du serveur : ${node}${essai ? ', mode essai' : ''})`);
-    serveur = demarrerServeur({ node, essai, journal });
+    serveur = demarrerServeur({ node, essai, journal, env: politique.envServeur(process.env, node) });
     serveur.fini.then(({ code, signal }) => {
       if (sortieAutorisee || enFermeture) return;
       // « Quitter » de la page (code 0) : l'application suit. Sinon, le serveur est tombé : on le dit.

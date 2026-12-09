@@ -26,7 +26,7 @@ launch with one click.
 ### 2. Get the code and install
 
 ```bash
-git clone <this repository's URL> kaona-orchestrator
+git clone https://github.com/kaonaya-studio/kaona-orchestrator.git
 cd kaona-orchestrator
 npm install
 ```
@@ -160,7 +160,7 @@ npm test
 
 ## License
 
-No license has been chosen yet (`UNLICENSED`): all rights reserved by the author. Ask before reusing the code.
+MIT — see [LICENSE](LICENSE).
 
 ---
 
@@ -187,7 +187,7 @@ lances d'un clic.
    - **Claude Code CLI installé et connecté** : lance `claude` une fois dans un terminal, puis `/login`.
 2. **Récupérer et installer** :
    ```bash
-   git clone <adresse de ce dépôt> kaona-orchestrator
+   git clone https://github.com/kaonaya-studio/kaona-orchestrator.git
    cd kaona-orchestrator
    npm install
    ```
@@ -235,3 +235,7 @@ Windows, `0700` sur Mac) et n'est jamais dans le dépôt Git.
 ### Tests
 
 `npm test`. Les tests sont hermétiques : ils ne lisent ni n'écrivent tes vrais réglages et ne lancent jamais Claude Code.
+
+### Licence
+
+MIT — voir [LICENSE](LICENSE).

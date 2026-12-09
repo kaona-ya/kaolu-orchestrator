@@ -367,6 +367,7 @@ function demarrer({
   const ordres = ordresLocaux.creerStockage({ fichier: fichierOrdresLocaux, profils: depots });
   const captures = capturesLocales.creerCaptures({ dossier: dossierCaptures });
   const misesAJour = misesAJourModule.creerMisesAJour({ dossier: dossierApplication, essai, journal, ...(gitMisesAJour ? { git: gitMisesAJour } : {}) });
+  const vueRelance = () => ({ relance: Boolean(relancer) && !essai, plateforme: process.platform });
   // Les images de plus de 7 jours partent au démarrage (seulement les noms tirés par captures-locales.js).
   try {
     const n = captures.purger();
@@ -890,7 +891,7 @@ function demarrer({
 
     // Mises à jour : version et état Git du dossier de l'application, lus sur ce poste (aucun réseau).
     if (req.method === 'GET' && url.pathname === '/api/mises-a-jour') {
-      return repondreJson(res, 200, { ...(await misesAJour.etat()), relance: Boolean(relancer) && !essai, plateforme: process.platform });
+      return repondreJson(res, 200, { ...(await misesAJour.etat()), ...vueRelance() });
     }
 
     if (req.method === 'POST' && ROUTES_POST.includes(url.pathname)) {
@@ -921,7 +922,9 @@ function demarrer({
       // redémarrer, avec le même garde-fou que « Quitter » pour les terminaux intégrés actifs.
       if (url.pathname === '/api/mises-a-jour/verifier' || url.pathname === '/api/mises-a-jour/installer') {
         noyau.clesExactes(lireJson(corps), [], 'requête');
-        return repondreJson(res, 200, url.pathname === '/api/mises-a-jour/verifier' ? await misesAJour.verifier() : await misesAJour.installer());
+        const r = url.pathname === '/api/mises-a-jour/verifier' ? await misesAJour.verifier() : await misesAJour.installer();
+        // Même vue que GET : la page remplace son état par cette réponse (Redémarrer dépend de `relance`).
+        return repondreJson(res, 200, { ...r, ...vueRelance() });
       }
       if (url.pathname === '/api/mises-a-jour/redemarrer') {
         const d = lireJson(corps);

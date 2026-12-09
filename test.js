@@ -4396,9 +4396,13 @@ test('mises à jour : routes du serveur (état local, vérifier, installer, red�
     r = await poster(s, '/api/mises-a-jour/verifier', {});
     assert.equal(r.statut, 200, r.texte);
     assert.equal(JSON.parse(r.texte).disponible, true);
+    // La page remplace son état par chaque réponse : `relance` y est toujours (sinon « Redémarrer » se croirait indisponible).
+    assert.equal(JSON.parse(r.texte).relance, true);
     r = await poster(s, '/api/mises-a-jour/installer', {});
     assert.equal(r.statut, 200, r.texte);
     assert.equal(JSON.parse(r.texte).version, '1.0.1');
+    assert.equal(JSON.parse(r.texte).relance, true);
+    assert.equal(JSON.parse(r.texte).installee.npmCi, true);
     assert.equal((await poster(s, '/api/mises-a-jour/redemarrer', { arreterTerminaux: false })).statut, 400);
     r = await poster(s, '/api/mises-a-jour/redemarrer', {});
     assert.equal(r.statut, 200, r.texte);

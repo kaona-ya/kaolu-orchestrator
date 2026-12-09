@@ -690,3 +690,11 @@ body.vue-large .kad-main { flex: 1; min-height: 0; width: 100%; max-width: none;
 .parametres-ligne { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
 .parametres-ligne select { width: auto; min-width: 120px; }
 .kad-btn--danger { color: var(--kad-alert); }
+
+/* Paramètres > Accès mobile (09/12) : code QR d'appairage, code court et lien, appareils appairés. */
+.mobile-appairage { display: flex; gap: 16px; align-items: flex-start; margin: 12px 0; padding: 12px; border: 1px solid var(--kad-border-strong); border-radius: 12px; background: var(--kad-surface-2); }
+.mobile-qr { flex: none; width: 200px; height: 200px; border-radius: 8px; background: #fff; image-rendering: pixelated; }
+.mobile-appairage__texte { min-width: 0; }
+.mobile-appairage__texte p { margin: 0 0 8px; }
+.mobile-code { font-family: var(--mono); font-size: 24px; letter-spacing: 0.14em; color: var(--kad-ink); }
+.mobile-lien { font-size: 11.5px; overflow-wrap: anywhere; user-select: all; }

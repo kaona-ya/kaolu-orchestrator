@@ -574,8 +574,37 @@ window.KaonaLangue.ajouter({
   // (09/12) Paramètres : adresse locale et mises à jour
   'Adresse locale': 'Local address',
   'ce poste seulement': 'this computer only',
-  "Le cockpit n'écoute que sur ce poste (127.0.0.1), sur un port choisi à chaque lancement. Rien n'est joignable depuis le réseau.":
-    'The cockpit only listens on this computer (127.0.0.1), on a port picked at each launch. Nothing can be reached from the network.',
+  "Le cockpit n'écoute que sur ce poste (127.0.0.1), sur un port choisi à chaque lancement. Rien n'est joignable depuis le réseau, sauf l'accès mobile ci-dessous quand il est allumé (Tailscale seulement).":
+    'The cockpit only listens on this computer (127.0.0.1), on a port picked at each launch. Nothing can be reached from the network, except the mobile access below when it is on (Tailscale only).',
+
+  // ---------------------------------------------------------------------------
+  // (09/12) Paramètres : accès mobile (Tailscale)
+  'Accès mobile (Tailscale)': 'Mobile access (Tailscale)',
+  "Activer l'accès mobile": 'Turn on mobile access',
+  "Suivre les sessions, lire leurs dernières lignes (secrets masqués), répondre, fermer et importer un lot depuis un téléphone de ton réseau Tailscale. Le cockpit écoute alors en plus sur l'adresse Tailscale de ce poste, et sur elle seule.":
+    "Follow sessions, read their last lines (secrets masked), reply, close and import a batch from a phone on your Tailscale network. The cockpit then also listens on this computer's Tailscale address, and on that address only.",
+  'Tailscale seulement': 'Tailscale only',
+  'Appairer un appareil': 'Pair a device',
+  'Révoquer tous les appareils': 'Revoke all devices',
+  "Scanne le code QR avec l'appareil photo du téléphone, ou ouvre l'adresse ci-dessus et tape ce code :": "Scan the QR code with the phone's camera, or open the address above and type this code:",
+  'Lien direct : {0}': 'Direct link: {0}',
+  "Jeton d'appareil de 256 bits dans un cookie HttpOnly (24 heures, 4 appareils au plus), gardé en mémoire seulement : quitter le cockpit révoque tout. Après 5 codes faux, l'appelant est bloqué 15 minutes. Sous Windows, le pare-feu peut demander d'autoriser Node.js sur le réseau Tailscale.":
+    'A 256-bit device token in an HttpOnly cookie (24 hours, 4 devices at most), kept in memory only: quitting the cockpit revokes everything. After 5 wrong codes, the caller is blocked for 15 minutes. On Windows, the firewall may ask to allow Node.js on the Tailscale network.',
+  'Accès mobile illisible : {raison}': 'Mobile access unreadable: {raison}',
+  "à l'écoute": 'listening',
+  'en attente de Tailscale': 'waiting for Tailscale',
+  'éteint': 'off',
+  'Écoute arrêtée : {raison}': 'Not listening: {raison}',
+  'Appareil {id}': 'Device {id}',
+  "appairé à {cree}, vu à {vu}, valable jusqu'à {expire}": 'paired at {cree}, seen at {vu}, valid until {expire}',
+  "Code d'appairage périmé : génère-en un autre.": 'Pairing code expired: create another one.',
+  'Valable encore {s} s, une seule fois.': 'Valid for {s} more seconds, single use.',
+  'Appareil appairé.': 'Device paired.',
+  'Accès mobile allumé sur {adresse}': 'Mobile access on at {adresse}',
+  "Accès mobile éteint : le cockpit n'écoute plus que sur 127.0.0.1.": 'Mobile access off: the cockpit only listens on 127.0.0.1 again.',
+  "Code d'appairage prêt : 2 minutes, une seule fois.": 'Pairing code ready: 2 minutes, single use.',
+  'Révoquer tous les appareils appairés ? Chacun devra être appairé de nouveau.': 'Revoke all paired devices? Each one will have to be paired again.',
+  'Tous les appareils sont révoqués.': 'All devices are revoked.',
   'Mises à jour': 'Updates',
   'Vérifier les mises à jour': 'Check for updates',
   'Installer la mise à jour': 'Install update',

@@ -1231,7 +1231,9 @@ test('cloisonnement : 127.0.0.1, jeton et garde-fous sur chaque route d\'exécut
       '/api/mises-a-jour/verifier', '/api/mises-a-jour/installer', '/api/mises-a-jour/redemarrer',
       // Paramètres : dépôts, comptes, modèles, dépôt de l'orchestrateur, document de coordination, mise de côté.
       '/api/config/depot', '/api/config/depot/supprimer', '/api/config/compte', '/api/config/compte/supprimer', '/api/config/compte/defaut',
-      '/api/config/modeles', '/api/config/orchestrateur', '/api/config/docs', '/api/config/mettre-de-cote']);
+      '/api/config/modeles', '/api/config/orchestrateur', '/api/config/docs', '/api/config/mettre-de-cote',
+      // (09/12) Accès mobile (Paramètres) : interrupteur, code d'appairage, révocation ; ce serveur-ci seulement.
+      '/api/mobile/activer', '/api/mobile/appairer', '/api/mobile/revoquer']);
     for (const chemin of serveurCockpit.ROUTES_POST) {
       // Sans jeton, mauvais jeton, mauvais Host, mauvaise origine : refusés avant toute lecture du corps.
       let r = await poster(s, chemin, '{}', { ...bonsEntetes(s), 'X-Lanceur-Jeton': undefined });
@@ -4149,7 +4151,9 @@ test('paramètres : comptes Claude Code (dossier .claude-<nom>, jamais de clé),
     assert.throws(() => p.changerUrl({ url: 'http://exemple.com' }), /https/);
     // Le fichier écrit ne contient aucune clé hors liste.
     const ecrit = JSON.parse(fs.readFileSync(fichier, 'utf8'));
-    assert.deepEqual(Object.keys(ecrit).sort(), ['compteDefaut', 'comptes', 'depotOrchestrateur', 'depots', 'fichierDocs', 'langue', 'modelesPerso', 'modules', 'urlOrchestrateur', 'version']);
+    assert.deepEqual(Object.keys(ecrit).sort(), ['compteDefaut', 'comptes', 'depotOrchestrateur', 'depots', 'fichierDocs', 'langue', 'mobile', 'modelesPerso', 'modules', 'urlOrchestrateur', 'version']);
+    // (09/12) Accès mobile : éteint par défaut, jamais allumé sans le demander.
+    assert.deepEqual(ecrit.mobile, { actif: false, port: 47821 });
   } finally {
     fs.rmSync(maison, { recursive: true, force: true });
   }

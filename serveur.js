@@ -22,6 +22,10 @@
 //   poste seulement, jamais dans le dépôt Git.
 // - Terminaux intégrés (terminaux.js) : Claude Code dans un pseudo-terminal ConPTY, relié à la page par un WebSocket qui
 //   passe les mêmes contrôles (127.0.0.1, Host, Origin, jeton). Sans node-pty, tout le reste marche comme avant.
+// - (09/12) Accès mobile distant (acces-mobile.js), éteint par défaut : allumé dans Paramètres, un SECOND serveur écoute
+//   sur l'adresse Tailscale de ce poste seulement, avec sa propre authentification (appairage, cookie d'appareil) et une
+//   liste fermée de routes. Ce serveur-ci reste sur 127.0.0.1 avec ses contrôles, inchangés ; l'appairage, la
+//   révocation et l'interrupteur ne sont joignables que d'ici.
 //
 // Options : --sans-navigateur (n'ouvre pas de fenêtre), --essai (ne lance rien, renvoie ce qui serait lancé),
 // --fenetre (mode application, démarré par start-windows.vbs --navigateur : sans console, une seule instance,
@@ -45,6 +49,7 @@ const capturesLocales = require('./captures-locales');
 const bilanSession = require('./bilan-session');
 const misesAJourModule = require('./mises-a-jour');
 const relance = require('./relance');
+const accesMobileModule = require('./acces-mobile');
 
 const PUBLIC = path.join(__dirname, 'public');
 const FICHIERS = {
@@ -119,6 +124,8 @@ const ROUTES_POST = [
   '/api/preferences/langue', '/api/preferences/modules',
   '/api/mises-a-jour/verifier', '/api/mises-a-jour/installer', '/api/mises-a-jour/redemarrer',
   ...Object.keys(ROUTES_CONFIG),
+  // (09/12) Accès mobile (Paramètres) : interrupteur, code d'appairage, révocation. Jamais sur le serveur mobile.
+  '/api/mobile/activer', '/api/mobile/appairer', '/api/mobile/revoquer',
 ];
 // Orchestrateur Claude (lecture seule) : les images collées dans son panneau (8 au plus) et les sessions lancées depuis ce
 // cockpit, gardées en mémoire pour relire leur réponse (jamais écrites sur le disque).
@@ -331,6 +338,9 @@ function demarrer({
   dossierApplication = __dirname,
   gitMisesAJour = null,
   relancer = null,
+  // Accès mobile : pour les tests seulement (jamais depuis une requête) : interfaces réseau, adresse et port d'écoute,
+  // contrôle de l'appelant (voir acces-mobile.creerAccesMobile).
+  accesMobile: optionsMobile = {},
 } = {}) {
   // Cloisonnement : jamais sur un serveur, dans une image ou en production, même par erreur.
   const refus = noyau.refusModeLocal();
@@ -368,6 +378,27 @@ function demarrer({
   const captures = capturesLocales.creerCaptures({ dossier: dossierCaptures });
   const misesAJour = misesAJourModule.creerMisesAJour({ dossier: dossierApplication, essai, journal, ...(gitMisesAJour ? { git: gitMisesAJour } : {}) });
   const vueRelance = () => ({ relance: Boolean(relancer) && !essai, plateforme: process.platform });
+  // (09/12) Accès mobile : ce que le téléphone peut faire, rien de plus (voir acces-mobile.js). Lancer : une carte du
+  // lot, dans un terminal intégré seulement, par les mêmes vérifications que /api/terminal/lancer.
+  const mobile = accesMobileModule.creerAccesMobile({
+    config: () => parametres.mobile(),
+    entetes,
+    journal,
+    actions: {
+      langue: () => parametres.langue(),
+      sessions: () => terminaux.liste(),
+      tampon: (id) => terminaux.tampon(id),
+      repondre: (id, texte, options) => terminaux.repondre(id, texte, options),
+      fermer: (id) => terminaux.arreterEtRetirer(id),
+      extraire: (texte) => noyau.extraireLot(texte, depots(), comptes(), modeles()),
+      lancer: async (donnees) => {
+        const pret = preparerDonnees(donnees);
+        const r = await lancer(pret, 'cockpit');
+        return { titre: pret.titre, profil: pret.profil.id, session: r.session || null, essai: r.essai };
+      },
+    },
+    ...optionsMobile,
+  });
   // Les images de plus de 7 jours partent au démarrage (seulement les noms tirés par captures-locales.js).
   try {
     const n = captures.purger();
@@ -429,6 +460,7 @@ function demarrer({
     journal(`[lanceur] arrêt : ${raison}`);
     const finir = () => {
       if (pont) pont.fermer();
+      mobile.fermer();
       if (fichierInstance) {
         try {
           const info = JSON.parse(fs.readFileSync(fichierInstance, 'utf8'));
@@ -889,6 +921,11 @@ function demarrer({
       return repondreJson(res, 200, noyau.construireAmorcageGemini(config.depots, comptes(), langue, noyau.modelesDisponibles(config)));
     }
 
+    // Accès mobile : état de l'écoute Tailscale, appareils appairés (sans jeton), code en cours (son échéance seulement).
+    if (req.method === 'GET' && url.pathname === '/api/mobile') {
+      return repondreJson(res, 200, mobile.etat());
+    }
+
     // Mises à jour : version et état Git du dossier de l'application, lus sur ce poste (aucun réseau).
     if (req.method === 'GET' && url.pathname === '/api/mises-a-jour') {
       return repondreJson(res, 200, { ...(await misesAJour.etat()), ...vueRelance() });
@@ -958,6 +995,32 @@ function demarrer({
         ouvrirUrl(parametres.urlOrchestrateur());
         journal('[lanceur] orchestrateur Web ouvert dans le navigateur par défaut');
         return repondreJson(res, 200, { ouvert: true });
+      }
+      // Accès mobile : { actif } ; allumé, l'écoute démarre d'abord (refus sans adresse Tailscale : rien n'est enregistré),
+      // puis config.json garde l'intention. Éteint : écoute fermée, appareils révoqués.
+      if (url.pathname === '/api/mobile/activer') {
+        const d = lireJson(corps);
+        noyau.clesExactes(d, ['actif'], 'requête');
+        if (typeof d.actif !== 'boolean') throw new noyau.ErreurLanceur('actif doit valoir true ou false');
+        if (d.actif) {
+          await mobile.demarrer();
+          try {
+            parametres.changerMobile({ actif: true });
+          } catch (e) {
+            await mobile.arreter('config.json refusé');
+            throw e;
+          }
+        } else {
+          parametres.changerMobile({ actif: false });
+          await mobile.arreter();
+        }
+        return repondreJson(res, 200, mobile.etat());
+      }
+      // Code d'appairage (QR, lien, code court ; 2 minutes, une seule fois) et révocation : corps exactement {}.
+      if (url.pathname === '/api/mobile/appairer' || url.pathname === '/api/mobile/revoquer') {
+        noyau.clesExactes(lireJson(corps), [], 'requête');
+        if (url.pathname === '/api/mobile/appairer') return repondreJson(res, 200, mobile.emettreAppairage());
+        return repondreJson(res, 200, mobile.revoquerTout());
       }
       // Adresse de l'orchestrateur Web : { url } (https, site public seulement ; "" = Gemini Web, l'adresse par défaut).
       if (url.pathname === '/api/preferences/gemini') return repondreJson(res, 200, parametres.changerUrl(lireJson(corps)));
@@ -1053,6 +1116,10 @@ function demarrer({
         fs.writeFileSync(fichierInstance, JSON.stringify({ pid: process.pid, port, essai, reprise }), { mode: 0o600 });
       }
       if (fenetre) planifierArret(delaiSansFenetreMs, 'aucune fenêtre ne s\'est ouverte');
+      // Accès mobile allumé dans config.json : l'écoute Tailscale démarre (sans adresse Tailscale, Paramètres dit
+      // pourquoi et la surveillance réessaie toutes les 15 secondes).
+      if (parametres.mobile().actif) mobile.demarrer().catch((e) => journal(`[mobile] accès mobile non démarré : ${e.message}`));
+      mobile.surveiller();
       if (ouvrirNavigateur) {
         ouvrirFenetre(adresseOuverture(), {
           journal,
@@ -1061,7 +1128,7 @@ function demarrer({
           surFermeture: fenetre ? (type) => planifierArret(graceFermetureMs, `fenêtre ${type} fermée`) : null,
         });
       }
-      ok({ serveur, port, origine, jeton, arreter, terminaux, adresseOuverture });
+      ok({ serveur, port, origine, jeton, arreter, terminaux, adresseOuverture, mobile });
     });
   });
 }

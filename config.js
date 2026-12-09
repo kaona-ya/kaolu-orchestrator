@@ -158,6 +158,7 @@ function creerConfig({
       urlDefaut: noyau.URL_ORCHESTRATEUR_DEFAUT,
       urlPersonnalisee: config.urlOrchestrateur !== noyau.URL_ORCHESTRATEUR_DEFAUT,
       modules: config.modules,
+      mobile: config.mobile,
       fichierDocs: config.fichierDocs,
       modelesStandard: noyau.MODELES_STANDARD,
       modelesPerso: config.modelesPerso,
@@ -188,6 +189,18 @@ function creerConfig({
     },
     modules() {
       return lire().config.modules;
+    },
+    // (09/12) Accès mobile : { actif, port }. Un fichier hors règle se lit comme la configuration de départ (éteint).
+    mobile() {
+      return { ...lire().config.mobile };
+    },
+    // { actif } : booléen ; { port } en plus, facultatif (1024 à 65535). Le serveur n'allume l'écoute qu'avec une
+    // adresse Tailscale (acces-mobile.js) ; ce réglage ne dit que l'intention.
+    changerMobile(donnees) {
+      noyau.clesAutorisees(donnees, ['actif'], ['port'], 'requête');
+      const suivant = { actif: donnees.actif, port: donnees.port === undefined ? lire().config.mobile.port : donnees.port };
+      noyau.validerMobile(suivant);
+      return changer((c) => { c.mobile = suivant; });
     },
     // L'adresse à ouvrir, revérifiée juste avant (le fichier a pu changer depuis la lecture de la page).
     urlOrchestrateur() {

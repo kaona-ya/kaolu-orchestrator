@@ -519,7 +519,37 @@
     <section class="parametres-section">
       <h3>Adresse locale</h3>
       <p class="parametres-adresse"><code id="parametres-adresse" data-i18n-non>127.0.0.1</code> <span class="kad-chip kad-chip--accent">ce poste seulement</span></p>
-      <p class="aide">Le cockpit n'écoute que sur ce poste (127.0.0.1), sur un port choisi à chaque lancement. Rien n'est joignable depuis le réseau.</p>
+      <p class="aide">Le cockpit n'écoute que sur ce poste (127.0.0.1), sur un port choisi à chaque lancement. Rien n'est joignable depuis le réseau, sauf l'accès mobile ci-dessous quand il est allumé (Tailscale seulement).</p>
+    </section>
+    <!-- Accès mobile (09/12, acces-mobile.js) : éteint par défaut. Allumé, un second serveur écoute sur l'adresse Tailscale
+         de ce poste seulement (100.64.0.0/10), jamais sur le réseau local. L'appairage (code QR, lien, code court : 2 minutes,
+         une seule fois) et la révocation ne se font que d'ici (127.0.0.1). -->
+    <section class="parametres-section" id="mobile">
+      <div class="kad-block__head">
+        <h3>Accès mobile (Tailscale)</h3>
+        <span class="kad-chip kad-chip--subtle" id="mobile-statut"></span>
+      </div>
+      <label class="parametres-module" for="mobile-actif">
+        <input type="checkbox" id="mobile-actif">
+        <span><strong>Activer l'accès mobile</strong> <span class="kad-muted">Suivre les sessions, lire leurs dernières lignes (secrets masqués), répondre, fermer et importer un lot depuis un téléphone de ton réseau Tailscale. Le cockpit écoute alors en plus sur l'adresse Tailscale de ce poste, et sur elle seule.</span></span>
+      </label>
+      <p class="parametres-adresse" id="mobile-adresse-ligne" hidden><code id="mobile-adresse" data-i18n-non></code> <span class="kad-chip kad-chip--accent">Tailscale seulement</span></p>
+      <p class="aide" id="mobile-raison" hidden></p>
+      <div class="ligne">
+        <button type="button" id="mobile-appairer" class="kad-btn kad-btn--primary">Appairer un appareil</button>
+        <button type="button" id="mobile-revoquer" class="kad-btn kad-btn--ghost">Révoquer tous les appareils</button>
+      </div>
+      <div id="mobile-appairage" class="mobile-appairage" hidden>
+        <img id="mobile-qr" class="mobile-qr" alt="Code QR d'appairage" width="200" height="200">
+        <div class="mobile-appairage__texte">
+          <p>Scanne le code QR avec l'appareil photo du téléphone, ou ouvre l'adresse ci-dessus et tape ce code :</p>
+          <p><code id="mobile-code" class="mobile-code" data-i18n-non></code></p>
+          <p class="aide">Lien direct : <code id="mobile-lien" class="mobile-lien" data-i18n-non></code></p>
+          <p class="aide" id="mobile-expire"></p>
+        </div>
+      </div>
+      <ul id="mobile-appareils" class="parametres-comptes"></ul>
+      <p class="aide">Jeton d'appareil de 256 bits dans un cookie HttpOnly (24 heures, 4 appareils au plus), gardé en mémoire seulement : quitter le cockpit révoque tout. Après 5 codes faux, l'appelant est bloqué 15 minutes. Sous Windows, le pare-feu peut demander d'autoriser Node.js sur le réseau Tailscale.</p>
     </section>
     <section class="parametres-section">
       <h3>Orchestrateur Web</h3>

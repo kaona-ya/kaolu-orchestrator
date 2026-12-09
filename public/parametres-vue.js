@@ -65,7 +65,135 @@
       return null;
     }
     rendre();
+    await lireMobile();
     return vue;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Accès mobile (09/12) : interrupteur, adresse Tailscale écoutée, code d'appairage (QR, code court, lien : 2 minutes,
+  // une seule fois) et appareils appairés. Le serveur ne renvoie jamais de jeton ; le code n'est montré qu'ici.
+
+  let mobile = null;
+  let appairage = null;
+  let minuterieAppairage = null;
+
+  async function lireMobile() {
+    try {
+      mobile = await window.KaonaApi('/api/mobile');
+    } catch (e) {
+      mobile = null;
+      message(tx('Accès mobile illisible : {raison}', { raison: e.message }), true);
+    }
+    rendreMobile();
+  }
+
+  function heureDe(t) {
+    return new Date(t).toLocaleTimeString(window.KaonaLangue.locale(), { hour: '2-digit', minute: '2-digit' });
+  }
+
+  function rendreMobile() {
+    if (!mobile) return;
+    $('mobile-actif').checked = mobile.actif;
+    const statut = $('mobile-statut');
+    statut.textContent = mobile.ecoute ? tx('à l\'écoute') : mobile.actif ? tx('en attente de Tailscale') : tx('éteint');
+    statut.className = `kad-chip ${mobile.ecoute ? 'kad-chip--accent' : mobile.actif ? 'kad-chip--alert' : 'kad-chip--subtle'}`;
+    $('mobile-adresse-ligne').hidden = !mobile.ecoute;
+    $('mobile-adresse').textContent = mobile.adresse || '';
+    const raison = mobile.actif && !mobile.ecoute && mobile.raison ? mobile.raison : '';
+    $('mobile-raison').hidden = !raison;
+    $('mobile-raison').textContent = raison ? tx('Écoute arrêtée : {raison}', { raison }) : '';
+    $('mobile-appairer').disabled = !mobile.ecoute;
+    $('mobile-revoquer').disabled = !mobile.appareils.length && !mobile.appairage;
+    if (!mobile.ecoute || !mobile.appairage) fermerAppairage();
+    const liste = $('mobile-appareils');
+    liste.replaceChildren(...mobile.appareils.map((a) => {
+      const li = el('li', 'parametres-compte');
+      li.append(
+        el('strong', null, tx('Appareil {id}', { id: a.id })),
+        ' ',
+        el('span', 'kad-muted', tx('appairé à {cree}, vu à {vu}, valable jusqu\'à {expire}', { cree: heureDe(a.cree), vu: heureDe(a.vu), expire: heureDe(a.expire) })),
+      );
+      if (a.agent) li.append(el('div', 'kad-muted', a.agent));
+      return li;
+    }));
+  }
+
+  function fermerAppairage() {
+    appairage = null;
+    clearInterval(minuterieAppairage);
+    minuterieAppairage = null;
+    $('mobile-appairage').hidden = true;
+    $('mobile-qr').removeAttribute('src');
+    $('mobile-code').textContent = '';
+    $('mobile-lien').textContent = '';
+  }
+
+  function compterAppairage() {
+    if (!appairage) return;
+    const reste = Math.max(0, Math.round((appairage.expire - Date.now()) / 1000));
+    if (!reste) {
+      fermerAppairage();
+      message(tx('Code d\'appairage périmé : génère-en un autre.'));
+      return;
+    }
+    $('mobile-expire').textContent = tx('Valable encore {s} s, une seule fois.', { s: reste });
+    // Toutes les 3 secondes : le code a-t-il servi ? Alors l'appareil apparaît dans la liste et le code disparaît.
+    if (reste % 3 === 0) {
+      window.KaonaApi('/api/mobile').then((m) => {
+        if (!appairage) return;
+        mobile = m;
+        if (!m.appairage) message(tx('Appareil appairé.'));
+        rendreMobile();
+      }).catch(() => {});
+    }
+  }
+
+  async function activerMobile() {
+    const actif = $('mobile-actif').checked;
+    $('mobile-actif').disabled = true;
+    try {
+      mobile = await window.KaonaApi('/api/mobile/activer', { actif });
+      message(actif ? tx('Accès mobile allumé sur {adresse}', { adresse: mobile.adresse }) : tx('Accès mobile éteint : le cockpit n\'écoute plus que sur 127.0.0.1.'));
+    } catch (e) {
+      message(tx('Refusé : {raison}', { raison: e.message }), true);
+      await lireMobile();
+    } finally {
+      $('mobile-actif').disabled = false;
+    }
+    rendreMobile();
+  }
+
+  async function appairerMobile() {
+    let r;
+    try {
+      r = await window.KaonaApi('/api/mobile/appairer', {});
+    } catch (e) {
+      message(tx('Refusé : {raison}', { raison: e.message }), true);
+      return;
+    }
+    try { mobile = await window.KaonaApi('/api/mobile'); } catch { /* l'état suivra */ }
+    rendreMobile();
+    appairage = { expire: Date.now() + r.dureeMs };
+    $('mobile-qr').src = `data:image/svg+xml;base64,${btoa(r.qr)}`;
+    $('mobile-code').textContent = r.code;
+    $('mobile-lien').textContent = r.lien;
+    $('mobile-appairage').hidden = false;
+    clearInterval(minuterieAppairage);
+    minuterieAppairage = setInterval(compterAppairage, 1000);
+    compterAppairage();
+    message(tx('Code d\'appairage prêt : 2 minutes, une seule fois.'));
+  }
+
+  async function revoquerMobile() {
+    if (!window.confirm(tx('Révoquer tous les appareils appairés ? Chacun devra être appairé de nouveau.'))) return;
+    try {
+      mobile = await window.KaonaApi('/api/mobile/revoquer', {});
+      fermerAppairage();
+      message(tx('Tous les appareils sont révoqués.'));
+    } catch (e) {
+      message(tx('Refusé : {raison}', { raison: e.message }), true);
+    }
+    rendreMobile();
   }
 
   // ---------------------------------------------------------------------------
@@ -305,8 +433,13 @@
       if (!window.confirm(tx('Mettre ce config.json de côté (renommé en .bak, à côté) et repartir d\'une configuration vide ?'))) return;
       envoyer('/api/config/mettre-de-cote', { confirmer: true }, tx('config.json mis de côté : la configuration repart de zéro.'));
     });
+    $('mobile-actif').addEventListener('change', activerMobile);
+    $('mobile-appairer').addEventListener('click', appairerMobile);
+    $('mobile-revoquer').addEventListener('click', revoquerMobile);
     window.KaonaLangue.surChangement(() => {
       rendre();
+      rendreMobile();
+      compterAppairage();
       $('depot-formulaire-titre').textContent = depotEnEdition ? tx('Modifier le dépôt « {label} »', { label: $('depot-label').value }) : tx('Ajouter un dépôt');
       $('depot-enregistrer').textContent = depotEnEdition ? tx('Enregistrer') : tx('Ajouter le dépôt');
       $('compte-formulaire-titre').textContent = compteEnEdition ? tx('Renommer le compte « {label} »', { label: $('compte-label').value }) : tx('Ajouter un compte');

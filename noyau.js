@@ -195,7 +195,7 @@ function cheminLocal(brut, ou, { plateforme = process.platform, maison = os.home
 // jamais réécrit en silence : la lecture le dit, et Paramètres propose de le mettre de côté.
 const CONFIG_VERSION = 1;
 const CONFIG_MAX = 256 * 1024;
-const CLES_CONFIG = ['langue', 'urlOrchestrateur', 'modules', 'fichierDocs', 'modelesPerso', 'depots', 'comptes', 'compteDefaut', 'depotOrchestrateur'];
+const CLES_CONFIG = ['langue', 'urlOrchestrateur', 'modules', 'fichierDocs', 'modelesPerso', 'depots', 'comptes', 'compteDefaut', 'depotOrchestrateur', 'mobile'];
 const DEPOTS_MAX = 50;
 const COMPTES_MAX = 10;
 const ID_COMPTE_DEFAUT = 'default';
@@ -203,6 +203,9 @@ const LANGUES = ['fr', 'en'];
 const URL_ORCHESTRATEUR_DEFAUT = 'https://gemini.google.com/app';
 const MODULES = ['docs'];
 const MODULES_DEFAUT = Object.freeze({ docs: false });
+// (09/12) Accès mobile distant (acces-mobile.js) : éteint par défaut ; allumé, un second serveur écoute sur l'adresse
+// Tailscale de ce poste seulement, sur ce port (1024 à 65535).
+const MOBILE_DEFAUT = Object.freeze({ actif: false, port: 47821 });
 
 // Langue de départ : celle du système (français si sa locale l'est), sinon l'anglais.
 function langueSysteme() {
@@ -230,6 +233,7 @@ function configParDefaut() {
     comptes: [compteParDefaut(langue)],
     compteDefaut: ID_COMPTE_DEFAUT,
     depotOrchestrateur: null,
+    mobile: { ...MOBILE_DEFAUT },
   };
 }
 
@@ -264,6 +268,16 @@ function validerUrlOrchestrateur(brut) {
 }
 
 // { docs? } : booléens, clés de la liste fermée seulement.
+// { actif, port } : clés exactes, actif booléen, port entier de 1024 à 65535.
+function validerMobile(mobile, statut = 400) {
+  if (!mobile || typeof mobile !== 'object' || Array.isArray(mobile)) throw new ErreurLanceur('mobile : objet attendu', statut);
+  const cles = Object.keys(mobile);
+  if (cles.length !== 2 || !cles.includes('actif') || !cles.includes('port')) throw new ErreurLanceur('mobile : clés actif et port attendues', statut);
+  if (typeof mobile.actif !== 'boolean') throw new ErreurLanceur('mobile : actif doit valoir true ou false', statut);
+  if (!Number.isInteger(mobile.port) || mobile.port < 1024 || mobile.port > 65535) throw new ErreurLanceur('mobile : port entier de 1024 à 65535 attendu', statut);
+  return mobile;
+}
+
 function validerModules(modules, statut = 400) {
   if (!modules || typeof modules !== 'object' || Array.isArray(modules)) throw new ErreurLanceur('modules : objet attendu', statut);
   for (const [cle, valeur] of Object.entries(modules)) {
@@ -358,6 +372,8 @@ function validerConfig(donnees, { plateforme = process.platform } = {}) {
     if (validerUrlOrchestrateur(c.urlOrchestrateur) !== c.urlOrchestrateur) throw new ErreurLanceur('config.json : adresse de l\'orchestrateur Web non normalisée');
     validerModules(c.modules);
     c.modules = { ...MODULES_DEFAUT, ...c.modules };
+    validerMobile(c.mobile);
+    c.mobile = { actif: c.mobile.actif, port: c.mobile.port };
     if (c.fichierDocs !== null) verifierFormeFichierDocs(c.fichierDocs, 'config.json, fichierDocs', { plateforme });
     validerModelesPerso(c.modelesPerso);
     const modeles = [...MODELES_STANDARD, ...c.modelesPerso];
@@ -1773,6 +1789,8 @@ module.exports = {
   URL_ORCHESTRATEUR_DEFAUT,
   MODULES,
   MODULES_DEFAUT,
+  MOBILE_DEFAUT,
+  validerMobile,
   langueSysteme,
   compteParDefaut,
   configParDefaut,

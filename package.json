@@ -15,7 +15,7 @@
     "shortcut": "cscript //nologo creer-raccourci.vbs",
     "app:mac": "bash creer-app-macos.sh",
     "postinstall": "node electron/installer-electron.js",
-    "test": "node --test test.js test-bureau.js"
+    "test": "node --test test.js test-bureau.js test-mobile.js"
   },
   "dependencies": {
     "node-pty": "1.1.0",

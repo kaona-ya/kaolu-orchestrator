@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0d0e13">
+  <title>Kaona Orchestrator</title>
+  <link rel="icon" href="/icone.png">
+  <link rel="stylesheet" href="/mobile.css">
+</head>
+<!-- Accès mobile (acces-mobile.js) : servi seulement sur l'adresse Tailscale de ce poste, quand l'accès est allumé dans
+     Paramètres. La page ne contient aucune donnée : tout arrive par /m/api/ (appareil appairé, en-tête X-Kaona-Mobile),
+     et les textes viennent du dictionnaire de mobile.js (data-t), en français ou en anglais selon le cockpit. -->
+<body>
+  <header class="m-barre">
+    <img src="/icone.png" alt="" width="28" height="28">
+    <div class="m-barre__titre">
+      <strong>Kaona Orchestrator</strong>
+      <span id="m-etat" class="m-muted"></span>
+    </div>
+    <button type="button" id="m-deconnecter" class="m-btn m-btn--ghost m-btn--petit" data-t="Déconnecter" hidden></button>
+  </header>
+
+  <main class="m-page">
+    <section id="m-appairage" class="m-carte" hidden>
+      <h1 data-t="Appairer ce téléphone"></h1>
+      <p class="m-muted" data-t="Sur le poste : Paramètres > Accès mobile > Appairer un appareil. Scanne le code QR, ou tape le code affiché (2 minutes, une seule fois)."></p>
+      <label for="m-code" class="m-label" data-t="Code d'appairage"></label>
+      <input id="m-code" class="m-champ m-champ--code" type="text" inputmode="text" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" maxlength="20" placeholder="XXXX-XXXX">
+      <button type="button" id="m-appairer" class="m-btn m-btn--primaire" data-t="Appairer"></button>
+    </section>
+
+    <div id="m-principal" hidden>
+      <nav class="m-onglets" role="tablist">
+        <button type="button" role="tab" id="m-onglet-sessions" aria-selected="true" data-onglet="sessions"><span data-t="Sessions"></span> <span id="m-nb" class="m-compte"></span></button>
+        <button type="button" role="tab" id="m-onglet-import" aria-selected="false" data-onglet="import" data-t="Importer un lot"></button>
+      </nav>
+
+      <section id="m-vue-sessions" role="tabpanel">
+        <p id="m-vide" class="m-muted m-vide" data-t="Aucune session dans le cockpit pour l'instant." hidden></p>
+        <ul id="m-sessions" class="m-liste"></ul>
+      </section>
+
+      <section id="m-vue-import" role="tabpanel" hidden>
+        <div class="m-carte">
+          <label for="m-lot" class="m-label" data-t="Lot JSON (réponse de Gemini)"></label>
+          <textarea id="m-lot" class="m-champ m-zone" rows="8" spellcheck="false" autocomplete="off"></textarea>
+          <button type="button" id="m-valider" class="m-btn m-btn--primaire" data-t="Valider le lot"></button>
+          <p class="m-muted m-aide" data-t="Le cockpit vérifie le lot (dépôts, comptes, modèles). Chaque carte part dans un terminal intégré, sur un appui."></p>
+        </div>
+        <ul id="m-cartes" class="m-liste"></ul>
+      </section>
+    </div>
+  </main>
+
+  <p id="m-message" class="m-message" role="status" aria-live="polite" hidden></p>
+  <script src="/mobile.js"></script>
+</body>
+</html>

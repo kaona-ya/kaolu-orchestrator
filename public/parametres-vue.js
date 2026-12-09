@@ -139,10 +139,12 @@
     $('mobile-expire').textContent = tx('Valable encore {s} s, une seule fois.', { s: reste });
     // Toutes les 3 secondes : le code a-t-il servi ? Alors l'appareil apparaît dans la liste et le code disparaît.
     if (reste % 3 === 0) {
+      const avant = mobile ? mobile.appareils.length : 0;
       window.KaonaApi('/api/mobile').then((m) => {
         if (!appairage) return;
         mobile = m;
-        if (!m.appairage) message(tx('Appareil appairé.'));
+        // Un appareil de plus : le code a servi. Code disparu sans appareil de plus : annulé (trop d'essais faux).
+        if (!m.appairage) message(m.appareils.length > avant ? tx('Appareil appairé.') : tx('Code d\'appairage annulé : génère-en un autre.'), m.appareils.length <= avant);
         rendreMobile();
       }).catch(() => {});
     }

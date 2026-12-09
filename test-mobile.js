@@ -206,7 +206,24 @@ test('mobile : dernières lignes sans séquences d\'échappement, sans répétit
   assert.match(l, /Bonjour/);
   assert.equal(l.split('\n').filter((x) => x === 'ligne propre').length, 1, 'répétitions de suite retirées');
   assert.match(l, /fin$/);
-  assert.equal(mobile.dernieresLignes('a\nb\nc\nd\ne\nf', 5).split('\n').length, 5);
+  assert.equal(mobile.dernieresLignes('un\ndeux\ntrois\nquatre\ncinq\nsix', 5).split('\n').length, 5);
+});
+
+test('mobile : dernières lignes d\'une vraie sortie de Claude Code (fixtures) : messages, outils et fins de tour, sans le bruit du spinner', () => {
+  const sortie = (nom) => require(`./fixtures/${nom}.json`).morceaux.map((m) => m[1]).join('');
+  const fin = mobile.dernieresLignes(sortie('claude-2.1-fin-de-tour'), 40).split('\n');
+  assert.ok(fin.includes('● Veux-tu que je supprime note.txt ?'), fin.join('\n'));
+  assert.ok(fin.some((l) => l.startsWith('● J\'ai créé note.txt')));
+  assert.ok(fin.some((l) => /^ ⎿ Wrote 1 line to note\.txt/.test(l)), 'résultat d\'outil gardé');
+  assert.ok(fin.some((l) => /done 9:14 PM/.test(l)), 'fin de tour gardée');
+  assert.ok(fin.includes(' ❯ No, exit') && fin.includes(' No, exit'), 'options de menu gardées');
+  const push = mobile.dernieresLignes(sortie('claude-2.1-commit-push'), 40).split('\n');
+  assert.ok(push.some((l) => l.startsWith('● J\'ai créé test.js')));
+  assert.match(push[push.length - 1], /Worked for 9s · done/);
+  for (const l of [...fin, ...push]) {
+    assert.doesNotMatch(l, /\x1b|thinking with \w+ effort\)?$|^\s*[✢✶✻✽*·]?\s*[A-Z][a-z]+ing…|↓ \d|for agents|\/advisor|^\s*❯\s*$|Tip:/, l);
+    assert.ok((l.match(/\p{L}/gu) || []).length >= 2 || /^\s*\d+\.\s/.test(l) || /⎿/.test(l), `ligne de bruit : ${JSON.stringify(l)}`);
+  }
 });
 
 test('mobile : vue d\'une session en liste fermée (ni dossier, ni pid, ni compte, ni tâche, ni id Claude), textes masqués', () => {
@@ -562,6 +579,34 @@ test('mobile : arrêt (écoute fermée, appareils révoqués) ; l\'adresse Tails
   }
 });
 
+test('mobile : adresse d\'essai 127.0.0.1 seulement (jamais 0.0.0.0, ::, LAN) ; un arrêt pendant le démarrage l\'emporte', async () => {
+  const { actions } = fausseActions();
+  for (const hote of ['0.0.0.0', '::', '192.168.1.20', '100.101.102.103', 'localhost', '']) {
+    assert.throws(() => mobile.creerAccesMobile({ config: () => ({ actif: true, port: 47821 }), actions, entetes, interfaces: AVEC_TAILSCALE, hoteEcoute: hote, portEcoute: 0 }), /127\.0\.0\.1 seulement/, hote);
+  }
+  const m = mobile.creerAccesMobile({ config: () => ({ actif: true, port: 47821 }), actions, entetes, interfaces: AVEC_TAILSCALE, hoteEcoute: '127.0.0.1', portEcoute: 0, pairAutorise: boucleAutorisee });
+  try {
+    // Démarrer puis arrêter aussitôt (éteint pendant l'ouverture) : l'écoute ne s'ouvre jamais.
+    const demarrage = m.demarrer();
+    await m.arreter();
+    await assert.rejects(demarrage, /arrêté pendant son démarrage/);
+    assert.equal(m.serveur(), null);
+    assert.equal(m.etat().ecoute, false);
+    await new Promise((ok) => setTimeout(ok, 50));
+    assert.equal(m.serveur(), null);
+    // Même chose avec la fermeture du cockpit.
+    const second = m.demarrer();
+    await m.fermer();
+    await assert.rejects(second, /arrêté pendant son démarrage/);
+    assert.equal(m.serveur(), null);
+    // Un démarrage suivant, sans arrêt, ouvre bien l'écoute.
+    await m.demarrer();
+    assert.equal(m.etat().ecoute, true);
+  } finally {
+    await m.fermer();
+  }
+});
+
 // ---------------------------------------------------------------------------
 // Branchement dans le cockpit (serveur.js)
 
@@ -663,6 +708,30 @@ test('cockpit : allumé, appairé, cloisonné (cookie mobile refusé par le bure
     await assert.rejects(requete(e.port, { chemin: '/', entetes: { Host: e.hote } }), /ECONNREFUSED/);
   } finally {
     await s.arreter('fin du test');
+  }
+});
+
+test('cockpit : éteindre ferme l\'écoute même quand config.json est hors règle (écriture refusée en 409)', async () => {
+  const c = configEcrite();
+  const s = await demarrerCockpit({ accesMobile: { interfaces: AVEC_TAILSCALE, hoteEcoute: '127.0.0.1', portEcoute: 0, pairAutorise: boucleAutorisee } });
+  let e = null;
+  try {
+    let r = await requete(s.port, { methode: 'POST', chemin: '/api/mobile/activer', entetes: bureau(s), corps: { actif: true } });
+    assert.equal(r.statut, 200, r.texte);
+    e = s.mobile.ecoute();
+    // config.json abîmé à la main pendant que l'accès écoute.
+    fs.writeFileSync(FICHIER_CONFIG, `${JSON.stringify({ ...configEcrite(), cleInconnue: 1 }, null, 2)}\n`);
+    r = await requete(s.port, { methode: 'POST', chemin: '/api/mobile/activer', entetes: bureau(s), corps: { actif: false } });
+    assert.equal(r.statut, 409);
+    assert.equal(s.mobile.serveur(), null, 'écoute fermée malgré le refus d\'écriture');
+    await assert.rejects(requete(e.port, { chemin: '/', entetes: { Host: e.hote } }), /ECONNREFUSED/);
+    // Fichier hors règle : lu comme le défaut, donc éteint ; la surveillance ne rouvre rien.
+    s.mobile.verifier();
+    await new Promise((ok) => setTimeout(ok, 50));
+    assert.equal(s.mobile.serveur(), null);
+  } finally {
+    await s.arreter('fin du test');
+    fs.writeFileSync(FICHIER_CONFIG, `${JSON.stringify({ ...c, mobile: { actif: false, port: 47821 } }, null, 2)}\n`);
   }
 });
 

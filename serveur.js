@@ -997,7 +997,8 @@ function demarrer({
         return repondreJson(res, 200, { ouvert: true });
       }
       // Accès mobile : { actif } ; allumé, l'écoute démarre d'abord (refus sans adresse Tailscale : rien n'est enregistré),
-      // puis config.json garde l'intention. Éteint : écoute fermée, appareils révoqués.
+      // puis config.json garde l'intention. Éteint : écoute fermée et appareils révoqués d'abord, puis config.json (un
+      // fichier hors règle refuse l'écriture, mais l'écoute est déjà fermée et se lit alors comme éteinte).
       if (url.pathname === '/api/mobile/activer') {
         const d = lireJson(corps);
         noyau.clesExactes(d, ['actif'], 'requête');
@@ -1011,8 +1012,8 @@ function demarrer({
             throw e;
           }
         } else {
-          parametres.changerMobile({ actif: false });
           await mobile.arreter();
+          parametres.changerMobile({ actif: false });
         }
         return repondreJson(res, 200, mobile.etat());
       }

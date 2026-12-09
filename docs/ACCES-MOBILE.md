@@ -32,10 +32,16 @@ lot JSON.
      devront être appairés à nouveau.
 4. L'interrupteur `POST /api/mobile/activer { actif: true }` démarre d'abord l'écoute. Il n'écrit `actif: true` qu'une
    fois l'écoute démarrée : sans adresse Tailscale, il répond 409 et rien n'est enregistré.
+   Pour éteindre, l'ordre est inverse : l'écoute est fermée et les appareils révoqués **d'abord**, puis `config.json`
+   est écrit. Si le fichier est hors règle, l'écriture est refusée (409) mais l'écoute est déjà fermée. Un fichier hors
+   règle se lit comme le défaut, c'est-à-dire éteint.
 5. Quitter le cockpit, sous toutes ses formes, ferme aussi l'écoute mobile (`mobile.fermer()` dans `arreter`).
+6. Un arrêt pendant un démarrage l'emporte. Chaque arrêt change de génération ; un démarrage lancé avant cet arrêt
+   referme son écoute au lieu de l'ouvrir.
 
 Les options `interfaces`, `hoteEcoute`, `portEcoute`, `pairAutorise` et `horloge` ne servent qu'aux tests. Elles sont
 passées par `demarrer({ accesMobile })` et ne viennent jamais d'une requête, de `config.json` ni de l'environnement.
+`hoteEcoute` (l'adresse d'essai) n'accepte que `127.0.0.1` : toute autre valeur, `0.0.0.0` compris, lève une erreur.
 
 ## Contrôles de chaque requête (serveur mobile)
 
@@ -139,8 +145,15 @@ Routes ajoutées au cockpit (`127.0.0.1`, jeton du bureau, `Host`, `Origin`, JSO
 - **Dernières lignes.**
   1. Le serveur prend la fin du tampon (96 Ko).
   2. `suivi.nettoyer` retire les séquences d'échappement, ce qui recolle un secret coupé par un code de couleur.
-  3. Les lignes vides et les répétitions de suite sont retirées.
+  3. Les lignes vides, le bruit des redessins et les répétitions de suite sont retirés. Le bruit, ce sont les images du
+     spinner, les compteurs (« thinking », « ↓ 985 tokens »), le pied de page, l'invite vide et les astuces. Restent
+     les messages (●), les résultats d'outils (⎿), les options de menu et les fins de tour. Un test le vérifie sur les
+     deux vraies sorties de Claude Code capturées (`fixtures/claude-2.1-*.json`). Une ligne de moins de deux lettres
+     (un nombre seul, par exemple) est retirée, sauf une option de menu ou un résultat d'outil.
   4. Le serveur garde les `n` dernières lignes, puis les masque.
+
+  Le rendu reste une lecture du flux, pas un écran émulé : un redessin partiel peut laisser une ligne tronquée. Pour
+  tout voir, il faut le terminal du bureau.
 
 ## Modèle de menace
 
@@ -162,6 +175,17 @@ Routes ajoutées au cockpit (`127.0.0.1`, jeton du bureau, `Host`, `Origin`, JSO
    page vide. Il est recommandé de restreindre ce port au téléphone par une ACL Tailscale.
 3. **Plage CGNAT et nom d'interface.** La détection reste heuristique ; un poste avec deux VPN CGNAT sans interface
    nommée Tailscale est refusé.
+   - **Modèle d'hôte faible (macOS, Linux).** Ces systèmes peuvent accepter, sur une autre interface, un paquet
+     adressé à l'adresse 100.x. Un appareil du réseau local qui route 100.x vers ce poste peut donc atteindre le port.
+     Plusieurs barrières s'y opposent :
+     - le contrôle de `remoteAddress` (100.64.0.0/10), qui refuse une source LAN ;
+     - avec une source 100.x usurpée, les réponses partent dans le tunnel, si bien que la poignée de main TCP échoue ;
+     - sous Linux, Tailscale ajoute en principe une règle de pare-feu (`ts-input`) contre ce cas.
+
+     Windows utilise le modèle d'hôte fort. **À évaluer par l'auditeur**, surtout pour le Mac. Il n'a pas été testé
+     ici, faute de Mac.
+   - **Noms MagicDNS refusés.** Le `Host` doit être exactement `<ip>:<port>`. Ouvrir
+     `http://<nom-du-poste>:47821/` donne 403 ; il faut l'adresse affichée (ou le code QR).
 4. **Lancement depuis le téléphone.** C'est la capacité la plus sensible : un appareil appairé peut démarrer une
    session Claude Code, sur un dépôt de la liste fermée, avec un prompt libre.
    - Ce lancement passe par le même chemin que le bouton du bureau (`preparerDonnees`, listes fermées, anti-doublon,
@@ -172,18 +196,25 @@ Routes ajoutées au cockpit (`127.0.0.1`, jeton du bureau, `Host`, `Origin`, JSO
 6. **Masquage heuristique.** Des faux négatifs restent possibles, comme pour les copies vers Gemini.
 7. **État en mémoire.** Le limiteur et les appareils disparaissent au redémarrage du cockpit, ce qui est voulu.
 8. **Pare-feu Windows.** Au premier démarrage, Windows peut demander d'autoriser Node.js. N'autoriser que les réseaux
-   privés : l'interface Tailscale y est classée par défaut. Le cockpit n'ajoute aucune règle lui-même.
-9. **Code QR.** L'encodeur `qr.js` est écrit ici, sans dépendance. Il a été vérifié par un décodeur indépendant
-   (OpenCV) sur les versions 1 à 10 et les 8 masques, et l'exemple Reed-Solomon de la norme est dans les tests.
+   privés. Sur le poste de développement, `Get-NetConnectionProfile` classe l'interface Tailscale en « Private » ; ce
+   classement dépend du poste, il faut le vérifier. Le cockpit n'ajoute aucune règle lui-même.
+9. **Code QR.** L'encodeur `qr.js` est écrit ici, sans dépendance.
+   - Il a été vérifié par OpenCV sur 99 échantillons (versions 1 à 10, chacune avec les 8 masques, plus le masque
+     choisi automatiquement).
+   - Le détecteur Aruco d'OpenCV décode les 99. Le détecteur classique en manque un seul (version 5, masque 6), que
+     Aruco décode.
+   - Sur la capture du bureau, seul Aruco a lu le code QR affiché, et il donne exactement le lien attendu.
+   - L'exemple Reed-Solomon de la norme fait partie des tests.
 
-## Tests (`npm test`, fichier `test-mobile.js`)
+## Tests (`npm test` : `test-mobile.js`, plus un test dans `test.js` et un dans `test-bureau.js`)
 
 | Exigence | Tests |
 | --- | --- |
 | 1. `127.0.0.1` par défaut | `cockpit : par défaut, 127.0.0.1 seulement, aucun serveur mobile…` ; `config.json : mobile en clés exactes…` ; `test.js` (clés de `config.json`, `mobile` éteint) |
-| 2. Tailscale seulement | `100.64.0.0/10 seulement…` ; `détection de Tailscale…` ; `sans adresse Tailscale, refus de démarrer…` ; `appelant hors 100.64.0.0/10…` ; `arrêt… l'adresse Tailscale qui disparaît` ; `vraie adresse Tailscale de ce poste` (sauté sans Tailscale) |
-| 3. Authentification | `sans appareil appairé, tout est refusé en 401…` ; `appairage par lien…` ; `appairage par code court…` ; `rate-limit…` ; `révocation…` ; `cockpit : allumé, appairé, cloisonné…` |
-| 4. Interface | `vue d'une session en liste fermée…` ; `dernières lignes…` ; `masquerSecrets du serveur identique…` ; `un appareil appairé suit les sessions…` |
+| 2. Tailscale seulement | `100.64.0.0/10 seulement…` ; `détection de Tailscale…` ; `sans adresse Tailscale, refus de démarrer…` ; `appelant hors 100.64.0.0/10…` ; `arrêt… l'adresse Tailscale qui disparaît` ; `adresse d'essai 127.0.0.1 seulement… un arrêt pendant le démarrage l'emporte` ; `vraie adresse Tailscale de ce poste` (sauté sans Tailscale) |
+| 3. Authentification | `sans appareil appairé, tout est refusé en 401…` (dont l'absence de CORS) ; `appairage par lien…` ; `appairage par code court…` ; `rate-limit…` ; `révocation…` ; `cockpit : allumé, appairé, cloisonné…` ; `cockpit : éteindre ferme l'écoute même quand config.json est hors règle` |
+| 4. Interface | `vue d'une session en liste fermée…` ; `dernières lignes…` ; `dernières lignes d'une vraie sortie de Claude Code (fixtures)…` ; `masquerSecrets du serveur identique…` ; `un appareil appairé suit les sessions…` ; `test.js` : `Accès mobile : lancer, suivre, lire, répondre et fermer un vrai terminal intégré depuis le téléphone, sans orphelin` (faux relais dans un vrai pseudo-terminal) |
+| Bureau Electron | `test-bureau.js`, essai réel : le code QR (SVG en `data:`) s'affiche dans la fenêtre Electron (`naturalWidth > 0`) |
 | QR | `code QR (Reed-Solomon de référence…)` |
 
 ## Vérification visuelle (390 x 844, Chrome headless)
@@ -201,7 +232,7 @@ simulées.
    - l'Accueil est inchangé ;
    - dans Paramètres > Accès mobile, une fois allumé : adresse affichée, code QR, code court, lien et compte à rebours ;
    - éteint : l'état redevient « éteint ».
-   - Le code QR affiché a été décodé par OpenCV : il donne exactement le lien affiché.
+   - Le code QR affiché a été décodé par OpenCV (détecteur Aruco) : il donne exactement le lien affiché.
 7. Aucune erreur de console ni de CSP, à part le 401 attendu de la page non appairée.
 
 Captures : `docs/screenshots/mobile-sessions.png` et `docs/screenshots/mobile-import.png` (sans adresse réelle).

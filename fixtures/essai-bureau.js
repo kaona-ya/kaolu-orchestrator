@@ -110,6 +110,17 @@ app.whenReady().then(async () => {
     r.prefsCockpit = choisir(wc.getLastWebPreferences(), CLES_PREFS);
     r.boutonGemini = await wc.executeJavaScript("document.getElementById('orch-gemini').textContent");
     r.panneauGemini = await wc.executeJavaScript("Boolean(document.getElementById('panneau-gemini') || document.getElementById('bureau-gemini'))");
+    // (09/12) Paramètres > Accès mobile : le code QR (SVG en data:, comme parametres-vue.js) s'affiche dans la fenêtre
+    // (CSP img-src data:, filtre de requêtes de la session), sans rien joindre d'autre.
+    const svgQr = Buffer.from(require('../qr').svg('http://100.101.102.103:47821/#a=essai')).toString('base64');
+    r.qrMobile = await wc.executeJavaScript(`new Promise((ok) => {
+      const img = document.getElementById('mobile-qr');
+      img.onload = () => ok(img.naturalWidth);
+      img.onerror = () => ok('erreur');
+      img.src = 'data:image/svg+xml;base64,${svgQr}';
+      setTimeout(() => ok('delai'), 5000);
+    })`);
+    await wc.executeJavaScript("document.getElementById('mobile-qr').removeAttribute('src')");
 
     // Barre intégrée : la zone des contrôles natifs (Window Controls Overlay) existe, la barre du haut lui laisse la place.
     r.titreFenetre = fenetre.getTitle();

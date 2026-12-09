@@ -595,6 +595,8 @@ test('Electron : essai réel (isolation, une seule page sans pont, session limit
     assert.deepEqual(r.erreursChargement, []);
     assert.equal(r.boutonGemini, 'Ouvrir Gemini Web ↗');
     assert.equal(r.panneauGemini, false);
+    // (09/12) Le code QR d'appairage (SVG en data:) s'affiche dans la fenêtre Electron.
+    assert.ok(Number(r.qrMobile) > 0, `code QR : ${r.qrMobile}`);
     // Une seule page dans l'application (celle du serveur) ; window.open refusé.
     assert.equal(r.fenetreOuverte, 'null');
     assert.deepEqual(r.pages.map((u) => new URL(u).origin), [r.origine]);

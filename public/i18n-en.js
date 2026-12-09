@@ -600,6 +600,7 @@ window.KaonaLangue.ajouter({
   "Code d'appairage périmé : génère-en un autre.": 'Pairing code expired: create another one.',
   'Valable encore {s} s, une seule fois.': 'Valid for {s} more seconds, single use.',
   'Appareil appairé.': 'Device paired.',
+  "Code d'appairage annulé : génère-en un autre.": 'Pairing code cancelled: create another one.',
   'Accès mobile allumé sur {adresse}': 'Mobile access on at {adresse}',
   "Accès mobile éteint : le cockpit n'écoute plus que sur 127.0.0.1.": 'Mobile access off: the cockpit only listens on 127.0.0.1 again.',
   "Code d'appairage prêt : 2 minutes, une seule fois.": 'Pairing code ready: 2 minutes, single use.',

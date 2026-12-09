@@ -2084,6 +2084,67 @@ test('Orchestrateur : menu détecté, réponse rapide (texte puis Entrée à par
   }
 });
 
+// (09/12) Accès mobile branché sur un vrai terminal intégré (faux relais dans un vrai pseudo-terminal) : le téléphone
+// lance, voit le menu, lit les dernières lignes, répond et ferme, sans orphelin. L'écoute d'essai est sur 127.0.0.1 (une
+// adresse Tailscale simulée ne peut pas être écoutée) ; test-mobile.js couvre l'adresse et les refus.
+test('Accès mobile : lancer, suivre, lire, répondre et fermer un vrai terminal intégré depuis le téléphone, sans orphelin', { skip: SANS_MOTEUR, timeout: 120000 }, async () => {
+  const s = await demarrer({
+    essai: false, ouvrirNavigateur: false, journal: () => {}, relaisPty: FAUX_RELAIS, quitter: () => {}, dossierActifs: DOSSIER_ACTIFS_ESSAI,
+    accesMobile: { interfaces: () => ({ Tailscale: [{ family: 'IPv4', address: '100.101.102.103', internal: false }] }), hoteEcoute: '127.0.0.1', portEcoute: 0, pairAutorise: (ip) => ip === '127.0.0.1' },
+  });
+  try {
+    let r = await poster(s, '/api/mobile/activer', { actif: true });
+    assert.equal(r.statut, 200, r.texte);
+    r = await poster(s, '/api/mobile/appairer', {});
+    const code = JSON.parse(r.texte).lien.split('#a=')[1];
+    const e = s.mobile.ecoute();
+    const H = { Host: e.hote, 'X-Kaona-Mobile': '1' };
+    const P = { ...H, Origin: e.origine, 'Content-Type': 'application/json' };
+    r = await requete(e.port, { methode: 'POST', chemin: '/m/api/appairer', entetes: P, corps: JSON.stringify({ code }) });
+    assert.equal(r.statut, 200, r.texte);
+    const cookie = r.entetes['set-cookie'][0].split(';')[0];
+    const get = async (chemin) => { const x = await requete(e.port, { chemin, entetes: { ...H, Cookie: cookie } }); assert.equal(x.statut, 200, x.texte); return JSON.parse(x.texte); };
+    const post = async (chemin, corps) => { const x = await requete(e.port, { methode: 'POST', chemin, entetes: { ...P, Cookie: cookie }, corps: JSON.stringify(corps) }); assert.equal(x.statut, 200, x.texte); return JSON.parse(x.texte); };
+
+    // Lancer depuis le téléphone : un vrai terminal intégré (« MENU » : le faux relais affiche un menu de Claude Code).
+    const lance = await post('/m/api/lancer', { profil: 'app-web', titre: 'Couleur mobile', prompt: 'MENU : choisir la couleur' });
+    const id = lance.session;
+    assert.match(id, /^[0-9a-f]{16}$/);
+    const vue = s.terminaux.liste().find((x) => x.id === id);
+    assert.ok(vue && vue.pid, 'terminal lancé');
+    const relais = vue.pid;
+    // Suivi : la session passe en attente d'un choix, vue réduite (ni dossier ni pid).
+    let session = null;
+    await attendreQue(async () => {
+      session = (await get('/m/api/sessions')).sessions.find((x) => x.id === id);
+      return session && session.statut === 'attente' && session.attente && session.attente.type === 'choix';
+    }, 15000, 'menu vu du téléphone');
+    assert.equal(session.titre, 'Couleur mobile');
+    assert.equal(session.attente.texte, 'Quelle couleur pour le bouton ?');
+    assert.deepEqual(session.attente.options, [{ n: '1', texte: 'Rouge' }, { n: '2', texte: 'Bleu' }]);
+    assert.equal(session.dossier, undefined);
+    assert.equal(session.pid, undefined);
+    // Dernières lignes : la vraie sortie du pseudo-terminal, nettoyée.
+    let lignes = (await get(`/m/api/lignes?id=${id}&n=40`)).lignes;
+    assert.match(lignes, /Quelle couleur pour le bouton \?/);
+    assert.doesNotMatch(lignes, /\x1b/);
+    // Répondre : une option de menu, son chiffre seul ; le faux relais l'accuse (RECU:31), lu depuis le téléphone.
+    assert.deepEqual(await post('/m/api/repondre', { id, texte: '1', entree: false }), { envoye: true });
+    await attendreQue(async () => /RECU:31:/.test((await get(`/m/api/lignes?id=${id}&n=40`)).lignes), 8000, 'chiffre reçu');
+    lignes = (await get(`/m/api/lignes?id=${id}&n=40`)).lignes;
+    assert.doesNotMatch(lignes, /RECU:0d:/, 'aucune Entrée après une option de menu');
+    // Fermer : arrêt propre puis retrait, aucun processus restant.
+    const petit = Number(/PETIT:(\d+):/.exec(lignes)[1]);
+    await post('/m/api/fermer', { id });
+    assert.equal(s.terminaux.liste().length, 0);
+    await attendreQue(() => !noyau.pidVivant(relais) && !noyau.pidVivant(petit), 8000, 'aucun orphelin');
+    assert.deepEqual((await get('/m/api/sessions')).sessions, []);
+  } finally {
+    await poster(s, '/api/mobile/activer', { actif: false }).catch(() => {});
+    await s.arreter('fin du test');
+  }
+});
+
 test('interface Kaona Orchestrator : trois onglets dans l\'ordre, marque et icône, Paramètres, rien d\'extérieur', async () => {
   const html = fs.readFileSync(path.join(__dirname, 'public', 'index.html'), 'utf8');
   // Marque : « Kaona » en gras puis « Orchestrateur » en léger (« Orchestrator » en anglais), l'icône de l'application.

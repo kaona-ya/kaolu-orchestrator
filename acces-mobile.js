@@ -121,14 +121,31 @@ function masquerSecrets(texte) {
 
 const masque = (t) => (typeof t === 'string' ? masquerSecrets(t) : null);
 
+// Le bruit des redessins de Claude Code, illisible sur un téléphone : images du spinner et compteurs (« ✻ Grooving… »,
+// « 416 thinking with low effort », « · 7s · ↓ 985 tokens », un chiffre ou une lettre seuls), pied de page et invite vide,
+// astuces. Restent les messages (●), les résultats d'outils (⎿), les options d'un menu (« 3. No ») et les fins de tour.
+const BRUIT = [
+  /^\s*[✢✶✻✽*·]?\s*[A-Z][a-z]+(?:ing|ed)…/,
+  /thinking with \w+ effort|thought for \d+s\)/,
+  /↓\s*[\d.]+k?\s/,
+  /^\s*(?:[❯>]\s*|.*(?:shift\+tab to cycle|for shortcuts|← for agents|· \/effort|\/advisor|esc to interrupt|of your (?:weekly|daily|session|\d+-hour) limit).*)$/,
+  /^\s*⎿?\s*Tip:/,
+];
+const OPTION_MENU = /^\s*[❯>]?\s*\d+\.\s+\S/;
+const lettres = (l) => (l.match(/\p{L}/gu) || []).length;
+function bruit(l) {
+  if (OPTION_MENU.test(l) || /⎿/.test(l) && !/Tip:/.test(l)) return false;
+  return lettres(l) < 2 || BRUIT.some((m) => m.test(l));
+}
+
 // Les dernières lignes lisibles d'un terminal : la fin du tampon, sans séquences d'échappement ni décor, sans lignes
-// vides ni répétitions de suite (les redessins de l'interface), masquée.
+// vides, sans bruit de redessin ni répétitions de suite, masquée.
 function dernieresLignes(tampon, n = LIGNES_DEFAUT) {
   const net = suivi.nettoyer(String(tampon || '').slice(-TAMPON_LU));
   const lignes = [];
   for (const brute of net.split('\n')) {
     const l = brute.replace(/\s+$/, '');
-    if (!l.trim() || l === lignes[lignes.length - 1]) continue;
+    if (!l.trim() || bruit(l) || l === lignes[lignes.length - 1]) continue;
     lignes.push(l);
   }
   return masquerSecrets(lignes.slice(-n).join('\n'));
@@ -241,7 +258,11 @@ function creerAccesMobile({
   horloge = Date.now,
   surveillanceMs = SURVEILLANCE_MS,
 } = {}) {
+  // L'adresse d'essai ne peut être que la boucle locale : jamais 0.0.0.0 ni une autre adresse, même dans un test.
+  if (hoteEcoute !== null && hoteEcoute !== '127.0.0.1') throw new noyau.ErreurLanceur('accès mobile : adresse d\'essai 127.0.0.1 seulement', 500);
   const limiteur = creerLimiteur({ horloge });
+  // Chaque arrêt change de génération : un démarrage en cours lancé avant lui referme son écoute au lieu de l'ouvrir.
+  let generation = 0;
   // empreinte du jeton -> { id, cree, expire, vu, agent }
   const appareils = new Map();
   let appairage = null;
@@ -494,7 +515,8 @@ function creerAccesMobile({
   function demarrer() {
     if (demarrage) return demarrage;
     if (serveur) return Promise.resolve(etat());
-    demarrage = (async () => {
+    const gen = generation;
+    const tache = (async () => {
       const t = detecterTailscale(interfaces());
       if (t.erreur) {
         raison = t.erreur;
@@ -525,6 +547,11 @@ function creerAccesMobile({
         s.close();
         throw new noyau.ErreurLanceur('accès mobile : adresse d\'écoute inattendue', 500);
       }
+      // Arrêté (éteint, cockpit fermé, adresse disparue) pendant ce démarrage : l'écoute ne s'ouvre pas.
+      if (gen !== generation) {
+        s.close();
+        throw new noyau.ErreurLanceur('accès mobile arrêté pendant son démarrage', 409);
+      }
       serveur = s;
       const hote = `${adresse}:${a.port}`;
       ecoute = { adresse, port: a.port, hote, origine: `http://${hote}`, ip: t.ip, interface: t.interface, cookie: `${PREFIXE_COOKIE}${a.port}` };
@@ -532,16 +559,22 @@ function creerAccesMobile({
       journal(`[mobile] accès mobile ouvert sur http://${hote}/ (interface ${t.interface})`);
       return etat();
     })();
-    return demarrage.catch((e) => {
-      if (e.code === 'EADDRINUSE') raison = `port ${portEcoute !== null ? portEcoute : config().port} déjà pris sur l'adresse Tailscale`;
-      else if (!(e instanceof noyau.ErreurLanceur)) raison = `écoute impossible : ${e.message}`;
-      else raison = e.message;
-      throw e instanceof noyau.ErreurLanceur ? e : new noyau.ErreurLanceur(raison, 409);
-    }).finally(() => { demarrage = null; });
+    const suivi = tache.catch((e) => {
+      let texte = e.message;
+      if (e.code === 'EADDRINUSE') texte = `port ${portEcoute !== null ? portEcoute : config().port} déjà pris sur l'adresse Tailscale`;
+      else if (!(e instanceof noyau.ErreurLanceur)) texte = `écoute impossible : ${e.message}`;
+      // Un démarrage dépassé par un arrêt ne réécrit pas la raison de cet arrêt.
+      if (gen === generation) raison = texte;
+      throw e instanceof noyau.ErreurLanceur ? e : new noyau.ErreurLanceur(texte, 409);
+    }).finally(() => { if (demarrage === suivi) demarrage = null; });
+    demarrage = suivi;
+    return suivi;
   }
 
   // Arrête l'écoute et révoque tout (appareils, code en cours).
   function arreter(raisonJournal = 'accès mobile éteint') {
+    generation += 1;
+    demarrage = null;
     const s = serveur;
     serveur = null;
     if (s) {

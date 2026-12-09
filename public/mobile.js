@@ -4,11 +4,12 @@
 //   barre d'adresse aussitôt), échangé par POST /m/api/appairer ; ou le code court tapé à la main. Le serveur répond par
 //   un cookie HttpOnly : cette page ne voit jamais le jeton et ne garde rien (ni localStorage, ni sessionStorage).
 // - Chaque appel porte l'en-tête X-Kaona-Mobile (exigé par le serveur). Un 401 arrête le suivi et rouvre l'appairage.
-// - Sessions : relues toutes les 3 secondes quand la page est visible ; dernières lignes (déjà masquées par le serveur),
-//   réponse au terminal (texte puis Entrée, ou une option de menu par son chiffre), « Fermer » (arrêt puis retrait, sur
-//   deux appuis). Import : le lot JSON est validé par le serveur, chaque carte part sur un appui, dans un terminal intégré.
-// - Tout texte venu du serveur passe par textContent, jamais par innerHTML. La page est en contexte non sécurisé
-//   (http sur l'adresse Tailscale) : pas de presse-papiers, le lot se colle dans la zone de texte.
+// - Sessions : relues toutes les 3 secondes quand la page est visible ; dernières lignes (déjà masquées par le serveur).
+//   Lecture seule par défaut : les droits viennent du serveur (Paramètres du poste). « Répondre » : une option du menu
+//   affiché, par son chiffre (jamais de texte libre), et « Fermer » (arrêt puis retrait, sur deux appuis). « Lancer » :
+//   le lot JSON est validé par le serveur, chaque carte part sur un appui, dans un terminal intégré.
+// - Tout texte venu du serveur passe par textContent, jamais par innerHTML. HTTPS seulement (certificat Tailscale du
+//   poste) ; le lot se colle dans la zone de texte.
 
 (function () {
   const $ = (id) => document.getElementById(id);
@@ -32,15 +33,12 @@
     'erreur': 'error',
     'Dernières lignes': 'Last lines',
     'Masquer les lignes': 'Hide lines',
-    'Réponse au terminal': 'Reply to the terminal',
-    'Envoyer': 'Send',
+    "Lecture seule : répondre et lancer depuis le téléphone s'autorisent sur le poste, dans Paramètres > Accès mobile.": 'Read-only: replying and launching from the phone are allowed on the computer, in Settings > Mobile access.',
     'Fermer': 'Close',
     'Confirmer : fermer': 'Confirm: close',
     'Fermer la session « {titre} » ? Appuie encore pour confirmer.': 'Close session “{titre}”? Tap again to confirm.',
     'Session « {titre} » fermée.': 'Session “{titre}” closed.',
-    'Réponse envoyée à « {titre} ».': 'Reply sent to “{titre}”.',
     'Option {n} envoyée à « {titre} ».': 'Option {n} sent to “{titre}”.',
-    'Écris une réponse d\'abord.': 'Type a reply first.',
     'Refusé : {raison}': 'Refused: {raison}',
     'Connexion perdue : {raison}': 'Connection lost: {raison}',
     'Ce téléphone est appairé.': 'This phone is paired.',
@@ -88,6 +86,8 @@
 
   let suivi = null;
   let appaire = false;
+  // Droits accordés dans Paramètres du poste (lus à chaque rafraîchissement) : lecture seule par défaut.
+  let droits = { repondre: false, lancer: false };
   const cartes = new Map();
   const ouvertes = new Set();
 
@@ -204,24 +204,13 @@
     c.tete.append(bloc, c.pastille);
     c.texte = el('p', 'm-session__texte');
     c.options = el('div', 'm-options');
-    c.reponse = el('div', 'm-reponse');
-    c.champ = el('input', 'm-champ');
-    c.champ.type = 'text';
-    c.champ.maxLength = 4000;
-    c.champ.autocomplete = 'off';
-    c.champ.enterKeyHint = 'send';
-    c.champ.setAttribute('aria-label', t('Réponse au terminal'));
-    c.champ.placeholder = t('Réponse au terminal');
-    c.champ.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); envoyerReponse(id); } });
-    c.envoyer = bouton(t('Envoyer'), 'm-btn--petit', () => envoyerReponse(id));
-    c.reponse.append(c.champ, c.envoyer);
     c.actions = el('div', 'm-actions');
     c.lignesBouton = bouton(t('Dernières lignes'), 'm-btn--petit', () => basculerLignes(id));
     c.fermer = bouton(t('Fermer'), 'm-btn--petit m-btn--danger', () => fermer(id));
     c.actions.append(c.lignesBouton, c.fermer);
     c.lignes = el('pre', 'm-lignes');
     c.lignes.hidden = true;
-    c.racine.append(c.tete, c.texte, c.options, c.reponse, c.actions, c.lignes);
+    c.racine.append(c.tete, c.texte, c.options, c.actions, c.lignes);
     cartes.set(id, c);
     return c;
   }
@@ -242,17 +231,15 @@
     c.texte.textContent = texte;
     c.texte.hidden = !texte;
     c.texte.classList.toggle('m-session__texte--attente', attente);
-    // Menu à choix : une option part par son seul chiffre (sans Entrée), comme dans le cockpit.
-    const options = v.statut === 'attente' && v.attente && v.attente.type === 'choix' ? v.attente.options : [];
+    // Menu à choix (droit « répondre ») : une option part par son seul chiffre (sans Entrée), comme dans le cockpit.
+    const options = droits.repondre && v.statut === 'attente' && v.attente && v.attente.type === 'choix' ? v.attente.options : [];
     const cle = JSON.stringify(options);
     if (c.options.dataset.cle !== cle) {
       c.options.dataset.cle = cle;
       c.options.replaceChildren(...options.map((o) => bouton(`${o.n}. ${o.texte}`, 'm-btn--petit m-btn--option', () => envoyerOption(v.id, o.n))));
     }
     c.options.hidden = !options.length;
-    const vivante = v.fin === null;
-    c.reponse.hidden = !vivante;
-    c.fermer.hidden = false;
+    c.fermer.hidden = !droits.repondre;
     return c.racine;
   }
 
@@ -266,6 +253,10 @@
       $('m-etat').textContent = t('Connexion perdue : {raison}', { raison: e.message });
       return;
     }
+    droits = { repondre: Boolean(d.droits && d.droits.repondre), lancer: Boolean(d.droits && d.droits.lancer) };
+    $('m-lecture-seule').hidden = droits.repondre || droits.lancer;
+    $('m-onglet-import').hidden = !droits.lancer;
+    if (!droits.lancer && !$('m-vue-import').hidden) choisirOnglet('sessions');
     const sessions = d.sessions.slice().sort((a, b) => (ORDRE[a.statut] ?? 9) - (ORDRE[b.statut] ?? 9) || b.debut - a.debut);
     const ids = new Set(sessions.map((s) => s.id));
     for (const id of [...cartes.keys()]) {
@@ -310,29 +301,10 @@
     }
   }
 
-  async function envoyerReponse(id) {
-    const c = cartes.get(id);
-    const texte = c.champ.value;
-    if (!texte.trim()) return message(t('Écris une réponse d\'abord.'), true);
-    c.envoyer.disabled = true;
-    try {
-      await api('/m/api/repondre', { id, texte });
-      c.champ.value = '';
-      message(t('Réponse envoyée à « {titre} ».', { titre: c.vue.titre }));
-      await rafraichir();
-    } catch (e) {
-      if (e.statut === 401) return montrerAppairage(t('Ce téléphone n\'est plus appairé : génère un nouveau code dans Paramètres.'));
-      message(t('Refusé : {raison}', { raison: e.message }), true);
-    } finally {
-      c.envoyer.disabled = false;
-    }
-    return undefined;
-  }
-
   async function envoyerOption(id, n) {
     const c = cartes.get(id);
     try {
-      await api('/m/api/repondre', { id, texte: n, entree: false });
+      await api('/m/api/repondre', { id, option: n });
       message(t('Option {n} envoyée à « {titre} ».', { n, titre: c.vue.titre }));
       await rafraichir();
     } catch (e) {

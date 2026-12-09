@@ -1,26 +1,84 @@
-/* Kaona Orchestrator, accès mobile : thème graphite du cockpit, pensé pour un téléphone (390 x 844) puis élargi. */
+/* Kaona Orchestrator, accès mobile : design de la suite Kaona (mêmes jetons que style.css du cockpit, police Inter
+   locale, thème Sombre par défaut et thème Clair selon Paramètres), pensé pour un téléphone (390 x 844) puis élargi. */
+@font-face {
+  font-family: "Kaona Inter";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("/fonts/inter-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Kaona Inter";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("/fonts/inter-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* Thème Sombre (par défaut) : jetons --k-* de la suite. */
 :root {
-  --m-bg: #0d0e13;
-  --m-surface: #13151d;
-  --m-surface-2: #1a1d27;
-  --m-surface-3: #222634;
+  --m-bg: #0b0c10;
+  --m-barre: rgba(11, 12, 16, 0.92);
+  --m-surface: #12141b;
+  --m-surface-2: #181b23;
+  --m-surface-3: #20242e;
   --m-bord: rgba(255, 255, 255, 0.08);
-  --m-bord-fort: rgba(255, 255, 255, 0.16);
-  --m-encre: #eceef5;
-  --m-encre-douce: #979db0;
-  --m-accent: #4f7cff;
-  --m-accent-doux: rgba(79, 124, 255, 0.16);
+  --m-bord-fort: rgba(255, 255, 255, 0.14);
+  --m-encre: #f3f4f8;
+  --m-encre-douce: rgba(243, 244, 248, 0.62);
+  --m-accent: #c4a8ff;
+  --m-accent-doux: rgba(196, 168, 255, 0.14);
+  --m-primaire-bg: linear-gradient(135deg, rgba(196, 168, 255, 0.26), rgba(143, 211, 255, 0.17));
+  --m-primaire-bord: rgba(196, 168, 255, 0.45);
+  --m-primaire-encre: #f3f4f8;
   --m-ok: #34d399;
   --m-ok-bg: rgba(52, 211, 153, 0.13);
   --m-attente: #fbbf24;
   --m-attente-bg: rgba(251, 191, 36, 0.13);
   --m-alerte: #f87171;
   --m-alerte-bg: rgba(248, 113, 113, 0.14);
-  --m-na: #8b91a3;
-  --m-na-bg: rgba(107, 114, 128, 0.16);
-  --m-texte: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --m-alerte-encre: #ffd2d2;
+  --m-na: #7c8394;
+  --m-na-bg: rgba(124, 131, 148, 0.13);
+  --m-terminal: #08090c;
+  --m-terminal-encre: #cfd3df;
+  --m-ombre: 0 10px 30px -10px rgba(0, 0, 0, 0.7);
+  --m-texte: "Kaona Inter", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --m-mono: ui-monospace, "SF Mono", Menlo, "Cascadia Mono", Consolas, monospace;
   color-scheme: dark;
+}
+
+/* Thème Clair (Paramètres du cockpit) : mêmes jetons que le thème clair de la suite. */
+html[data-theme="clair"] {
+  --m-bg: #f3f4f8;
+  --m-barre: rgba(243, 244, 248, 0.92);
+  --m-surface: #ffffff;
+  --m-surface-2: #f8f9fb;
+  --m-surface-3: #eceef3;
+  --m-bord: rgba(15, 18, 28, 0.09);
+  --m-bord-fort: rgba(15, 18, 28, 0.15);
+  --m-encre: #14151a;
+  --m-encre-douce: rgba(20, 21, 26, 0.66);
+  --m-accent: #6d4fd6;
+  --m-accent-doux: rgba(109, 79, 214, 0.11);
+  --m-primaire-bg: linear-gradient(180deg, #7b5fe0, #6d4fd6);
+  --m-primaire-bord: #5c3fc6;
+  --m-primaire-encre: #ffffff;
+  --m-ok: #0f8a5f;
+  --m-ok-bg: rgba(15, 138, 95, 0.1);
+  --m-attente: #a16207;
+  --m-attente-bg: rgba(202, 138, 4, 0.12);
+  --m-alerte: #c2410c;
+  --m-alerte-bg: rgba(220, 38, 38, 0.09);
+  --m-alerte-encre: #9a1c1c;
+  --m-na: #5f6675;
+  --m-na-bg: rgba(95, 102, 117, 0.11);
+  --m-terminal: #fbfbfd;
+  --m-terminal-encre: #22252e;
+  --m-ombre: 0 10px 30px -12px rgba(15, 18, 28, 0.3);
+  color-scheme: light;
 }
 
 * { box-sizing: border-box; }
@@ -33,7 +91,7 @@ button { font: inherit; }
   position: sticky; top: 0; z-index: 5;
   display: flex; align-items: center; gap: 10px;
   padding: calc(10px + env(safe-area-inset-top)) 14px 10px;
-  background: rgba(13, 14, 19, 0.92); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  background: var(--m-barre); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--m-bord);
 }
 .m-barre img { border-radius: 7px; flex: none; }
@@ -62,7 +120,7 @@ button { font: inherit; }
 }
 .m-btn:active { transform: translateY(1px); }
 .m-btn:disabled { opacity: 0.5; cursor: default; }
-.m-btn--primaire { background: linear-gradient(180deg, #5d87ff, var(--m-accent)); border-color: transparent; color: #fff; font-weight: 600; width: 100%; margin-top: 12px; }
+.m-btn--primaire { background: var(--m-primaire-bg); border-color: var(--m-primaire-bord); color: var(--m-primaire-encre); font-weight: 600; width: 100%; margin-top: 12px; }
 .m-btn--ghost { background: transparent; }
 .m-btn--petit { min-height: 36px; padding: 0 12px; font-size: 13px; }
 .m-btn--danger { color: var(--m-alerte); border-color: color-mix(in srgb, var(--m-alerte) 45%, transparent); background: transparent; }
@@ -77,6 +135,7 @@ button { font: inherit; }
 
 .m-liste { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
 .m-vide { text-align: center; padding: 28px 0; }
+.m-bandeau { margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; background: var(--m-accent-doux); color: var(--m-encre); font-size: 13px; }
 .m-session { background: var(--m-surface); border: 1px solid var(--m-bord); border-left: 3px solid var(--m-na); border-radius: 14px; padding: 12px; }
 .m-session[data-statut="attente"] { border-left-color: var(--m-attente); }
 .m-session[data-statut="en-cours"] { border-left-color: var(--m-accent); }
@@ -93,14 +152,12 @@ button { font: inherit; }
 .m-session__texte { margin: 8px 0 0; font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .m-session__texte--attente { background: var(--m-attente-bg); border-radius: 10px; padding: 8px 10px; }
 .m-options { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-.m-reponse { display: flex; gap: 6px; margin-top: 10px; }
-.m-reponse .m-champ { flex: 1; min-width: 0; padding: 8px 10px; }
 .m-actions { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
 .m-actions .m-btn { flex: 1; }
 .m-lignes {
   margin: 10px 0 0; max-height: 46vh; overflow: auto; padding: 10px; border-radius: 10px;
-  background: #07080b; border: 1px solid var(--m-bord); font-family: var(--m-mono); font-size: 11.5px; line-height: 1.4;
-  white-space: pre-wrap; overflow-wrap: anywhere; color: #cfd3df;
+  background: var(--m-terminal); border: 1px solid var(--m-bord); font-family: var(--m-mono); font-size: 11.5px; line-height: 1.4;
+  white-space: pre-wrap; overflow-wrap: anywhere; color: var(--m-terminal-encre);
 }
 .m-carte-lot { background: var(--m-surface); border: 1px solid var(--m-bord); border-radius: 14px; padding: 12px; }
 .m-carte-lot__prompt { margin: 6px 0 0; font-size: 13px; color: var(--m-encre-douce); white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -109,6 +166,6 @@ button { font: inherit; }
 .m-message {
   position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 10;
   max-width: 616px; margin: 0 auto; padding: 12px 14px; border-radius: 12px;
-  background: var(--m-surface-3); border: 1px solid var(--m-bord-fort); box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.7); font-size: 14px;
+  background: var(--m-surface-3); border: 1px solid var(--m-bord-fort); box-shadow: var(--m-ombre); font-size: 14px;
 }
-.m-message.ko { border-color: color-mix(in srgb, var(--m-alerte) 60%, transparent); color: #ffd2d2; }
+.m-message.ko { border-color: color-mix(in srgb, var(--m-alerte) 60%, transparent); color: var(--m-alerte-encre); }

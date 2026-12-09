@@ -29,8 +29,18 @@ const MASQUE = '(ligne masquée)';
 const MOTIFS_EN_PLUS = [
   // Une ligne de .env : NOM_EN_MAJUSCULES=valeur (éventuellement après « export »).
   /^\s*(?:export\s+)?[A-Z][A-Z0-9_]{1,80}\s*=\s*\S/,
-  /\b(?:api[_-]?key|secret|token|password|passwd|pwd|mot de passe|client[_-]?secret)\b["']?\s*[:=]\s*\S/i,
+  // (Audit P2-3) Mot-clé collé à « _ » ou « - » (db_password=, my_token:, aws_secret_access_key =) : pas de \b.
+  /(?<![A-Za-z0-9])(?:api[_-]?key|secret|token|password|passwd|pwd|mot de passe|client[_-]?secret|access[_-]?key)[A-Za-z0-9_-]{0,40}["']?\s*[:=]\s*\S/i,
+  // Valeur après une option (--password hunter2) ou dans une phrase (« password is hunter2 », « le mot de passe est … »).
+  /(?:^|\s)--?(?:password|passwd|pass|pwd|token|secret|api-?key)(?:=|\s+)\S/i,
+  /(?<![A-Za-z0-9])(?:password|passwd|passphrase|mot de passe|token|secret)\s+(?:is|was|est|était)\s+\S/i,
   /\bBearer\s+[A-Za-z0-9._~+/=-]{8,}/i,
+  // En-tête Authorization, quel que soit le schéma (Basic, Digest, Token…).
+  /\bAuthorization\s*:\s*[A-Za-z][\w-]*\s+\S/i,
+  // JWT (même court), préfixes de jetons absents de noyau.js, codes à usage unique.
+  /\beyJ[A-Za-z0-9_-]{4,}\.eyJ[A-Za-z0-9_-]{4,}\./,
+  /(?<![A-Za-z0-9])(?:glpat-[A-Za-z0-9_-]{16,}|hf_[A-Za-z0-9]{30,}|whsec_[A-Za-z0-9+/=]{16,}|npm_[A-Za-z0-9]{30,}|pypi-[A-Za-z0-9_-]{16,})/,
+  /(?<![A-Za-z0-9])(?:otp|totp|2fa|mfa|pin|code de vérification|verification code)(?![A-Za-z0-9])[^\d\n]{0,12}\d{4,8}(?!\d)/i,
   /-----BEGIN [A-Z ]*PRIVATE KEY-----/,
   // Identifiant dans une adresse : https://nom:motdepasse@hote
   /\b[a-z][a-z0-9+.-]{1,20}:\/\/[^\s/:@]+:[^\s/@]+@/i,

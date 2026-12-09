@@ -22,10 +22,11 @@
 //   poste seulement, jamais dans le dépôt Git.
 // - Terminaux intégrés (terminaux.js) : Claude Code dans un pseudo-terminal ConPTY, relié à la page par un WebSocket qui
 //   passe les mêmes contrôles (127.0.0.1, Host, Origin, jeton). Sans node-pty, tout le reste marche comme avant.
-// - (09/12) Accès mobile distant (acces-mobile.js), éteint par défaut : allumé dans Paramètres, un SECOND serveur écoute
-//   sur l'adresse Tailscale de ce poste seulement, avec sa propre authentification (appairage, cookie d'appareil) et une
-//   liste fermée de routes. Ce serveur-ci reste sur 127.0.0.1 avec ses contrôles, inchangés ; l'appairage, la
-//   révocation et l'interrupteur ne sont joignables que d'ici.
+// - (09/12) Accès mobile distant (acces-mobile.js), éteint par défaut : allumé dans Paramètres, un SECOND serveur, en
+//   HTTPS seulement (certificat de « tailscale cert »), écoute sur l'adresse Tailscale de ce poste seulement, avec sa
+//   propre authentification (appairage, cookie d'appareil lié à l'adresse du téléphone) et une liste fermée de routes,
+//   en lecture seule tant que Paramètres n'accorde pas « répondre » ou « lancer ». Ce serveur-ci reste sur 127.0.0.1
+//   avec ses contrôles, inchangés ; l'appairage, les droits, la révocation et l'interrupteur ne sont joignables que d'ici.
 //
 // Options : --sans-navigateur (n'ouvre pas de fenêtre), --essai (ne lance rien, renvoie ce qui serait lancé),
 // --fenetre (mode application, démarré par start-windows.vbs --navigateur : sans console, une seule instance,
@@ -128,8 +129,9 @@ const ROUTES_POST = [
   '/api/preferences/langue', '/api/preferences/theme', '/api/preferences/modules',
   '/api/mises-a-jour/verifier', '/api/mises-a-jour/installer', '/api/mises-a-jour/redemarrer',
   ...Object.keys(ROUTES_CONFIG),
-  // (09/12) Accès mobile (Paramètres) : interrupteur, code d'appairage, révocation. Jamais sur le serveur mobile.
-  '/api/mobile/activer', '/api/mobile/appairer', '/api/mobile/revoquer',
+  // (09/12) Accès mobile (Paramètres) : interrupteur, droits du téléphone, code d'appairage, révocation. Jamais sur le
+  // serveur mobile.
+  '/api/mobile/activer', '/api/mobile/droits', '/api/mobile/appairer', '/api/mobile/revoquer',
 ];
 // Orchestrateur Claude (lecture seule) : les images collées dans son panneau (8 au plus) et les sessions lancées depuis ce
 // cockpit, gardées en mémoire pour relire leur réponse (jamais écrites sur le disque).
@@ -384,14 +386,16 @@ function demarrer({
   const captures = capturesLocales.creerCaptures({ dossier: dossierCaptures });
   const misesAJour = misesAJourModule.creerMisesAJour({ dossier: dossierApplication, essai, journal, ...(gitMisesAJour ? { git: gitMisesAJour } : {}) });
   const vueRelance = () => ({ relance: Boolean(relancer) && !essai, plateforme: process.platform });
-  // (09/12) Accès mobile : ce que le téléphone peut faire, rien de plus (voir acces-mobile.js). Lancer : une carte du
-  // lot, dans un terminal intégré seulement, par les mêmes vérifications que /api/terminal/lancer.
+  // (09/12) Accès mobile : ce que le téléphone peut faire, rien de plus (voir acces-mobile.js), selon les droits cochés
+  // dans Paramètres. Lancer : une carte du lot, dans un terminal intégré seulement, par les mêmes vérifications que
+  // /api/terminal/lancer.
   const mobile = accesMobileModule.creerAccesMobile({
     config: () => parametres.mobile(),
     entetes,
     journal,
     actions: {
       langue: () => parametres.langue(),
+      theme: () => parametres.theme(),
       sessions: () => terminaux.liste(),
       tampon: (id) => terminaux.tampon(id),
       repondre: (id, texte, options) => terminaux.repondre(id, texte, options),
@@ -1026,6 +1030,17 @@ function demarrer({
           parametres.changerMobile({ actif: false });
         }
         return repondreJson(res, 200, mobile.etat());
+      }
+      // (Audit P2-1) Droits du téléphone : { repondre, lancer }, booléens. Retirer un droit vaut aussitôt, même si
+      // config.json refuse l'écriture ; en accorder un exige que config.json l'ait gardé.
+      if (url.pathname === '/api/mobile/droits') {
+        const d = lireJson(corps);
+        noyau.clesExactes(d, ['repondre', 'lancer'], 'requête');
+        if (typeof d.repondre !== 'boolean' || typeof d.lancer !== 'boolean') throw new noyau.ErreurLanceur('repondre et lancer doivent valoir true ou false');
+        const avant = mobile.droits();
+        mobile.changerDroits({ repondre: avant.repondre && d.repondre, lancer: avant.lancer && d.lancer });
+        parametres.changerMobile({ repondre: d.repondre, lancer: d.lancer });
+        return repondreJson(res, 200, mobile.changerDroits(d));
       }
       // Code d'appairage (QR, lien, code court ; 2 minutes, une seule fois) et révocation : corps exactement {}.
       if (url.pathname === '/api/mobile/appairer' || url.pathname === '/api/mobile/revoquer') {

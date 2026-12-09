@@ -1282,8 +1282,9 @@ test('cloisonnement : 127.0.0.1, jeton et garde-fous sur chaque route d\'exécut
       // Paramètres : dépôts, comptes, modèles, dépôt de l'orchestrateur, document de coordination, mise de côté.
       '/api/config/depot', '/api/config/depot/supprimer', '/api/config/compte', '/api/config/compte/supprimer', '/api/config/compte/defaut',
       '/api/config/modeles', '/api/config/orchestrateur', '/api/config/docs', '/api/config/mettre-de-cote',
-      // (09/12) Accès mobile (Paramètres) : interrupteur, code d'appairage, révocation ; ce serveur-ci seulement.
-      '/api/mobile/activer', '/api/mobile/appairer', '/api/mobile/revoquer']);
+      // (09/12) Accès mobile (Paramètres) : interrupteur, droits du téléphone, code d'appairage, révocation ; ce serveur-ci
+      // seulement.
+      '/api/mobile/activer', '/api/mobile/droits', '/api/mobile/appairer', '/api/mobile/revoquer']);
     for (const chemin of serveurCockpit.ROUTES_POST) {
       // Sans jeton, mauvais jeton, mauvais Host, mauvaise origine : refusés avant toute lecture du corps.
       let r = await poster(s, chemin, '{}', { ...bonsEntetes(s), 'X-Lanceur-Jeton': undefined });
@@ -2162,25 +2163,38 @@ test('Orchestrateur : menu détecté, réponse rapide (texte puis Entrée à par
 
 // (09/12) Accès mobile branché sur un vrai terminal intégré (faux relais dans un vrai pseudo-terminal) : le téléphone
 // lance, voit le menu, lit les dernières lignes, répond et ferme, sans orphelin. L'écoute d'essai est sur 127.0.0.1 (une
-// adresse Tailscale simulée ne peut pas être écoutée) ; test-mobile.js couvre l'adresse et les refus.
+// adresse Tailscale simulée ne peut pas être écoutée), en HTTPS avec le certificat d'essai, droits « répondre » et
+// « lancer » accordés depuis Paramètres ; test-mobile.js couvre l'adresse, le certificat et les refus.
 test('Accès mobile : lancer, suivre, lire, répondre et fermer un vrai terminal intégré depuis le téléphone, sans orphelin', { skip: SANS_MOTEUR, timeout: 120000 }, async () => {
+  const { certificatDuNom, requeteHttps, NOM_ESSAI } = require('./fixtures/certificat-essai');
   const s = await demarrer({
     essai: false, ouvrirNavigateur: false, journal: () => {}, relaisPty: FAUX_RELAIS, quitter: () => {}, dossierActifs: DOSSIER_ACTIFS_ESSAI,
-    accesMobile: { interfaces: () => ({ Tailscale: [{ family: 'IPv4', address: '100.101.102.103', internal: false }] }), hoteEcoute: '127.0.0.1', portEcoute: 0, pairAutorise: (ip) => ip === '127.0.0.1' },
+    accesMobile: {
+      plateforme: 'win32',
+      interfaces: () => ({ Tailscale: [{ family: 'IPv4', address: '100.101.102.103', internal: false }] }),
+      etatTailscale: async () => ({ ips: ['100.101.102.103'], nom: NOM_ESSAI }),
+      certificat: async () => certificatDuNom(),
+      nomNoeud: async () => null,
+      hoteEcoute: '127.0.0.1',
+      portEcoute: 0,
+      pairAutorise: (ip) => ip === '127.0.0.1',
+    },
   });
   try {
     let r = await poster(s, '/api/mobile/activer', { actif: true });
+    assert.equal(r.statut, 200, r.texte);
+    r = await poster(s, '/api/mobile/droits', { repondre: true, lancer: true });
     assert.equal(r.statut, 200, r.texte);
     r = await poster(s, '/api/mobile/appairer', {});
     const code = JSON.parse(r.texte).lien.split('#a=')[1];
     const e = s.mobile.ecoute();
     const H = { Host: e.hote, 'X-Kaona-Mobile': '1' };
     const P = { ...H, Origin: e.origine, 'Content-Type': 'application/json' };
-    r = await requete(e.port, { methode: 'POST', chemin: '/m/api/appairer', entetes: P, corps: JSON.stringify({ code }) });
+    r = await requeteHttps(e.port, { methode: 'POST', chemin: '/m/api/appairer', entetes: P, corps: JSON.stringify({ code }) });
     assert.equal(r.statut, 200, r.texte);
     const cookie = r.entetes['set-cookie'][0].split(';')[0];
-    const get = async (chemin) => { const x = await requete(e.port, { chemin, entetes: { ...H, Cookie: cookie } }); assert.equal(x.statut, 200, x.texte); return JSON.parse(x.texte); };
-    const post = async (chemin, corps) => { const x = await requete(e.port, { methode: 'POST', chemin, entetes: { ...P, Cookie: cookie }, corps: JSON.stringify(corps) }); assert.equal(x.statut, 200, x.texte); return JSON.parse(x.texte); };
+    const get = async (chemin) => { const x = await requeteHttps(e.port, { chemin, entetes: { ...H, Cookie: cookie } }); assert.equal(x.statut, 200, x.texte); return JSON.parse(x.texte); };
+    const post = async (chemin, corps) => { const x = await requeteHttps(e.port, { methode: 'POST', chemin, entetes: { ...P, Cookie: cookie }, corps: JSON.stringify(corps) }); assert.equal(x.statut, 200, x.texte); return JSON.parse(x.texte); };
 
     // Lancer depuis le téléphone : un vrai terminal intégré (« MENU » : le faux relais affiche un menu de Claude Code).
     const lance = await post('/m/api/lancer', { profil: 'app-web', titre: 'Couleur mobile', prompt: 'MENU : choisir la couleur' });
@@ -2204,8 +2218,8 @@ test('Accès mobile : lancer, suivre, lire, répondre et fermer un vrai terminal
     let lignes = (await get(`/m/api/lignes?id=${id}&n=40`)).lignes;
     assert.match(lignes, /Quelle couleur pour le bouton \?/);
     assert.doesNotMatch(lignes, /\x1b/);
-    // Répondre : une option de menu, son chiffre seul ; le faux relais l'accuse (RECU:31), lu depuis le téléphone.
-    assert.deepEqual(await post('/m/api/repondre', { id, texte: '1', entree: false }), { envoye: true });
+    // Répondre : une option du menu affiché, son chiffre seul ; le faux relais l'accuse (RECU:31), lu depuis le téléphone.
+    assert.deepEqual(await post('/m/api/repondre', { id, option: '1' }), { envoye: true });
     await attendreQue(async () => /RECU:31:/.test((await get(`/m/api/lignes?id=${id}&n=40`)).lignes), 8000, 'chiffre reçu');
     lignes = (await get(`/m/api/lignes?id=${id}&n=40`)).lignes;
     assert.doesNotMatch(lignes, /RECU:0d:/, 'aucune Entrée après une option de menu');
@@ -3396,11 +3410,17 @@ test('serveur : Orchestrateur Claude, aperçu et lancement en essai, listes ferm
     r = await poster(s, '/api/orchestrateur-claude/lancer', { modele: 'opus' });
     assert.equal(r.statut, 400);
     r = await poster(s, '/api/orchestrateur-claude/lancer', { cible: 'console', compte: 'second', modele: 'haiku', effort: 'max' });
-    assert.equal(r.statut, 200, r.texte);
-    d = JSON.parse(r.texte);
-    assert.equal(d.essai, true);
-    assert.ok(!('sessionId' in d) && !('session' in d));
-    assert.deepEqual(d.args.slice(8, 11), ['--permission-mode', 'plan', '--tools=Read,Grep,Glob']);
+    if (ESTWIN) {
+      assert.equal(r.statut, 200, r.texte);
+      d = JSON.parse(r.texte);
+      assert.equal(d.essai, true);
+      assert.ok(!('sessionId' in d) && !('session' in d));
+      assert.deepEqual(d.args.slice(8, 11), ['--permission-mode', 'plan', '--tools=Read,Grep,Glob']);
+    } else {
+      // Sur le Mac, pas de console externe : 501, et la réponse dit de passer par le terminal intégré.
+      assert.equal(r.statut, 501, r.texte);
+      assert.match(JSON.parse(r.texte).erreur, /console externe : Windows seulement/);
+    }
     r = await poster(s, '/api/orchestrateur-claude/lot', {});
     assert.equal(r.statut, 404);
     assert.match(JSON.parse(r.texte).erreur, /aucun Orchestrateur Claude lancé/);
@@ -4289,8 +4309,9 @@ test('paramètres : dépôts ajoutés, modifiés et retirés ; dossier vérifié
     const refus = [
       [{ id: 'bb', dossier: path.join(RACINE_ESSAI, 'absent') }, /introuvable/],
       [{ id: 'bb', dossier: sansGit }, /pas un dépôt Git/],
-      [{ id: 'bb', dossier: 'relatif\\x' }, /absolu|local/],
-      [{ id: 'bb', dossier: '\\\\serveur\\partage' }, /réseau|absolu|normalisé/],
+      // Sur le Mac, la barre oblique inverse est un caractère interdit dans un chemin : refus avant le reste.
+      [{ id: 'bb', dossier: 'relatif\\x' }, /absolu|local|interdit/],
+      [{ id: 'bb', dossier: '\\\\serveur\\partage' }, /réseau|absolu|normalisé|interdit/],
       [{ id: 'bb', dossier: '%USERPROFILE%\\x' }, /./],
       [{ id: 'B!', dossier: appli }, /id/],
       [{ id: 'bb', modele: 'gpt-5' }, /modèle/],
@@ -4380,8 +4401,8 @@ test('paramètres : comptes Claude Code (dossier .claude-<nom>, jamais de clé),
     // Le fichier écrit ne contient aucune clé hors liste.
     const ecrit = JSON.parse(fs.readFileSync(fichier, 'utf8'));
     assert.deepEqual(Object.keys(ecrit).sort(), ['compteDefaut', 'comptes', 'depotOrchestrateur', 'depots', 'fichierDocs', 'langue', 'mobile', 'modelesPerso', 'modules', 'urlOrchestrateur', 'version']);
-    // (09/12) Accès mobile : éteint par défaut, jamais allumé sans le demander.
-    assert.deepEqual(ecrit.mobile, { actif: false, port: 47821 });
+    // (09/12) Accès mobile : éteint et en lecture seule par défaut, jamais allumé sans le demander.
+    assert.deepEqual(ecrit.mobile, { actif: false, port: 47821, repondre: false, lancer: false });
   } finally {
     fs.rmSync(maison, { recursive: true, force: true });
   }

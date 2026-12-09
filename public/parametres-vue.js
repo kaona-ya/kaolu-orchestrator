@@ -70,8 +70,9 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Accès mobile (09/12) : interrupteur, adresse Tailscale écoutée, code d'appairage (QR, code court, lien : 2 minutes,
-  // une seule fois) et appareils appairés. Le serveur ne renvoie jamais de jeton ; le code n'est montré qu'ici.
+  // Accès mobile (09/12) : interrupteur, adresse Tailscale écoutée (HTTPS), droits du téléphone (lecture seule par
+  // défaut), code d'appairage (QR, code court, lien : 2 minutes, une seule fois), appareils appairés (avec leur adresse
+  // Tailscale) et leur activité. Le serveur ne renvoie jamais de jeton ; le code n'est montré qu'ici.
 
   let mobile = null;
   let appairage = null;
@@ -102,6 +103,8 @@
     const raison = mobile.actif && !mobile.ecoute && mobile.raison ? mobile.raison : '';
     $('mobile-raison').hidden = !raison;
     $('mobile-raison').textContent = raison ? tx('Écoute arrêtée : {raison}', { raison }) : '';
+    $('mobile-droit-repondre').checked = mobile.droits.repondre;
+    $('mobile-droit-lancer').checked = mobile.droits.lancer;
     $('mobile-appairer').disabled = !mobile.ecoute;
     $('mobile-revoquer').disabled = !mobile.appareils.length && !mobile.appairage;
     if (!mobile.ecoute || !mobile.appairage) fermerAppairage();
@@ -113,9 +116,40 @@
         ' ',
         el('span', 'kad-muted', tx('appairé à {cree}, vu à {vu}, valable jusqu\'à {expire}', { cree: heureDe(a.cree), vu: heureDe(a.vu), expire: heureDe(a.expire) })),
       );
+      // (Audit P2-2) L'adresse Tailscale à laquelle le jeton est lié, et le nom du nœud quand Tailscale le donne.
+      li.append(el('div', null, a.noeud ? tx('Adresse Tailscale {ip} ({noeud})', { ip: a.ip, noeud: a.noeud }) : tx('Adresse Tailscale {ip}', { ip: a.ip })));
       if (a.agent) li.append(el('div', 'kad-muted', a.agent));
       return li;
     }));
+    // (Audit P2-1) Ce que les téléphones ont fait : chaque réponse, fermeture et lancement est signalé ici.
+    const evenements = mobile.evenements || [];
+    $('mobile-activite').hidden = !evenements.length;
+    $('mobile-evenements').replaceChildren(...evenements.map((e) => {
+      const quoi = {
+        appairage: tx('appareil appairé'),
+        reponse: tx('option {n} choisie', { n: e.detail }),
+        fermeture: tx('session fermée'),
+        lancement: tx('carte {profil} lancée', { profil: e.detail }),
+        deconnexion: tx('appareil déconnecté'),
+        'jeton-ailleurs': tx('jeton présenté depuis {ip} : appareil révoqué', { ip: e.detail }),
+      }[e.type] || e.type;
+      return el('li', 'parametres-compte', tx('{heure} : appareil {id} ({ip}), {quoi}', { heure: heureDe(e.t), id: e.appareil, ip: e.ip, quoi }));
+    }));
+  }
+
+  async function changerDroitsMobile() {
+    const d = { repondre: $('mobile-droit-repondre').checked, lancer: $('mobile-droit-lancer').checked };
+    for (const id of ['mobile-droit-repondre', 'mobile-droit-lancer']) $(id).disabled = true;
+    try {
+      mobile = await window.KaonaApi('/api/mobile/droits', d);
+      message(d.repondre || d.lancer ? tx('Droits du téléphone enregistrés.') : tx('Téléphone en lecture seule.'));
+    } catch (e) {
+      message(tx('Refusé : {raison}', { raison: e.message }), true);
+      await lireMobile();
+    } finally {
+      for (const id of ['mobile-droit-repondre', 'mobile-droit-lancer']) $(id).disabled = false;
+    }
+    rendreMobile();
   }
 
   function fermerAppairage() {
@@ -436,6 +470,8 @@
       envoyer('/api/config/mettre-de-cote', { confirmer: true }, tx('config.json mis de côté : la configuration repart de zéro.'));
     });
     $('mobile-actif').addEventListener('change', activerMobile);
+    $('mobile-droit-repondre').addEventListener('change', changerDroitsMobile);
+    $('mobile-droit-lancer').addEventListener('change', changerDroitsMobile);
     $('mobile-appairer').addEventListener('click', appairerMobile);
     $('mobile-revoquer').addEventListener('click', revoquerMobile);
     window.KaonaLangue.surChangement(() => {

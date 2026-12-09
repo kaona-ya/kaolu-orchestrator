@@ -412,15 +412,22 @@
   }
 
   // Ce qui ressemble à un secret, ligne par ligne (mêmes motifs que bilan-session.js et noyau.js côté serveur) : longues
-  // suites hexadécimales, préfixes de jetons, IP privées, ligne de .env, mot de passe, Bearer, clé privée, identifiant
-  // dans une adresse, jeton base64.
+  // suites hexadécimales, préfixes de jetons, IP privées, ligne de .env, mot de passe (aussi collé à « _ », après une
+  // option ou dans une phrase), Bearer et Authorization, JWT, codes à usage unique, clé privée, identifiant dans une
+  // adresse, jeton base64.
   const MOTIFS_SECRETS = [
     /[0-9a-f]{32,}/i,
     /\b(sk|pk|rk|ghp|gho|ghs|github_pat|xox[abp]|AKIA|AIza)[-_A-Za-z0-9]{8,}/,
     /\b(10\.\d{1,3}|127\.\d{1,3}|192\.168|172\.(1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}\b/,
     /^\s*(?:export\s+)?[A-Z][A-Z0-9_]{1,80}\s*=\s*\S/,
-    /\b(?:api[_-]?key|secret|token|password|passwd|pwd|mot de passe|client[_-]?secret)\b["']?\s*[:=]\s*\S/i,
+    /(?<![A-Za-z0-9])(?:api[_-]?key|secret|token|password|passwd|pwd|mot de passe|client[_-]?secret|access[_-]?key)[A-Za-z0-9_-]{0,40}["']?\s*[:=]\s*\S/i,
+    /(?:^|\s)--?(?:password|passwd|pass|pwd|token|secret|api-?key)(?:=|\s+)\S/i,
+    /(?<![A-Za-z0-9])(?:password|passwd|passphrase|mot de passe|token|secret)\s+(?:is|was|est|était)\s+\S/i,
     /\bBearer\s+[A-Za-z0-9._~+/=-]{8,}/i,
+    /\bAuthorization\s*:\s*[A-Za-z][\w-]*\s+\S/i,
+    /\beyJ[A-Za-z0-9_-]{4,}\.eyJ[A-Za-z0-9_-]{4,}\./,
+    /(?<![A-Za-z0-9])(?:glpat-[A-Za-z0-9_-]{16,}|hf_[A-Za-z0-9]{30,}|whsec_[A-Za-z0-9+/=]{16,}|npm_[A-Za-z0-9]{30,}|pypi-[A-Za-z0-9_-]{16,})/,
+    /(?<![A-Za-z0-9])(?:otp|totp|2fa|mfa|pin|code de vérification|verification code)(?![A-Za-z0-9])[^\d\n]{0,12}\d{4,8}(?!\d)/i,
     /-----BEGIN [A-Z ]*PRIVATE KEY-----/,
     /\b[a-z][a-z0-9+.-]{1,20}:\/\/[^\s/:@]+:[^\s/@]+@/i,
   ];

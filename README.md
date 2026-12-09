@@ -180,13 +180,16 @@ If `config.json` becomes invalid, Settings says why and refuses to overwrite it.
 - **What the repository contains.** No telemetry. The only outside page is the web orchestrator, which you open
   yourself. The only network call of its own is *Settings → Updates*, on your click: `git fetch` / `git pull
   --ff-only` towards the `origin` remote, run by the local server (never by the window).
-- **Mobile access (off by default).** *Settings → Mobile access* starts a second, separate server that listens on
-  this computer's Tailscale address only (100.64.0.0/10), never on the local network or `0.0.0.0`. It refuses to start
-  without a Tailscale address.
-  - A phone pairs with a one-time code (QR link or short code, 2 minutes) and gets its own `HttpOnly;
-    SameSite=Strict` device cookie, kept in memory only.
+- **Mobile access (off by default).** *Settings → Mobile access* starts a second, separate HTTPS server that listens
+  on this computer's Tailscale address only (the `Tailscale` / `tailscale0` interface, or a `utunN` address confirmed
+  by Tailscale on macOS), never on the local network or `0.0.0.0`, and never in clear HTTP. It uses the certificate of
+  `tailscale cert` for this computer's `*.ts.net` name, and refuses to start without it (MagicDNS and *HTTPS
+  Certificates* must be on in the Tailscale admin console).
+  - A phone pairs with a one-time code (QR link or short code, 2 minutes) and gets its own `__Host-…; Secure; HttpOnly;
+    SameSite=Strict` device cookie, kept in memory only and bound to the phone's Tailscale address.
   - *Revoke all devices* signs every phone out, and repeated failures block the caller.
-  - The phone can follow sessions (masked last lines), reply, close and import a batch, and nothing else. See
+  - The phone is read-only by default: it follows sessions (masked last lines). Two separate options in Settings let
+    it pick an option of a displayed menu (and close a session), or import and launch a batch. See
     [docs/ACCES-MOBILE.md](docs/ACCES-MOBILE.md).
 
 ## Tests

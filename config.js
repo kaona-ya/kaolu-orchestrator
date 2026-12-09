@@ -202,11 +202,14 @@ function creerConfig({
     mobile() {
       return { ...lire().config.mobile };
     },
-    // { actif } : booléen ; { port } en plus, facultatif (1024 à 65535). Le serveur n'allume l'écoute qu'avec une
-    // adresse Tailscale (acces-mobile.js) ; ce réglage ne dit que l'intention.
+    // { actif?, port?, repondre?, lancer? } : au moins une clé, les autres gardent leur valeur (booléens, port de 1024 à
+    // 65535). Le serveur n'allume l'écoute qu'avec une adresse Tailscale et un certificat HTTPS (acces-mobile.js) ; ce
+    // réglage ne dit que l'intention. repondre et lancer : les droits du téléphone, éteints par défaut.
     changerMobile(donnees) {
-      noyau.clesAutorisees(donnees, ['actif'], ['port'], 'requête');
-      const suivant = { actif: donnees.actif, port: donnees.port === undefined ? lire().config.mobile.port : donnees.port };
+      noyau.clesAutorisees(donnees, [], ['actif', 'port', 'repondre', 'lancer'], 'requête');
+      if (!Object.keys(donnees).length) throw new noyau.ErreurLanceur('requête : au moins une clé attendue');
+      const suivant = { ...lire().config.mobile };
+      for (const k of Object.keys(donnees)) suivant[k] = donnees[k];
       noyau.validerMobile(suivant);
       return changer((c) => { c.mobile = suivant; });
     },

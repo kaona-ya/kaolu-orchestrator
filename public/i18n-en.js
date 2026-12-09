@@ -604,15 +604,33 @@ window.KaonaLangue.ajouter({
   // (09/12) Paramètres : accès mobile (Tailscale)
   'Accès mobile (Tailscale)': 'Mobile access (Tailscale)',
   "Activer l'accès mobile": 'Turn on mobile access',
-  "Suivre les sessions, lire leurs dernières lignes (secrets masqués), répondre, fermer et importer un lot depuis un téléphone de ton réseau Tailscale. Le cockpit écoute alors en plus sur l'adresse Tailscale de ce poste, et sur elle seule.":
-    "Follow sessions, read their last lines (secrets masked), reply, close and import a batch from a phone on your Tailscale network. The cockpit then also listens on this computer's Tailscale address, and on that address only.",
+  "Suivre les sessions et lire leurs dernières lignes (secrets masqués) depuis un téléphone de ton réseau Tailscale, en lecture seule. Le cockpit écoute alors en plus sur l'adresse Tailscale de ce poste, et sur elle seule, en HTTPS avec le certificat de « tailscale cert » (MagicDNS et HTTPS Certificates activés dans la console Tailscale).":
+    "Follow sessions and read their last lines (secrets masked) from a phone on your Tailscale network, read-only. The cockpit then also listens on this computer's Tailscale address, and on that address only, over HTTPS with the certificate from “tailscale cert” (MagicDNS and HTTPS Certificates turned on in the Tailscale console).",
+  'Répondre depuis le téléphone': 'Reply from the phone',
+  "Choisir une option du menu affiché (par son chiffre) et fermer une session. Jamais de texte libre, ni de commande « ! » ou « / ».":
+    'Pick an option of the menu shown (by its number) and close a session. Never free text, nor a “!” or “/” command.',
+  'Lancer depuis le téléphone': 'Launch from the phone',
+  "Importer un lot JSON et lancer ses cartes dans un terminal intégré. Un appareil qui peut lancer peut faire exécuter du code sur ce poste : à n'accorder qu'à ton propre téléphone.":
+    'Import a JSON batch and launch its cards in a built-in terminal. A device that can launch can get code run on this computer: only allow it for your own phone.',
+  'Activité des téléphones': 'Phone activity',
+  'Adresse Tailscale {ip} ({noeud})': 'Tailscale address {ip} ({noeud})',
+  'Adresse Tailscale {ip}': 'Tailscale address {ip}',
+  'appareil appairé': 'device paired',
+  'option {n} choisie': 'option {n} picked',
+  'session fermée': 'session closed',
+  'carte {profil} lancée': 'card {profil} launched',
+  'appareil déconnecté': 'device signed out',
+  'jeton présenté depuis {ip} : appareil révoqué': 'token presented from {ip}: device revoked',
+  '{heure} : appareil {id} ({ip}), {quoi}': '{heure}: device {id} ({ip}), {quoi}',
+  'Droits du téléphone enregistrés.': 'Phone permissions saved.',
+  'Téléphone en lecture seule.': 'Phone is read-only.',
   'Tailscale seulement': 'Tailscale only',
   'Appairer un appareil': 'Pair a device',
   'Révoquer tous les appareils': 'Revoke all devices',
   "Scanne le code QR avec l'appareil photo du téléphone, ou ouvre l'adresse ci-dessus et tape ce code :": "Scan the QR code with the phone's camera, or open the address above and type this code:",
   'Lien direct : {0}': 'Direct link: {0}',
-  "Jeton d'appareil de 256 bits dans un cookie HttpOnly (24 heures, 4 appareils au plus), gardé en mémoire seulement : quitter le cockpit révoque tout. Après 5 codes faux, l'appelant est bloqué 15 minutes. Sous Windows, le pare-feu peut demander d'autoriser Node.js sur le réseau Tailscale.":
-    'A 256-bit device token in an HttpOnly cookie (24 hours, 4 devices at most), kept in memory only: quitting the cockpit revokes everything. After 5 wrong codes, the caller is blocked for 15 minutes. On Windows, the firewall may ask to allow Node.js on the Tailscale network.',
+  "Jeton d'appareil de 256 bits dans un cookie __Host- Secure et HttpOnly (24 heures, 4 appareils au plus), lié à l'adresse Tailscale du téléphone qui l'a obtenu et gardé en mémoire seulement : quitter le cockpit révoque tout. Après 5 codes faux, l'appelant est bloqué 15 minutes. Le nom MagicDNS de ce poste figure dans les journaux publics des certificats. Sous Windows, le pare-feu peut demander d'autoriser Node.js sur le réseau Tailscale.":
+    "A 256-bit device token in a Secure, HttpOnly __Host- cookie (24 hours, 4 devices at most), bound to the Tailscale address of the phone that got it and kept in memory only: quitting the cockpit revokes everything. After 5 wrong codes, the caller is blocked for 15 minutes. This computer's MagicDNS name appears in the public certificate logs. On Windows, the firewall may ask to allow Node.js on the Tailscale network.",
   'Accès mobile illisible : {raison}': 'Mobile access unreadable: {raison}',
   "à l'écoute": 'listening',
   'en attente de Tailscale': 'waiting for Tailscale',

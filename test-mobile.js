@@ -339,6 +339,10 @@ test('mobile : sans appareil appairé, tout est refusé en 401 sauf la page (san
     }
     // WebSocket : 401 sans appareil.
     assert.equal(await upgrade(s.port, { Host: s.e.hote, Origin: s.e.origine }), 401);
+    // Aucun CORS : la requête préalable d'une autre origine (pour poser X-Kaona-Mobile) n'obtient rien.
+    const pre = await requete(s.port, { methode: 'OPTIONS', chemin: '/m/api/sessions', entetes: { Host: s.e.hote, Origin: 'http://attaquant.invalid', 'Access-Control-Request-Method': 'GET', 'Access-Control-Request-Headers': 'x-kaona-mobile' } });
+    assert.equal(pre.statut, 401);
+    assert.ok(!Object.keys(pre.entetes).some((k) => k.startsWith('access-control-')), 'aucun en-tête CORS');
   } finally {
     await s.m.fermer();
   }

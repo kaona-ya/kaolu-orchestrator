@@ -176,6 +176,14 @@ If `config.json` becomes invalid, Settings says why and refuses to overwrite it.
 - **What the repository contains.** No telemetry. The only outside page is the web orchestrator, which you open
   yourself. The only network call of its own is *Settings → Updates*, on your click: `git fetch` / `git pull
   --ff-only` towards the `origin` remote, run by the local server (never by the window).
+- **Mobile access (off by default).** *Settings → Mobile access* starts a second, separate server that listens on
+  this computer's Tailscale address only (100.64.0.0/10), never on the local network or `0.0.0.0`. It refuses to start
+  without a Tailscale address.
+  - A phone pairs with a one-time code (QR link or short code, 2 minutes) and gets its own `HttpOnly;
+    SameSite=Strict` device cookie, kept in memory only.
+  - *Revoke all devices* signs every phone out, and repeated failures block the caller.
+  - The phone can follow sessions (masked last lines), reply, close and import a batch, and nothing else. See
+    [docs/ACCES-MOBILE.md](docs/ACCES-MOBILE.md).
 
 ## Tests
 
@@ -183,7 +191,8 @@ If `config.json` becomes invalid, Settings says why and refuses to overwrite it.
 npm test
 ```
 
-- This runs `test.js` and `test-bureau.js`, including a real Electron run.
+- This runs `test.js`, `test-bureau.js` (including a real Electron run) and `test-mobile.js` (mobile access; one test uses
+  this computer's real Tailscale address and is skipped when Tailscale is not running).
 - The tests are hermetic: they use a temporary data folder (`KAONA_ORCHESTRATOR_DATA_DIR`) and never touch your
   settings.
 - They never send anything to Claude Code.

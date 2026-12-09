@@ -111,6 +111,11 @@
     if (bloc && bloc.scrollIntoView) bloc.scrollIntoView({ block: 'start', behavior: 'smooth' });
   }
 
+  // (09/12) Nom de la vue, dans la barre de titre du contenu (la barre latérale garde la marque et les modes).
+  const NOMS_VUES = { orchestrateur: 'Accueil', chantiers: 'Chantiers', terminaux: 'Terminaux' };
+  let vueCourante = 'orchestrateur';
+  const majTitreVue = () => { $('vue-titre').textContent = tx(NOMS_VUES[vueCourante]); };
+
   function choisirOnglet(nom) {
     if (!ongletsActifs().includes(nom)) nom = 'orchestrateur';
     for (const o of ONGLETS) {
@@ -119,6 +124,8 @@
       $(`onglet-${o}`).tabIndex = actif ? 0 : -1;
       $(`vue-${o}`).hidden = !actif;
     }
+    vueCourante = nom;
+    majTitreVue();
     history.replaceState(null, '', nom === 'orchestrateur' ? '#' : `#${nom}`);
     document.body.classList.toggle('vue-large', nom === 'terminaux');
     if (nom === 'chantiers' && !chantiersLus) chargerChantiers();
@@ -1445,7 +1452,83 @@
     $('parametres').focus();
   }
 
+  // ---------------------------------------------------------------------------
+  // (09/12) Thème Sombre / Clair : posé par le serveur dans <html data-theme> avant le premier rendu (config.json, aucun
+  // éclair au chargement) ; un clic dans Paramètres l'applique tout de suite (page, terminaux, couleur annoncée à la
+  // fenêtre de bureau par theme-color), puis le serveur le garde. Liste fermée, comme la langue.
+  const THEMES = ['sombre', 'clair'];
+  const COULEURS_THEME = { sombre: '#0b0c10', clair: '#f3f4f8' };
+  const themeCourant = () => (document.documentElement.dataset.theme === 'clair' ? 'clair' : 'sombre');
+
+  function marquerTheme() {
+    for (const b of document.querySelectorAll('#parametres-theme button')) {
+      const oui = b.dataset.themeChoix === themeCourant();
+      b.setAttribute('aria-checked', String(oui));
+      b.tabIndex = oui ? 0 : -1;
+    }
+  }
+
+  function appliquerTheme(t) {
+    document.documentElement.dataset.theme = t;
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', COULEURS_THEME[t]);
+    terminaux.appliquerTheme(t);
+    marquerTheme();
+  }
+
+  async function changerTheme(t) {
+    if (!THEMES.includes(t) || t === themeCourant()) return;
+    const avant = themeCourant();
+    appliquerTheme(t);
+    try {
+      await api('/api/preferences/theme', { theme: t });
+    } catch (e) {
+      appliquerTheme(avant);
+      messageParametres(tx('Thème non enregistré : {raison}', { raison: e.message }), true);
+    }
+  }
+
+  function brancherTheme() {
+    const choix = $('parametres-theme');
+    for (const b of choix.querySelectorAll('button')) b.addEventListener('click', () => changerTheme(b.dataset.themeChoix));
+    choix.addEventListener('keydown', async (ev) => {
+      if (!['ArrowLeft', 'ArrowRight'].includes(ev.key)) return;
+      ev.preventDefault();
+      await changerTheme(themeCourant() === 'sombre' ? 'clair' : 'sombre');
+      const b = choix.querySelector(`button[data-theme-choix="${themeCourant()}"]`);
+      if (b) b.focus();
+    });
+    marquerTheme();
+  }
+
+  // (09/12) Barre latérale repliable : d'office en rail d'icônes sous 1100 px de large (style.css) ; ce bouton impose
+  // l'autre état (data-barre sur <html>) jusqu'au prochain passage de ce seuil. Les terminaux se réajustent seuls
+  // (ResizeObserver de terminaux-vue.js).
+  const ETROITE = window.matchMedia('(max-width: 1100px)');
+  function barreRepliee() {
+    const choix = document.documentElement.dataset.barre;
+    return choix === 'repliee' || (choix !== 'ouverte' && ETROITE.matches);
+  }
+  function majBoutonBarre() {
+    const repliee = barreRepliee();
+    $('barre-replier').textContent = repliee ? tx('Déplier la barre') : tx('Replier la barre');
+    $('barre-replier').setAttribute('aria-expanded', String(!repliee));
+  }
+  function brancherBarre() {
+    $('barre-replier').addEventListener('click', () => {
+      document.documentElement.dataset.barre = barreRepliee() ? 'ouverte' : 'repliee';
+      majBoutonBarre();
+    });
+    ETROITE.addEventListener('change', () => {
+      delete document.documentElement.dataset.barre;
+      majBoutonBarre();
+    });
+    majBoutonBarre();
+  }
+
   function brancherParametres() {
+    brancherTheme();
+    brancherBarre();
     $('parametres').addEventListener('click', ouvrirParametres);
     $('parametres-fermer').addEventListener('click', fermerParametres);
     // Langue : branchée par i18n.js (#parametres-langue). Mises à jour : ci-dessous.
@@ -1509,14 +1592,18 @@
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') signalerFenetre(true); });
 
     for (const o of ONGLETS) $(`onglet-${o}`).addEventListener('click', () => choisirOnglet(o));
+    // Barre latérale : flèches haut / bas (et gauche / droite) d'un mode à l'autre.
     document.querySelector('.kad-tabs').addEventListener('keydown', (ev) => {
-      if (!['ArrowLeft', 'ArrowRight'].includes(ev.key)) return;
+      if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(ev.key)) return;
+      ev.preventDefault();
       const actifs = ongletsActifs();
       const i = actifs.findIndex((o) => $(`onglet-${o}`).getAttribute('aria-selected') === 'true');
-      const suivant = actifs[(i + (ev.key === 'ArrowRight' ? 1 : actifs.length - 1)) % actifs.length];
+      const avant = ev.key === 'ArrowLeft' || ev.key === 'ArrowUp';
+      const suivant = actifs[(i + (avant ? actifs.length - 1 : 1)) % actifs.length];
       choisirOnglet(suivant);
       $(`onglet-${suivant}`).focus();
     });
+    $('barre-guide').addEventListener('click', () => { if (window.KaonaOrchestrateur) window.KaonaOrchestrateur.ouvrirGuide(); });
     $('actualiser').addEventListener('click', actualiser);
     $('quitter').addEventListener('click', quitter);
     $('tout-lancer').addEventListener('click', toutLancer);
@@ -1663,6 +1750,8 @@
     if (modeEssai) $('mode').textContent = tx('mode essai : rien ne sera lancé');
     for (const c of cartes) c.majCockpit();
     if (!confirmationQuitter) $('quitter').textContent = tx('Quitter');
+    majTitreVue();
+    majBoutonBarre();
   }
 
   initialiser();

@@ -52,6 +52,16 @@ function langueEnregistree() {
 }
 let langue = langueEnregistree();
 
+// (09/12) Thème du dernier lancement, lu (jamais écrit) dans config.json : 'sombre' ou 'clair', Sombre à défaut.
+function themeEnregistre() {
+  try {
+    const t = noyau.lireConfig().theme;
+    return politique.THEMES.includes(t) ? t : 'sombre';
+  } catch {
+    return 'sombre';
+  }
+}
+
 function journal(ligne) {
   try {
     noyau.preparerDossier(path.dirname(JOURNAL));
@@ -182,6 +192,7 @@ if (creerRaccourci) {
       icone: process.platform === 'win32' ? ICONE_WINDOWS : undefined,
       journal,
       langue,
+      theme: themeEnregistre(),
       // La page est passée à l'autre langue : dialogues et menu du Mac suivent.
       surLangue: (l) => {
         langue = l;

@@ -65,8 +65,12 @@ function creerConfig({
     const dossier = path.dirname(fichier);
     noyau.preparerDossier(dossier);
     const temp = `${fichier}.${crypto.randomBytes(6).toString('hex')}.tmp`;
+    // (09/12) Thème par défaut (Sombre) : la clé n'est pas écrite, pour qu'une version d'avant le choix du thème relise
+    // toujours ce fichier. Seul le thème Clair l'ajoute.
+    const { theme, ...sansTheme } = net;
+    const aEcrire = theme === noyau.THEME_DEFAUT ? sansTheme : net;
     try {
-      fs.writeFileSync(temp, `${JSON.stringify(net, null, 2)}\n`, { mode: 0o600, flag: 'wx' });
+      fs.writeFileSync(temp, `${JSON.stringify(aEcrire, null, 2)}\n`, { mode: 0o600, flag: 'wx' });
       fs.renameSync(temp, fichier);
     } catch (e) {
       try { fs.unlinkSync(temp); } catch { /* déjà parti */ }
@@ -154,6 +158,7 @@ function creerConfig({
       erreur: raison,
       plateforme,
       langue: config.langue,
+      theme: config.theme,
       urlOrchestrateur: config.urlOrchestrateur,
       urlDefaut: noyau.URL_ORCHESTRATEUR_DEFAUT,
       urlPersonnalisee: config.urlOrchestrateur !== noyau.URL_ORCHESTRATEUR_DEFAUT,
@@ -186,6 +191,9 @@ function creerConfig({
     langue() {
       return lire().config.langue;
     },
+    theme() {
+      return lire().config.theme;
+    },
     modules() {
       return lire().config.modules;
     },
@@ -209,6 +217,12 @@ function creerConfig({
       noyau.clesExactes(donnees, ['langue'], 'requête');
       if (!noyau.LANGUES.includes(donnees.langue)) throw erreur(`langue : ${noyau.LANGUES.join(' ou ')} attendue`);
       return changer((c) => { c.langue = donnees.langue; });
+    },
+    // { theme } : 'sombre' ou 'clair'.
+    changerTheme(donnees) {
+      noyau.clesExactes(donnees, ['theme'], 'requête');
+      if (!noyau.THEMES.includes(donnees.theme)) throw erreur(`thème : ${noyau.THEMES.join(' ou ')} attendu`);
+      return changer((c) => { c.theme = donnees.theme; });
     },
     // { docs } : booléen (au moins une clé de la liste fermée).
     changerModules(donnees) {

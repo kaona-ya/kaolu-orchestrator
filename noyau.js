@@ -195,11 +195,17 @@ function cheminLocal(brut, ou, { plateforme = process.platform, maison = os.home
 // jamais réécrit en silence : la lecture le dit, et Paramètres propose de le mettre de côté.
 const CONFIG_VERSION = 1;
 const CONFIG_MAX = 256 * 1024;
-const CLES_CONFIG = ['langue', 'urlOrchestrateur', 'modules', 'fichierDocs', 'modelesPerso', 'depots', 'comptes', 'compteDefaut', 'depotOrchestrateur'];
+const CLES_CONFIG = ['langue', 'theme', 'urlOrchestrateur', 'modules', 'fichierDocs', 'modelesPerso', 'depots', 'comptes', 'compteDefaut', 'depotOrchestrateur'];
 const DEPOTS_MAX = 50;
 const COMPTES_MAX = 10;
 const ID_COMPTE_DEFAUT = 'default';
 const LANGUES = ['fr', 'en'];
+// (09/12) Thème de l'interface (design de la suite Kaona) : Sombre par défaut, Clair au choix dans Paramètres.
+const THEMES = ['sombre', 'clair'];
+const THEME_DEFAUT = 'sombre';
+// Fond de chaque thème (--k-bg de style.css) : <meta name="theme-color"> de la page, et fond des contrôles natifs de la
+// fenêtre de bureau (electron/politique.js, mêmes valeurs, vérifiées par test-bureau.js).
+const COULEURS_THEME = Object.freeze({ sombre: '#0b0c10', clair: '#f3f4f8' });
 const URL_ORCHESTRATEUR_DEFAUT = 'https://gemini.google.com/app';
 const MODULES = ['docs'];
 const MODULES_DEFAUT = Object.freeze({ docs: false });
@@ -222,6 +228,7 @@ function configParDefaut() {
   return {
     version: CONFIG_VERSION,
     langue,
+    theme: THEME_DEFAUT,
     urlOrchestrateur: URL_ORCHESTRATEUR_DEFAUT,
     modules: { ...MODULES_DEFAUT },
     fichierDocs: null,
@@ -355,6 +362,7 @@ function validerConfig(donnees, { plateforme = process.platform } = {}) {
     if (donnees.version !== CONFIG_VERSION) throw new ErreurLanceur(`config.json : version ${CONFIG_VERSION} attendue`);
     const c = { ...configParDefaut(), ...donnees };
     if (!LANGUES.includes(c.langue)) throw new ErreurLanceur(`config.json : langue ${LANGUES.join(' ou ')} attendue`);
+    if (!THEMES.includes(c.theme)) throw new ErreurLanceur(`config.json : thème ${THEMES.join(' ou ')} attendu`);
     if (validerUrlOrchestrateur(c.urlOrchestrateur) !== c.urlOrchestrateur) throw new ErreurLanceur('config.json : adresse de l\'orchestrateur Web non normalisée');
     validerModules(c.modules);
     c.modules = { ...MODULES_DEFAUT, ...c.modules };
@@ -445,7 +453,11 @@ function assurerDossierConfig(compte, maison = os.homedir()) {
   if (!dossier) return null;
   fs.mkdirSync(dossier, { recursive: true, mode: 0o700 });
   const reel = fs.realpathSync.native(dossier);
-  if (reel.toLowerCase() !== dossier.toLowerCase()) throw new ErreurLanceur(`compte ${compte.id} : le dossier de config mène ailleurs (${reel})`);
+  // (09/12) La maison peut elle-même passer par un lien (macOS : /var -> /private/var, /tmp -> /private/tmp) : le chemin
+  // réel du dossier est comparé à celui de son parent suivi de son nom. Seul le dossier du compte lui-même compte : s'il
+  // est une jonction ou un lien qui mène ailleurs, il reste refusé.
+  const attendu = path.join(fs.realpathSync.native(path.dirname(dossier)), path.basename(dossier));
+  if (reel.toLowerCase() !== attendu.toLowerCase()) throw new ErreurLanceur(`compte ${compte.id} : le dossier de config mène ailleurs (${reel})`);
   if (!fs.statSync(reel).isDirectory()) throw new ErreurLanceur(`compte ${compte.id} : ${dossier} n'est pas un dossier`);
   return dossier;
 }
@@ -1440,6 +1452,13 @@ function construireAmorcageGemini(profils, comptes = chargerComptes(), langue = 
     '2. Pendant le travail, je te colle des bilans (« Copier le bilan complet » ou « Copier la question »). Tu me dis quoi répondre à chaque session.',
     '3. Tu protèges mon quota Claude : ce qui se fait en local sans réflexion (copier un fichier, lancer une commande, lire un statut) va dans « Actions locales hors Claude », jamais dans une session.',
     '',
+    'RÈGLES DE PRUDENCE (dans chaque lot et chaque réponse)',
+    '- Aucun angle mort : ne présume jamais un chemin, un serveur, un canal de déploiement, un nom de branche ou un compte que je ne t\'ai pas donné. S\'il manque une information critique, demande-la, ou propose d\'abord une mini-carte « éclaireur » en lecture seule (effort low, aucune modification) qui la vérifie et me la rapporte.',
+    '- Étape 0 : chaque prompt commence par une vérification, avant toute modification : le bon dépôt, la bonne branche, un état Git propre, ce qui est déjà fait. Si quelque chose ne correspond pas, la session s\'arrête et le dit.',
+    '- Jamais de fusion ni de push automatiques sur un dépôt public : une branche par chantier et une PR ; la relecture, la fusion et la mise en ligne restent à moi.',
+    '- Jamais d\'exposition d\'un service sur le réseau local en HTTP clair : il reste sur 127.0.0.1, ou passe par un canal chiffré et authentifié que je t\'ai indiqué.',
+    '- Jamais de secret (clé, mot de passe, identifiant) dans un prompt, un lot ou une réponse.',
+    '',
     'FORMAT DU LOT : un seul bloc ```json contenant un tableau, et aucun autre tableau JSON. Exemple :',
     '```json',
     exemple,
@@ -1481,6 +1500,8 @@ function construireAmorcageGemini(profils, comptes = chargerComptes(), langue = 
     '- Inventer un profil, un compte, un chemin, une option de ligne de commande ou un secret.',
     '- Lancer deux chantiers sur le même dépôt sans worktree.',
     '',
+    'Ce texte peut aussi servir d\'instructions à un Skill de Gemini Web (les anciens « Gems ») : il reste alors valable d\'une conversation à l\'autre.',
+    '',
     'Pour commencer, réponds seulement « Prêt », puis une ligne qui résume ton rôle. Je t\'enverrai ensuite mon objectif.',
   ];
   const anglais = [
@@ -1490,6 +1511,13 @@ function construireAmorcageGemini(profils, comptes = chargerComptes(), langue = 
     '1. I describe a goal and sometimes paste context (repository state, notes, errors). You split it into independent tasks and give me a JSON batch, which I import into the cockpit ("Import batch").',
     '2. While the work runs, I paste summaries ("Copy full summary" or "Copy question"). You tell me what to answer each session.',
     '3. You protect my Claude quota: anything that can be done locally without thinking (copying a file, running a command, reading a status) goes into "Local actions outside Claude", never into a session.',
+    '',
+    'SAFETY RULES (in every batch and every answer)',
+    '- No blind spots: never assume a path, a server, a deployment channel, a branch name or an account I have not given you. If a critical piece of information is missing, ask for it, or first suggest a small read-only "scout" card (effort low, no change) that checks it and reports back.',
+    '- Step 0: every prompt starts with a check, before any change: the right repository, the right branch, a clean Git state, what is already done. If something does not match, the session stops and says so.',
+    '- Never an automatic merge or push on a public repository: one branch per task and a PR; review, merge and release stay with me.',
+    '- Never expose a service on the local network over plain HTTP: it stays on 127.0.0.1, or goes through an encrypted, authenticated channel I have named.',
+    '- Never a secret (key, password, credential) in a prompt, a batch or an answer.',
     '',
     'BATCH FORMAT: a single ```json block holding one array, and no other JSON array. Example:',
     '```json',
@@ -1531,6 +1559,8 @@ function construireAmorcageGemini(profils, comptes = chargerComptes(), langue = 
     '- Asking for `gh pr checks` or to wait for CI when the summary says "CI GitHub : aucune".',
     '- Inventing a profile, an account, a path, a command-line option or a secret.',
     '- Launching two tasks on the same repository without a worktree.',
+    '',
+    'This text can also serve as the instructions of a Gemini Web Skill (formerly "Gems"): it then stays valid from one conversation to the next.',
     '',
     'To start, reply only "Ready", then one line summing up your role. I will then send you my goal.',
   ];
@@ -1770,6 +1800,9 @@ module.exports = {
   COMPTES_MAX,
   ID_COMPTE_DEFAUT,
   LANGUES,
+  THEMES,
+  THEME_DEFAUT,
+  COULEURS_THEME,
   URL_ORCHESTRATEUR_DEFAUT,
   MODULES,
   MODULES_DEFAUT,

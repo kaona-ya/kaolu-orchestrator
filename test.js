@@ -68,6 +68,23 @@ const demarrer = (options = {}) => serveurCockpit.demarrer({
 
 const PROMPT_PIEGE = '-x « a "b" ; & | %PATH% ^ !x! `$(calc)` »\nligne 2\t漢字 \\"fin\\';
 
+// (09/12) Tests sur le Mac : la console externe n'existe que sous Windows (noyau.trouverTerminal répond 501 ailleurs).
+// Sur le Mac, un lancement passe par le terminal intégré (/api/terminal/lancer, /api/terminal/lancer-tout), qui ajoute
+// `--session-id <uuid>` aux arguments ; sous Windows, les tests gardent la console externe et toutes leurs assertions.
+const ESTWIN = process.platform === 'win32';
+const cheminLancer = (tout = false) => {
+  if (ESTWIN) return tout ? '/api/lancer-tout' : '/api/lancer';
+  return tout ? '/api/terminal/lancer-tout' : '/api/terminal/lancer';
+};
+// Arguments attendus d'un lancement : sur le Mac, `--session-id <uuid>` (vérifié) après --name, comme le fait noyau.construireArgs.
+function argsLances(args, attendus) {
+  if (ESTWIN) return assert.deepEqual(args, attendus);
+  const i = attendus.indexOf('--name') + 2;
+  assert.equal(args[i], '--session-id');
+  assert.match(args[i + 1], /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+  return assert.deepEqual(args, [...attendus.slice(0, i), '--session-id', args[i + 1], ...attendus.slice(i)]);
+}
+
 function profilType(modif = {}) {
   return { id: 'essai', label: 'Essai', dossier: dossierDepot('app-web'), worktree: false, modele: 'opus', effort: 'high', ...modif };
 }
@@ -334,7 +351,7 @@ test('serveur : 127.0.0.1 seulement, jeton, Host, Origin et liste fermée', asyn
     assert.equal(serveur.address().address, '127.0.0.1');
     const hote = `127.0.0.1:${port}`;
     const bons = { Host: hote, Origin: origine, 'X-Lanceur-Jeton': jeton, 'Content-Type': 'application/json' };
-    const poster = (corps, entetes = bons, chemin = '/api/lancer') =>
+    const poster = (corps, entetes = bons, chemin = cheminLancer()) =>
       requete(port, { methode: 'POST', chemin, entetes, corps: typeof corps === 'string' ? corps : JSON.stringify(corps) });
 
     let r = await requete(port, { entetes: { Host: `localhost:${port}` } });
@@ -395,7 +412,7 @@ test('serveur : 127.0.0.1 seulement, jeton, Host, Origin et liste fermée', asyn
     const lance = JSON.parse(r.texte);
     assert.equal(lance.essai, true);
     assert.equal(lance.profil.dossier, dossierDepot('api'));
-    assert.deepEqual(lance.args, ['--model', 'opus', '--effort', 'high', '--name', 'api (lanceur)', '--', PROMPT_PIEGE]);
+    argsLances(lance.args, ['--model', 'opus', '--effort', 'high', '--name', 'api (lanceur)', '--', PROMPT_PIEGE]);
     // Sans « compte » (anciens clients, anciens lots) : le compte par défaut, sans variable ajoutée.
     assert.equal(lance.compte.id, 'principal');
     assert.deepEqual(lance.env, {});
@@ -564,6 +581,37 @@ test('comptes : le dossier de config est créé au lancement, une jonction vers 
   }
 });
 
+test('comptes : une maison derrière un lien (macOS : /var -> /private/var) est acceptée, un dossier de compte lié ailleurs reste refusé', () => {
+  const [, second] = noyau.validerComptes(comptesType()).liste;
+  // `liee` mène à `reelle` (jonction sous Windows, lien symbolique sur le Mac), comme /var/folders/… mène à
+  // /private/var/folders/… : c'est la maison telle que le cockpit la voit.
+  const base = path.join(os.tmpdir(), `lanceur-lien-${process.pid}`);
+  const reelle = path.join(base, 'reelle');
+  const liee = path.join(base, 'liee');
+  const ailleurs = path.join(base, 'ailleurs');
+  const dossierReel = path.join(reelle, '.claude-second');
+  fs.rmSync(base, { recursive: true, force: true });
+  fs.mkdirSync(reelle, { recursive: true });
+  fs.mkdirSync(ailleurs, { recursive: true });
+  fs.symlinkSync(reelle, liee, 'junction');
+  try {
+    const dossier = noyau.assurerDossierConfig(second, liee);
+    assert.equal(dossier, path.join(liee, '.claude-second'));
+    assert.ok(fs.statSync(dossierReel).isDirectory(), 'créé dans le vrai dossier de la maison');
+    assert.equal(noyau.assurerDossierConfig(second, liee), dossier, 'déjà là : accepté');
+    // Le dossier du compte lui-même mène ailleurs : refusé, même derrière une maison liée.
+    fs.rmSync(dossierReel, { recursive: true });
+    fs.symlinkSync(ailleurs, dossierReel, 'junction');
+    assert.throws(() => noyau.assurerDossierConfig(second, liee), /mène ailleurs/);
+  } finally {
+    // Les liens d'abord, sans jamais suivre leur cible.
+    for (const lien of [dossierReel, liee]) {
+      try { if (fs.lstatSync(lien).isSymbolicLink()) fs.unlinkSync(lien); } catch { /* déjà parti */ }
+    }
+    fs.rmSync(base, { recursive: true, force: true });
+  }
+});
+
 test('import : compte facultatif, compte inconnu refusé pour tout le lot', () => {
   const ext = (t) => () => noyau.extraireLot(t, PROFILS_ESSAI);
   assert.deepEqual(
@@ -585,7 +633,7 @@ test('serveur : sélecteur de compte, variable montrée, compte inconnu refusé,
   const { serveur, port, origine, jeton } = await demarrer({ essai: true, ouvrirNavigateur: false, journal: () => {} });
   try {
     const bons = { Host: `127.0.0.1:${port}`, Origin: origine, 'X-Lanceur-Jeton': jeton, 'Content-Type': 'application/json' };
-    const poster = (corps, chemin = '/api/lancer') =>
+    const poster = (corps, chemin = cheminLancer()) =>
       requete(port, { methode: 'POST', chemin, entetes: bons, corps: JSON.stringify(corps) });
 
     let r = await poster({ profil: 'api', compte: 'second', prompt: 'audit' }, '/api/apercu');
@@ -716,7 +764,7 @@ test('serveur : réglages de carte validés à l\'aperçu et au lancement, valeu
   const { serveur, port, origine, jeton } = await demarrer({ essai: true, ouvrirNavigateur: false, journal: () => {} });
   try {
     const bons = { Host: `127.0.0.1:${port}`, Origin: origine, 'X-Lanceur-Jeton': jeton, 'Content-Type': 'application/json' };
-    const poster = (corps, chemin = '/api/lancer') =>
+    const poster = (corps, chemin = cheminLancer()) =>
       requete(port, { methode: 'POST', chemin, entetes: bons, corps: JSON.stringify(corps) });
 
     let r = await requete(port, { chemin: '/api/profils', entetes: { Host: `127.0.0.1:${port}`, 'X-Lanceur-Jeton': jeton } });
@@ -745,7 +793,7 @@ test('serveur : réglages de carte validés à l\'aperçu et au lancement, valeu
       { effort: 'xhigh' }, { effort: 'ultra' }, { effort: '' }, { worktree: 'true' }, { worktree: 1 }, { worktree: 'oui' },
       { modele: null }, { flags: '--dangerously-skip-permissions' }, { args: ['--print'] }, { dossier: 'C:\\Windows' },
     ];
-    for (const chemin of ['/api/apercu', '/api/lancer']) {
+    for (const chemin of ['/api/apercu', cheminLancer()]) {
       for (const extra of refus) {
         r = await poster({ profil: 'api', prompt: 'p', ...extra }, chemin);
         assert.equal(r.statut, 400, `${chemin} ${JSON.stringify(extra)} : ${r.texte}`);
@@ -957,11 +1005,11 @@ test('instance : reprise seulement si la sonde répond, jamais de jeton dans le 
 });
 
 test('fenêtre d\'application : Edge puis Chrome, arguments fixes, adresse locale seulement', () => {
-  const tous = noyau.trouverNavigateurs(() => true);
+  const tous = noyau.trouverNavigateurs(() => true, 'win32');
   assert.deepEqual(tous.map((n) => n.type), ['edge', 'chrome']);
   assert.ok(tous[0].exe.endsWith('msedge.exe') && tous[1].exe.endsWith('chrome.exe'));
-  assert.deepEqual(noyau.trouverNavigateurs((f) => f.endsWith('chrome.exe')).map((n) => n.type), ['chrome']);
-  assert.deepEqual(noyau.trouverNavigateurs(() => false), []);
+  assert.deepEqual(noyau.trouverNavigateurs((f) => f.endsWith('chrome.exe'), 'win32').map((n) => n.type), ['chrome']);
+  assert.deepEqual(noyau.trouverNavigateurs(() => false, 'win32'), []);
   const args = noyau.argsFenetre(tous[0], 'http://127.0.0.1:51234/');
   assert.equal(args[0], '--app=http://127.0.0.1:51234/');
   // (08/12, audit P1-1) Le secret d'ouverture à usage unique, et rien d'autre, peut suivre l'adresse.
@@ -1122,9 +1170,9 @@ test('Tout lancer : toutes les cartes vérifiées, même dépôt sans worktree r
   try {
     const carte = (profil, prompt, reglages = {}) => ({ profil, prompt, ...reglages });
     // Jeton, origine et JSON exigés comme pour tout POST.
-    let r = await poster(s, '/api/lancer-tout', { cartes: [carte('api', 'a')] }, { ...bonsEntetes(s), 'X-Lanceur-Jeton': undefined });
+    let r = await poster(s, cheminLancer(true), { cartes: [carte('api', 'a')] }, { ...bonsEntetes(s), 'X-Lanceur-Jeton': undefined });
     assert.equal(r.statut, 403);
-    r = await poster(s, '/api/lancer-tout', { cartes: [carte('api', 'a')] }, { ...bonsEntetes(s), Origin: 'https://kaona.Portfolio' });
+    r = await poster(s, cheminLancer(true), { cartes: [carte('api', 'a')] }, { ...bonsEntetes(s), Origin: 'https://kaona.Portfolio' });
     assert.equal(r.statut, 403);
     // Forme : clé exacte, liste non vide, 12 cartes au plus, chaque carte vérifiée (tout ou rien).
     for (const [corps, motif] of [
@@ -1134,16 +1182,16 @@ test('Tout lancer : toutes les cartes vérifiées, même dépôt sans worktree r
       [{ cartes: [carte('api', 'a'), carte('inconnu', 'b')] }, /carte 2 : profil inconnu/],
       [{ cartes: [carte('api', 'a', { effort: 'xhigh' })] }, /carte 1 : effort refusé/],
     ]) {
-      r = await poster(s, '/api/lancer-tout', corps);
+      r = await poster(s, cheminLancer(true), corps);
       assert.equal(r.statut, 400, JSON.stringify(corps).slice(0, 80));
       assert.match(JSON.parse(r.texte).erreur, motif);
     }
     // Même dépôt deux fois sans worktree : 409, rien ne part.
-    r = await poster(s, '/api/lancer-tout', { cartes: [carte('api', 'a'), carte('boutique', 'b'), carte('api', 'c', { worktree: true })] });
+    r = await poster(s, cheminLancer(true), { cartes: [carte('api', 'a'), carte('boutique', 'b'), carte('api', 'c', { worktree: true })] });
     assert.equal(r.statut, 409);
     assert.match(JSON.parse(r.texte).erreur, /visé par 2 cartes \(api, api\) : Worktree = Oui exigé/);
     // Avec Worktree = Oui partout sur le dépôt répété : départ accepté, une console par carte, worktrees distincts.
-    r = await poster(s, '/api/lancer-tout', { cartes: [
+    r = await poster(s, cheminLancer(true), { cartes: [
       carte('api', 'a', { worktree: true }), carte('api', 'b', { worktree: true }), carte('boutique', 'c'),
     ] });
     assert.equal(r.statut, 200);
@@ -1166,14 +1214,14 @@ test('sessions en cours : un dépôt occupé exige le worktree, au lancement seu
   try {
     // Une session lancée par le cockpit tourne dans api (relais vivant : ce processus de test).
     noyau.ecrireMarqueur({ profil: 'api', dossier: dossierDepot('api'), worktree: false, tache: 'tache-z.json' }, dossierActifs);
-    let r = await poster(s, '/api/lancer', { profil: 'api', prompt: 'deuxième session' });
+    let r = await poster(s, cheminLancer(), { profil: 'api', prompt: 'deuxième session' });
     assert.equal(r.statut, 409);
     assert.match(JSON.parse(r.texte).erreur, /session Claude Code déjà en cours \(api\).*Worktree = Oui exigé/);
-    r = await poster(s, '/api/lancer-tout', { cartes: [{ profil: 'boutique', prompt: 'x' }, { profil: 'api', prompt: 'y' }] });
+    r = await poster(s, cheminLancer(true), { cartes: [{ profil: 'boutique', prompt: 'x' }, { profil: 'api', prompt: 'y' }] });
     assert.equal(r.statut, 409);
-    r = await poster(s, '/api/lancer', { profil: 'api', prompt: 'deuxième session', worktree: true });
+    r = await poster(s, cheminLancer(), { profil: 'api', prompt: 'deuxième session', worktree: true });
     assert.equal(r.statut, 200);
-    r = await poster(s, '/api/lancer', { profil: 'boutique', prompt: 'autre dépôt' });
+    r = await poster(s, cheminLancer(), { profil: 'boutique', prompt: 'autre dépôt' });
     assert.equal(r.statut, 200);
     // L'onglet Chantiers montre la session.
     r = await requete(s.port, { chemin: '/api/chantiers', entetes: bonsEntetes(s) });
@@ -1225,6 +1273,8 @@ test('cloisonnement : 127.0.0.1, jeton et garde-fous sur chaque route d\'exécut
       '/api/preferences/gemini', '/api/captures/ajouter', '/api/captures/supprimer',
       // Orchestrateur Claude (lecture seule) : aperçu, lancement et lecture de son lot, mêmes contrôles.
       '/api/orchestrateur-claude/apercu', '/api/orchestrateur-claude/lancer', '/api/orchestrateur-claude/lot', '/api/preferences/langue',
+      // (09/12) Thème Sombre / Clair (Paramètres) : mêmes contrôles.
+      '/api/preferences/theme',
       // Modules du cockpit (Paramètres) : mêmes contrôles.
       '/api/preferences/modules',
       // (09/12) Mises à jour (Paramètres) : vérifier, installer, redémarrer, mêmes contrôles.
@@ -1506,7 +1556,7 @@ test('terminaux : sans node-pty, diagnostic précis, la console externe marche t
   d = terminauxModule.chargerMoteur({ requerir: (n) => (n === 'ws' ? absent(n) : { spawn() {} }) }).diagnostic;
   assert.match(d.raison, /ws .*n'est pas installé/);
   assert.match(terminauxModule.chargerMoteur({ plateforme: 'linux' }).diagnostic.raison, /linux/);
-  assert.match(terminauxModule.chargerMoteur({ version: '10.0.17134' }).diagnostic.raison, /17763/);
+  assert.match(terminauxModule.chargerMoteur({ plateforme: 'win32', version: '10.0.17134' }).diagnostic.raison, /17763/);
 
   // Le cockpit démarre quand même : terminal intégré refusé (503) avec la raison, console externe intacte.
   const s = await demarrer({ essai: true, ouvrirNavigateur: false, journal: () => {}, chargementTerminaux: terminauxModule.chargerMoteur({ requerir: absent }) });
@@ -1518,8 +1568,14 @@ test('terminaux : sans node-pty, diagnostic précis, la console externe marche t
     assert.equal(r.statut, 503);
     assert.match(JSON.parse(r.texte).erreur, /node-pty n'est pas installé .*npm install.*console externe/);
     r = await poster(s, '/api/lancer', { profil: 'api', prompt: 'x' });
-    assert.equal(r.statut, 200, 'la console externe marche sans node-pty');
-    assert.equal(JSON.parse(r.texte).essai, true);
+    if (ESTWIN) {
+      assert.equal(r.statut, 200, 'la console externe marche sans node-pty');
+      assert.equal(JSON.parse(r.texte).essai, true);
+    } else {
+      // Sur le Mac, pas de console externe : sans node-pty, rien ne se lance, et la réponse le dit.
+      assert.equal(r.statut, 501, r.texte);
+      assert.match(JSON.parse(r.texte).erreur, /console externe : Windows seulement/);
+    }
     r = await upgrade(s.port, { Host: `127.0.0.1:${s.port}`, Origin: s.origine, 'Sec-WebSocket-Protocol': 'kaona-terminaux', 'X-Lanceur-Jeton': s.jeton });
     assert.equal(r.statut, 503);
   } finally {
@@ -1600,7 +1656,8 @@ test('PTY : lancement, Maj+Tab et Échap, redimensionnement, tampon, anti-collis
     let r = await requete(s.port, { chemin: '/api/terminaux', entetes: { Host: `127.0.0.1:${s.port}`, 'X-Lanceur-Jeton': s.jeton } });
     const moteur = JSON.parse(r.texte).moteur;
     assert.equal(moteur.etat, 'pret', JSON.stringify(moteur));
-    assert.equal(moteur.mode, 'conpty.dll');
+    // Windows : conpty.dll livré avec node-pty ; Mac : PTY Unix.
+    assert.equal(moteur.mode, ESTWIN ? 'conpty.dll' : 'PTY Unix');
 
     // Lancement : mêmes vérifications qu'en console (liste fermée), puis le relais dans le pseudo-terminal.
     r = await poster(s, '/api/terminal/lancer', { profil: 'app-web', prompt: PROMPT_PIEGE, args: ['--dangerously-skip-permissions'] });
@@ -1665,8 +1722,9 @@ test('PTY : lancement, Maj+Tab et Échap, redimensionnement, tampon, anti-collis
     assert.equal(r.statut, 409);
     r = await poster(s, '/api/terminal/arreter', { id: 'x' });
     assert.equal(r.statut, 400);
-    const ptyHotes = enfantsDe(process.pid).filter((p) => /OpenConsole/i.test(p.nom));
-    assert.equal(ptyHotes.length, 1, 'un hôte OpenConsole (conpty.dll) pour la session');
+    // Hôte OpenConsole (conpty.dll) : Windows seulement ; un PTY Unix n'a pas de processus hôte.
+    const ptyHotes = ESTWIN ? enfantsDe(process.pid).filter((p) => /OpenConsole/i.test(p.nom)) : [];
+    if (ESTWIN) assert.equal(ptyHotes.length, 1, 'un hôte OpenConsole (conpty.dll) pour la session');
     r = await poster(s, '/api/terminal/arreter', { id });
     assert.equal(r.statut, 200);
     const fin = JSON.parse(r.texte).session;
@@ -1687,7 +1745,9 @@ test('garde-fou de fermeture : Quitter refusé tant que des terminaux tournent, 
   const cockpits = [];
   t.after(() => {
     for (const e of cockpits) {
-      if (e.exitCode === null) spawnSync(path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'taskkill.exe'), ['/PID', String(e.pid), '/T', '/F'], { windowsHide: true });
+      if (e.exitCode !== null) continue;
+      if (ESTWIN) spawnSync(path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'taskkill.exe'), ['/PID', String(e.pid), '/T', '/F'], { windowsHide: true });
+      else e.kill('SIGKILL');
     }
   });
   // Un vrai processus cockpit (mode fenêtre), comme au double-clic, avec le faux relais.
@@ -1731,8 +1791,9 @@ test('garde-fou de fermeture : Quitter refusé tant que des terminaux tournent, 
       pids.push(Number(/PETIT:(\d+):/.exec(texteDe(c, id))[1]));
       pids.push(c.etats.at(-1).sessions.find((x) => x.id === id).pid);
     }
-    const hotes = enfantsDe(a.enfant.pid).filter((p) => /OpenConsole/i.test(p.nom)).map((p) => p.pid);
-    assert.equal(hotes.length, prompts.length, 'un hôte de pseudo-terminal par session');
+    // Hôtes OpenConsole : Windows seulement (un PTY Unix n'en a pas).
+    const hotes = ESTWIN ? enfantsDe(a.enfant.pid).filter((p) => /OpenConsole/i.test(p.nom)).map((p) => p.pid) : [];
+    if (ESTWIN) assert.equal(hotes.length, prompts.length, 'un hôte de pseudo-terminal par session');
     for (const p of pids) assert.ok(noyau.pidVivant(p), `pid ${p} vivant avant l'arrêt`);
     c.ws.close();
     return [...pids, ...hotes];
@@ -1782,15 +1843,29 @@ test('CSP : nonce de style tiré à chaque page, WebSocket nommé, xterm.js serv
     assert.notEqual(nonces[0], nonces[1], 'un nonce par réponse');
     // Une réponse JSON garde la CSP de base, sans nonce ni WebSocket.
     const json = await requete(s.port, { chemin: '/sante', entetes: { Host: hote } });
-    assert.equal(json.entetes['content-security-policy'], "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+    // (09/12) font-src 'self' : la police Inter, servie par le cockpit lui-même, et rien d'autre.
+    assert.equal(json.entetes['content-security-policy'], "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
     for (const [chemin, type] of [['/vendor/xterm/xterm.js', 'text/javascript'], ['/vendor/xterm/addon-fit.js', 'text/javascript'], ['/vendor/xterm/xterm.css', 'text/css'], ['/terminaux-vue.js', 'text/javascript'],
       ['/orchestrateur-vue.js', 'text/javascript'], ['/orchestrateur-claude-vue.js', 'text/javascript'], ['/parametres-vue.js', 'text/javascript'], ['/icone.png', 'image/png'],
-      ['/i18n.js', 'text/javascript'], ['/i18n-en.js', 'text/javascript']]) {
+      ['/i18n.js', 'text/javascript'], ['/i18n-en.js', 'text/javascript'], ['/fonts/inter-latin.woff2', 'font/woff2'], ['/fonts/inter-latin-ext.woff2', 'font/woff2']]) {
       const r = await requete(s.port, { chemin, entetes: { Host: hote } });
       assert.equal(r.statut, 200, chemin);
       assert.ok(r.entetes['content-type'].startsWith(type), chemin);
     }
-    for (const chemin of ['/vendor/xterm/../../serveur.js', '/vendor/xterm/', '/vendor/xterm/LICENSE', '/node_modules/ws/package.json', '/config.json', '/ordres.json']) {
+    // La police arrive octet pour octet (lue en binaire, jamais en texte).
+    for (const nom of ['inter-latin.woff2', 'inter-latin-ext.woff2']) {
+      const octets = await new Promise((ok, ko) => {
+        http.get({ host: '127.0.0.1', port: s.port, path: `/fonts/${nom}`, headers: { Host: hote } }, (res) => {
+          const m = [];
+          res.on('data', (x) => m.push(x));
+          res.on('end', () => ok(Buffer.concat(m)));
+        }).on('error', ko);
+      });
+      assert.ok(octets.equals(fs.readFileSync(path.join(__dirname, 'public', 'fonts', nom))), nom);
+      assert.equal(octets.subarray(0, 4).toString('latin1'), 'wOF2', nom);
+    }
+    for (const chemin of ['/vendor/xterm/../../serveur.js', '/vendor/xterm/', '/vendor/xterm/LICENSE', '/node_modules/ws/package.json', '/config.json', '/ordres.json',
+      '/fonts/', '/fonts/OFL.txt', '/fonts/../serveur.js', '/fonts/inter.woff2']) {
       assert.equal((await requete(s.port, { chemin, entetes: { Host: hote } })).statut, 404, chemin);
     }
   } finally {
@@ -2043,8 +2118,9 @@ test('Orchestrateur : menu détecté, réponse rapide (texte puis Entrée à par
     // Arrêter & fermer : arrêt propre (relais, petit-enfant et hôte ConPTY) puis retrait, en un appel.
     const petit = Number(/PETIT:(\d+):/.exec(texteDe(c, id))[1]);
     const relais = derniere().pid;
-    const hotes = enfantsDe(process.pid).filter((p) => /OpenConsole/i.test(p.nom));
-    assert.equal(hotes.length, 1);
+    // Hôte OpenConsole : Windows seulement (un PTY Unix n'en a pas).
+    const hotes = ESTWIN ? enfantsDe(process.pid).filter((p) => /OpenConsole/i.test(p.nom)) : [];
+    if (ESTWIN) assert.equal(hotes.length, 1);
     r = await poster(s, '/api/terminal/arreter-fermer', { id, force: true });
     assert.equal(r.statut, 400, 'clé en trop');
     r = await poster(s, '/api/terminal/arreter-fermer', { id });
@@ -2635,7 +2711,7 @@ test('langue : POST /api/preferences/langue (jeton, Origin, Host, liste fermée)
   const page = async () => (await requete(s.port, { entetes: { Host: `127.0.0.1:${s.port}` } })).texte;
   try {
     let html = await page();
-    assert.match(html, /<html lang="fr">/);
+    assert.match(html, /<html lang="fr" data-theme="sombre">/);
     assert.match(html, /<title>Kaona Orchestrateur<\/title>/);
     let r = await poster(s, '/api/preferences/langue', { langue: 'en' }, { ...bonsEntetes(s), Origin: 'https://evil.example' });
     assert.equal(r.statut, 403, 'Origin exacte exigée');
@@ -2647,12 +2723,12 @@ test('langue : POST /api/preferences/langue (jeton, Origin, Host, liste fermée)
       assert.equal((await poster(s, '/api/preferences/langue', corps)).statut, 400, JSON.stringify(corps));
     }
     html = await page();
-    assert.match(html, /<html lang="fr">/, 'rien de changé par les refus');
+    assert.match(html, /<html lang="fr" data-theme="sombre">/, 'rien de changé par les refus');
     r = await poster(s, '/api/preferences/langue', { langue: 'en' });
     assert.equal(r.statut, 200);
     assert.equal(JSON.parse(r.texte).langue, 'en');
     html = await page();
-    assert.match(html, /<html lang="en">/);
+    assert.match(html, /<html lang="en" data-theme="sombre">/);
     assert.match(html, /<title>Kaona Orchestrator<\/title>/);
     assert.doesNotMatch(html, /__JETON__|__NONCE__/);
     // Le titre ne peut prendre que les deux noms de l'application (liste fermée de la coquille de bureau).
@@ -2665,6 +2741,63 @@ test('langue : POST /api/preferences/langue (jeton, Origin, Host, liste fermée)
     await s.arreter('fin du test');
   }
   assert.equal(noyau.lireConfig().langue, 'fr');
+});
+
+test('thème : POST /api/preferences/theme (jeton, Origin, Host, liste fermée), page servie dans le thème gardé, sans clé écrite pour Sombre', async () => {
+  const s = await demarrer({ essai: true, ouvrirNavigateur: false, journal: () => {}, quitter: () => {} });
+  const page = async () => (await requete(s.port, { entetes: { Host: `127.0.0.1:${s.port}` } })).texte;
+  const brut = () => JSON.parse(fs.readFileSync(noyau.FICHIER_CONFIG, 'utf8'));
+  try {
+    assert.deepEqual(noyau.THEMES, ['sombre', 'clair']);
+    assert.equal(noyau.THEME_DEFAUT, 'sombre');
+    assert.equal(noyau.lireConfig().theme, 'sombre', 'sans clé : Sombre');
+    let html = await page();
+    assert.match(html, /<html lang="fr" data-theme="sombre">/);
+    assert.match(html, /<meta name="theme-color" content="#0b0c10">/);
+    let r = await poster(s, '/api/preferences/theme', { theme: 'clair' }, { ...bonsEntetes(s), Origin: 'https://evil.example' });
+    assert.equal(r.statut, 403, 'Origin exacte exigée');
+    r = await poster(s, '/api/preferences/theme', { theme: 'clair' }, { ...bonsEntetes(s), 'X-Lanceur-Jeton': 'x'.repeat(43) });
+    assert.equal(r.statut, 403, 'jeton exigé');
+    r = await poster(s, '/api/preferences/theme', { theme: 'clair' }, { ...bonsEntetes(s), Host: 'evil.example' });
+    assert.ok([403, 421].includes(r.statut), `Host exact exigé (${r.statut})`);
+    for (const corps of [{ theme: 'Clair' }, { theme: 'light' }, { theme: 'clair', langue: 'en' }, { theme: ['clair'] }, { theme: '" onload="x' }, {}, 'pas du json']) {
+      assert.equal((await poster(s, '/api/preferences/theme', corps)).statut, 400, JSON.stringify(corps));
+    }
+    assert.match(await page(), /data-theme="sombre"/, 'rien de changé par les refus');
+    r = await poster(s, '/api/preferences/theme', { theme: 'clair' });
+    assert.equal(r.statut, 200, r.texte);
+    assert.equal(JSON.parse(r.texte).theme, 'clair');
+    html = await page();
+    assert.match(html, /<html lang="fr" data-theme="clair">/);
+    assert.match(html, /<meta name="theme-color" content="#f3f4f8">/);
+    assert.equal(brut().theme, 'clair', 'Clair est écrit dans config.json');
+    r = await poster(s, '/api/preferences/theme', { theme: 'sombre' });
+    assert.equal(r.statut, 200);
+    // Sombre (le défaut) n'est pas écrit : un config.json lu par une version d'avant reste valable.
+    assert.equal(Object.hasOwn(brut(), 'theme'), false);
+    assert.match(await page(), /data-theme="sombre"/);
+  } finally {
+    await poster(s, '/api/preferences/theme', { theme: 'sombre' });
+    await s.arreter('fin du test');
+  }
+  // Un thème inconnu écrit à la main dans config.json est refusé à la lecture.
+  const dossier = fs.mkdtempSync(path.join(os.tmpdir(), 'cockpit-theme-'));
+  try {
+    const fichier = path.join(dossier, 'config.json');
+    const config = { ...brut(), theme: 'rose' };
+    fs.writeFileSync(fichier, JSON.stringify(config));
+    assert.throws(() => noyau.lireConfig(fichier), /thème sombre ou clair attendu/);
+  } finally {
+    fs.rmSync(dossier, { recursive: true, force: true });
+  }
+  // La page applique le thème sans requête : les couleurs du terminal et de la barre suivent (listes fermées).
+  const app = fs.readFileSync(path.join(__dirname, 'public', 'app.js'), 'utf8');
+  assert.match(app, /'\/api\/preferences\/theme'/);
+  const vue = fs.readFileSync(path.join(__dirname, 'public', 'terminaux-vue.js'), 'utf8');
+  assert.match(vue, /appliquerTheme\(nom\)/);
+  const css = fs.readFileSync(path.join(__dirname, 'public', 'style.css'), 'utf8');
+  assert.match(css, /html\[data-theme="clair"\]/);
+  assert.doesNotMatch(css, /url\(["']?(https?:)?\/\//, 'aucune ressource extérieure');
 });
 
 test('orchestrateur Web : l\'adresse choisie est gardée, revérifiée et ouverte ; la requête d\'ouverture ne porte jamais d\'adresse', async () => {
@@ -2800,7 +2933,7 @@ test('images des consignes : routes du serveur (jeton, Origin, corps borné), pu
     assert.equal(r.statut, 403);
     r = await poster(s, '/api/captures/ajouter', corps, { ...bonsEntetes(s), Origin: 'http://localhost' });
     assert.equal(r.statut, 403);
-    r = await poster(s, '/api/lancer', corps);
+    r = await poster(s, cheminLancer(), corps);
     assert.equal(r.statut, 413, 'les autres routes gardent leur limite');
     r = await poster(s, '/api/captures/ajouter', corps);
     assert.equal(r.statut, 200, r.texte);
@@ -2972,7 +3105,7 @@ test('serveur : l\'aperçu d\'une carte avec worktree dit si le dépôt est auto
     d = JSON.parse(r.texte);
     assert.equal(d.autorisation, undefined);
     // Le badge n'empêche rien : la carte reste lançable (mode essai).
-    r = await requete(port, { methode: 'POST', chemin: '/api/lancer', entetes: bons, corps: JSON.stringify({ profil: 'api', prompt: 'p2', compte: 'second', worktree: true }) });
+    r = await requete(port, { methode: 'POST', chemin: cheminLancer(), entetes: bons, corps: JSON.stringify({ profil: 'api', prompt: 'p2', compte: 'second', worktree: true }) });
     assert.equal(r.statut, 200, r.texte);
     // Aucune route ne renvoie le .claude.json lui-même.
     for (const chemin of ['/api/autorisations', '/api/claude-json']) {
@@ -3423,7 +3556,7 @@ test('langue : dictionnaire anglais complet (HTML statique et chaque tx() des vu
 
 test('langue : sélecteur Français / English dans Paramètres (plus dans la barre du haut), choix persisté par le serveur, vues redessinées', () => {
   const html = fs.readFileSync(path.join(__dirname, 'public', 'index.html'), 'utf8');
-  assert.match(html, /<html lang="fr">/);
+  assert.match(html, /<html lang="fr" data-theme="sombre">/);
   // (09/12) Barre du haut épurée : ni FR / EN, ni pastille 127.0.0.1 ; le repère #mode n'apparaît qu'en mode essai.
   const barre = html.slice(html.indexOf('<header class="kad-top">'), html.indexOf('</header>'));
   assert.doesNotMatch(barre, /data-langue|id="langue"|127\.0\.0\.1/);
@@ -3937,8 +4070,28 @@ test('guide Gemini Web : prompt d\'amorçage FR / EN (listes fermées, lot d\'ex
     assert.doesNotMatch(texte, /[A-Z]:\\|\/Users\/|E:\/|ssh |token|jeton|\.env/i, 'ni chemin, ni secret');
     assert.doesNotMatch(texte, /\btak(e|es|en|ing)\b/i);
   }
-  assert.match(noyau.construireAmorcageGemini(profils, comptes, 'fr').texte, /^Tu es l'orchestrateur externe/);
-  assert.match(noyau.construireAmorcageGemini(profils, comptes, 'en').texte, /^You are the external orchestrator[\s\S]*Summaries arrive in French/);
+  const fr = noyau.construireAmorcageGemini(profils, comptes, 'fr').texte;
+  const en = noyau.construireAmorcageGemini(profils, comptes, 'en').texte;
+  assert.match(fr, /^Tu es l'orchestrateur externe/);
+  assert.match(en, /^You are the external orchestrator[\s\S]*Summaries arrive in French/);
+  // (09/12) Règles de prudence génériques, dans les deux langues : aucun angle mort (mini-carte éclaireur en lecture
+  // seule), Étape 0 de vérification, ni fusion ni push automatiques sur un dépôt public, ni HTTP clair sur le réseau local.
+  assert.match(fr, /RÈGLES DE PRUDENCE[\s\S]*Aucun angle mort : ne présume jamais un chemin, un serveur, un canal/);
+  assert.match(fr, /mini-carte « éclaireur » en lecture seule/);
+  assert.match(fr, /Étape 0 : chaque prompt commence par une vérification/);
+  assert.match(fr, /Jamais de fusion ni de push automatiques sur un dépôt public/);
+  assert.match(fr, /réseau local en HTTP clair/);
+  assert.match(en, /SAFETY RULES[\s\S]*No blind spots: never assume a path, a server, a deployment channel/);
+  assert.match(en, /read-only "scout" card/);
+  assert.match(en, /Step 0: every prompt starts with a check/);
+  assert.match(en, /Never an automatic merge or push on a public repository/);
+  assert.match(en, /local network over plain HTTP/);
+  // Gemini Web : les « Gems » s'appellent désormais « Skills ».
+  assert.match(fr, /Skill de Gemini Web \(les anciens « Gems »\)/);
+  assert.match(en, /Gemini Web Skill \(formerly "Gems"\)/);
+  // Les règles viennent avant le format du lot (lues avant d'écrire le premier lot).
+  assert.ok(fr.indexOf('RÈGLES DE PRUDENCE') < fr.indexOf('FORMAT DU LOT'));
+  assert.ok(en.indexOf('SAFETY RULES') < en.indexOf('BATCH FORMAT'));
   assert.throws(() => noyau.construireAmorcageGemini(profils, comptes, 'de'), /langue/);
   const s = await demarrer({ essai: true, ouvrirNavigateur: false, journal: () => {} });
   try {
@@ -3962,6 +4115,14 @@ test('guide Gemini Web : prompt d\'amorçage FR / EN (listes fermées, lot d\'ex
   for (const id of ['guide-copier-amorcage', 'guide-ouvrir-gemini', 'guide-importer', 'guide-bilan', 'guide-apercu-bloc', 'guide-apercu', 'guide-fermer']) assert.match(guide, new RegExp(`id="${id}"`), id);
   assert.match(html, /id="orch-guide" aria-haspopup="dialog" aria-controls="guide"/);
   assert.match(html, /id="parametres-guide"/);
+  // (09/12) Le guide parle de Skill (anciennement Gem) et montre les règles de prudence ; la barre latérale l'ouvre aussi.
+  assert.match(guide, /Créer un Skill/);
+  assert.match(guide, /anciennement « Gems »|anciens « Gems »|« Gems » s'appellent désormais « Skills »/);
+  const regles = guide.slice(guide.indexOf('id="guide-regles"'), guide.indexOf('</ul>', guide.indexOf('id="guide-regles"')));
+  assert.equal((regles.match(/<li>/g) || []).length, 4);
+  for (const motif of [/angle mort/i, /Étape 0/, /dépôt public/, /HTTP clair/]) assert.match(regles, motif);
+  assert.doesNotMatch(guide, /[A-Z]:\\|\/Users\/|E:\/|ssh |token|jeton|\.env/i, 'ni chemin, ni secret');
+  assert.match(html, /id="barre-guide"/);
   const orch = fs.readFileSync(path.join(__dirname, 'public', 'orchestrateur-vue.js'), 'utf8');
   assert.match(orch, /window\.KaonaApi\(`\/api\/amorcage\?langue=\$\{langue === 'en' \? 'en' : 'fr'\}`\)/);
   assert.match(orch, /\$\('guide-apercu'\)\.textContent = await lireAmorcage\(\);/, 'aperçu par textContent');
@@ -4039,7 +4200,9 @@ test('paramètres : config.json absent = premier lancement (aucun dépôt, le co
 
 test('paramètres : dépôts ajoutés, modifiés et retirés ; dossier vérifié sur le disque (absolu ou ~/, .git, pas une jonction)', () => {
   const fichier = path.join(RACINE_ESSAI, 'config-depots', 'config.json');
-  const maison = fs.mkdtempSync(path.join(os.tmpdir(), 'cockpit-maison-cfg-'));
+  // Chemin réel : sur le Mac, le dossier temporaire passe par un lien (/var -> /private/var), qu'un dépôt ne peut pas
+  // traverser (« mène ailleurs »).
+  const maison = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'cockpit-maison-cfg-')));
   try {
     const p = configModule.creerConfig({ fichier, maison, trouverClaude: () => 'claude' });
     const appli = depotNeuf('appli');
@@ -4105,13 +4268,17 @@ test('paramètres : comptes Claude Code (dossier .claude-<nom>, jamais de clé),
   const fichier = path.join(RACINE_ESSAI, 'config-comptes', 'config.json');
   const maison = fs.mkdtempSync(path.join(os.tmpdir(), 'cockpit-maison-cfg-'));
   try {
-    const p = configModule.creerConfig({ fichier, maison, plateforme: 'win32', trouverClaude: () => 'claude' });
+    // La plateforme du poste : les dépôts d'essai (plus bas) ont des chemins de ce système.
+    const p = configModule.creerConfig({ fichier, maison, plateforme: ESTWIN ? 'win32' : process.platform, trouverClaude: () => 'claude' });
     let v = p.enregistrerCompte({ nouveau: true, id: 'travail', label: 'Travail', nom: 'travail' });
     const compte = v.comptes.find((c) => c.id === 'travail');
     assert.equal(compte.dossierConfig, '.claude-travail');
     assert.equal(compte.present, false, 'rien de créé : la connexion se fait dans la CLI');
     assert.equal(fs.existsSync(path.join(maison, '.claude-travail')), false);
-    assert.equal(compte.connexion, '$kaonaAvant = $env:CLAUDE_CONFIG_DIR; $env:CLAUDE_CONFIG_DIR = "$env:USERPROFILE\\.claude-travail"; claude; $env:CLAUDE_CONFIG_DIR = $kaonaAvant');
+    assert.equal(compte.connexion, ESTWIN
+      ? '$kaonaAvant = $env:CLAUDE_CONFIG_DIR; $env:CLAUDE_CONFIG_DIR = "$env:USERPROFILE\\.claude-travail"; claude; $env:CLAUDE_CONFIG_DIR = $kaonaAvant'
+      : 'CLAUDE_CONFIG_DIR="$HOME/.claude-travail" claude');
+    assert.equal(noyau.commandeConnexion({ dossierConfig: '.claude-travail' }, 'win32'), '$kaonaAvant = $env:CLAUDE_CONFIG_DIR; $env:CLAUDE_CONFIG_DIR = "$env:USERPROFILE\\.claude-travail"; claude; $env:CLAUDE_CONFIG_DIR = $kaonaAvant');
     assert.equal(noyau.commandeConnexion({ dossierConfig: '.claude-travail' }, 'darwin'), 'CLAUDE_CONFIG_DIR="$HOME/.claude-travail" claude');
     assert.equal(noyau.commandeConnexion({ dossierConfig: null }, 'darwin'), 'env -u CLAUDE_CONFIG_DIR claude');
     for (const nom of ['Travail', '../x', 'a b', '', 'x'.repeat(31), null]) {

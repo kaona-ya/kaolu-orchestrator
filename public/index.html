@@ -1,10 +1,11 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="fr" data-theme="sombre">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="style-nonce" content="__NONCE__">
-  <meta name="theme-color" content="#0d0e13">
+  <!-- Thème (Sombre / Clair) et sa couleur : posés par le serveur avant le premier rendu (config.json). -->
+  <meta name="theme-color" content="#0b0c10">
   <title>Kaona Orchestrator</title>
   <link rel="icon" type="image/png" href="/icone.png">
   <link rel="stylesheet" href="/vendor/xterm/xterm.css">
@@ -14,30 +15,43 @@
   <script src="/i18n-en.js"></script>
 </head>
 <body>
-  <!-- Barre du haut = barre de titre de l'application de bureau (zone de glisser, place réservée aux contrôles natifs :
-       boutons de Windows à droite, feux du Mac à gauche). Rien d'autre au-dessus : ni barre du système, ni son icône. -->
-  <header class="kad-top">
-    <div class="kad-top__left">
+  <!-- (09/12) Barre latérale, design de la suite Kaona : la marque en haut (zone de glisser de la fenêtre de bureau, feux
+       du Mac au-dessus), les trois modes au milieu, les actions utilitaires en bas. Repliée en rail d'icônes sur une
+       fenêtre étroite, ou sur un clic. -->
+  <aside class="kad-side" id="barre-laterale">
+    <div class="kad-side__tete">
       <span class="kad-brand">
         <img src="/icone.png" alt="" width="28" height="28">
         <span class="kad-brand__nom"><span class="kad-brand__fort">Kaona</span> <span class="kad-brand__leger">Orchestrateur</span></span>
       </span>
-      <nav class="kad-tabs" role="tablist" aria-label="Vues">
-        <button type="button" role="tab" id="onglet-orchestrateur" aria-controls="vue-orchestrateur" aria-selected="true">Accueil <span id="nb-attente" class="kad-compteur kad-compteur--attente" hidden></span></button>
-        <button type="button" role="tab" id="onglet-chantiers" aria-controls="vue-chantiers" aria-selected="false" tabindex="-1">Chantiers</button>
-        <button type="button" role="tab" id="onglet-terminaux" aria-controls="vue-terminaux" aria-selected="false" tabindex="-1">Terminaux <span id="nb-terminaux" class="kad-compteur" hidden></span></button>
-      </nav>
     </div>
+    <nav class="kad-tabs kad-nav" role="tablist" aria-orientation="vertical" aria-label="Vues">
+      <p class="kad-nav__titre" aria-hidden="true">Vues</p>
+      <button type="button" role="tab" id="onglet-orchestrateur" aria-controls="vue-orchestrateur" aria-selected="true" class="kad-nav__item" title="Accueil">Accueil <span id="nb-attente" class="kad-compteur kad-compteur--attente" hidden></span></button>
+      <button type="button" role="tab" id="onglet-chantiers" aria-controls="vue-chantiers" aria-selected="false" tabindex="-1" class="kad-nav__item" title="Chantiers">Chantiers</button>
+      <button type="button" role="tab" id="onglet-terminaux" aria-controls="vue-terminaux" aria-selected="false" tabindex="-1" class="kad-nav__item" title="Terminaux">Terminaux <span id="nb-terminaux" class="kad-compteur" hidden></span></button>
+    </nav>
+    <div class="kad-side__pied">
+      <button type="button" class="kad-nav__item" id="parametres" aria-haspopup="dialog" aria-controls="parametres-dialogue" title="Dépôts, comptes Claude Code, modèles, langue, thème, adresse locale, Gemini Web, modules et mises à jour">Paramètres</button>
+      <button type="button" class="kad-nav__item" id="barre-guide" aria-haspopup="dialog" aria-controls="guide" title="Guide Gemini Web : les trois étapes et le prompt d'amorçage à copier">Guide Gemini Web</button>
+      <button type="button" class="kad-nav__item" id="actualiser" title="Relit la configuration (dépôts, comptes, modèles), les ordres perso, l'état Git des dépôts, le document de coordination et les sessions">Actualiser</button>
+      <button type="button" class="kad-nav__item kad-nav__item--danger" id="quitter" title="Arrête le serveur local du cockpit">Quitter</button>
+      <button type="button" class="kad-nav__item" id="barre-replier" aria-controls="barre-laterale" aria-expanded="true" title="Replier ou déplier la barre latérale">Replier la barre</button>
+    </div>
+  </aside>
+
+  <div class="kad-colonne">
+  <!-- Barre de titre du contenu = barre de titre de l'application de bureau (zone de glisser, place réservée aux boutons
+       de Windows à droite) : le nom de la vue, et le repère du mode essai seulement. Ni barre du système, ni son icône. -->
+  <header class="kad-top">
+    <h1 class="kad-top__titre" id="vue-titre">Accueil</h1>
     <div class="kad-top__actions">
-      <!-- Barre épurée (09/12) : la langue et l'adresse locale sont dans Paramètres ; ce repère n'apparaît qu'en mode essai. -->
+      <!-- (09/12) La langue, le thème et l'adresse locale sont dans Paramètres ; ce repère n'apparaît qu'en mode essai. -->
       <span id="mode" class="kad-chip kad-chip--alert" hidden></span>
-      <button type="button" class="kad-btn kad-btn--ghost" id="parametres" aria-haspopup="dialog" aria-controls="parametres-dialogue" title="Dépôts, comptes Claude Code, modèles, langue, adresse locale, Gemini Web, modules et mises à jour">Paramètres</button>
-      <button type="button" class="kad-btn kad-btn--ghost" id="actualiser" title="Relit la configuration (dépôts, comptes, modèles), les ordres perso, l'état Git des dépôts, le document de coordination et les sessions">Actualiser</button>
-      <button type="button" class="kad-btn kad-btn--ghost" id="quitter" title="Arrête le serveur local du cockpit">Quitter</button>
     </div>
   </header>
 
-  <!-- Seul ce cadre défile : la barre du haut reste en place, sa barre de défilement ne passe pas sous les contrôles -->
+  <!-- Seul ce cadre défile : la barre de titre reste en place, sa barre de défilement ne passe pas sous les contrôles -->
   <div class="kad-defilement" id="defilement">
   <p id="bandeau-arret" class="kad-bandeau" role="alert" hidden></p>
 
@@ -66,7 +80,7 @@
           <button type="button" id="gemini-defaut" class="kad-btn kad-btn--ghost">Adresse par défaut</button>
           <button type="button" id="gemini-annuler" class="kad-btn kad-btn--ghost">Annuler</button>
         </div>
-        <p class="aide">Une conversation ou un Gem précis, par exemple. En https, sur un site public. Gardée sur ce poste (<code>config.json</code>, jamais dans git) ; le serveur la revérifie avant chaque ouverture.</p>
+        <p class="aide">Une conversation ou un Skill précis (anciennement « Gem »), par exemple. En https, sur un site public. Gardée sur ce poste (<code>config.json</code>, jamais dans git) ; le serveur la revérifie avant chaque ouverture.</p>
         <p id="gemini-message" class="message" role="status"></p>
       </div>
       <!-- Orchestrateur Claude (lecture seule) : une session Claude Code en mode plan (outils Read, Grep, Glob seulement),
@@ -334,6 +348,7 @@
 
   </main>
   </div>
+  </div>
 
   <template id="modele-carte">
     <article class="kad-card carte">
@@ -516,6 +531,16 @@
       </div>
       <p class="aide">Appliquée tout de suite et gardée sur ce poste. Les bilans et les questions copiés pour Gemini restent en français ; le prompt d'amorçage suit cette langue.</p>
     </section>
+    <!-- (09/12) Thème de la suite Kaona : Sombre (par défaut) ou Clair, gardé dans config.json et posé par le serveur avant
+         le premier rendu (aucun éclair au chargement). -->
+    <section class="parametres-section">
+      <h3>Thème</h3>
+      <div class="kad-seg" id="parametres-theme" role="radiogroup" aria-label="Thème de l'interface">
+        <button type="button" role="radio" data-theme-choix="sombre" aria-checked="true">Sombre</button>
+        <button type="button" role="radio" data-theme-choix="clair" aria-checked="false" tabindex="-1">Clair</button>
+      </div>
+      <p class="aide">Appliqué tout de suite à tout le cockpit (cartes, tableaux, fenêtres, terminaux) et gardé sur ce poste.</p>
+    </section>
     <section class="parametres-section">
       <h3>Adresse locale</h3>
       <p class="parametres-adresse"><code id="parametres-adresse" data-i18n-non>127.0.0.1</code> <span class="kad-chip kad-chip--accent">ce poste seulement</span></p>
@@ -529,7 +554,7 @@
         <button type="button" id="parametres-gemini-enregistrer" class="kad-btn kad-btn--primary">Enregistrer l'adresse</button>
         <button type="button" id="parametres-gemini-defaut" class="kad-btn kad-btn--ghost">Adresse par défaut</button>
       </div>
-      <p class="aide">En https, sur un site public (une conversation ou un Gem précis, par exemple). Le serveur la revérifie avant chaque ouverture.</p>
+      <p class="aide">En https, sur un site public (une conversation ou un Skill précis, anciennement « Gem », par exemple). Le serveur la revérifie avant chaque ouverture.</p>
     </section>
     <section class="parametres-section">
       <h3>Modules</h3>
@@ -579,8 +604,8 @@
       <li class="guide-etape">
         <span class="guide-etape__numero" aria-hidden="true">1</span>
         <div>
-          <h3>Démarrer une conversation fraîche</h3>
-          <p>Ouvre Gemini Web, commence une nouvelle conversation et colle le prompt d'amorçage : il y apprend son rôle, les profils valides et le format du lot.</p>
+          <h3>Créer un Skill (ou démarrer une conversation fraîche)</h3>
+          <p>Dans Gemini Web, les « Gems » s'appellent désormais « Skills ». Crée un Skill et colle le prompt d'amorçage dans ses instructions, ou colle-le au début d'une nouvelle conversation : il y apprend son rôle, ses règles de prudence, les profils valides et le format du lot.</p>
           <div class="ligne">
             <button type="button" id="guide-copier-amorcage" class="kad-btn kad-btn--primary">Copier le prompt d'amorçage Gemini</button>
             <button type="button" id="guide-ouvrir-gemini" class="kad-btn">Ouvrir Gemini Web ↗</button>
@@ -608,6 +633,14 @@
         </div>
       </li>
     </ol>
+    <!-- (09/12) Règles génériques du prompt d'amorçage (construireAmorcageGemini, noyau.js), rappelées ici. -->
+    <h3>Les règles que suit l'orchestrateur</h3>
+    <ul class="guide-regles" id="guide-regles">
+      <li><strong>Aucun angle mort :</strong> il ne présume jamais un chemin, un serveur, un canal ni un nom de branche que tu n'as pas donnés. Sur un doute critique, il propose d'abord une mini-carte « éclaireur » en lecture seule.</li>
+      <li><strong>Étape 0 :</strong> chaque carte commence par une vérification (dépôt, branche, état Git propre) avant toute modification.</li>
+      <li><strong>Jamais de fusion ni de push automatiques</strong> sur un dépôt public : la relecture et la mise en ligne restent à toi.</li>
+      <li><strong>Jamais d'exposition sur le réseau local en HTTP clair</strong> : un service reste sur 127.0.0.1, ou passe par un canal chiffré et authentifié.</li>
+    </ul>
     <details id="guide-apercu-bloc" class="guide-apercu-bloc">
       <summary>Aperçu du prompt d'amorçage</summary>
       <pre id="guide-apercu" class="guide-apercu"></pre>

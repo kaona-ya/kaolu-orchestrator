@@ -63,6 +63,10 @@ const FICHIERS = {
   '/vendor/xterm/xterm.js': { fichier: 'vendor/xterm/xterm.js', type: 'text/javascript; charset=utf-8' },
   '/vendor/xterm/addon-fit.js': { fichier: 'vendor/xterm/addon-fit.js', type: 'text/javascript; charset=utf-8' },
   '/vendor/xterm/xterm.css': { fichier: 'vendor/xterm/xterm.css', type: 'text/css; charset=utf-8' },
+  // (09/12) Police Inter de la suite Kaona (variable 100-900, latin et latin étendu ; licence SIL OFL 1.1,
+  // public/fonts/OFL.txt) : copiée ici, jamais chargée d'ailleurs.
+  '/fonts/inter-latin.woff2': { fichier: 'fonts/inter-latin.woff2', type: 'font/woff2', binaire: true },
+  '/fonts/inter-latin-ext.woff2': { fichier: 'fonts/inter-latin-ext.woff2', type: 'font/woff2', binaire: true },
 };
 const CORPS_MAX = 256 * 1024;
 // « Tout lancer » envoie toutes les cartes d'un coup : 12 prompts de 24 000 caractères, en UTF-8.
@@ -116,7 +120,7 @@ const ROUTES_POST = [
   '/api/ordres-locaux/creer', '/api/ordres-locaux/modifier', '/api/ordres-locaux/clore', '/api/ordres-locaux/rouvrir',
   '/api/preferences/gemini', '/api/captures/ajouter', '/api/captures/supprimer',
   '/api/orchestrateur-claude/apercu', '/api/orchestrateur-claude/lancer', '/api/orchestrateur-claude/lot',
-  '/api/preferences/langue', '/api/preferences/modules',
+  '/api/preferences/langue', '/api/preferences/theme', '/api/preferences/modules',
   '/api/mises-a-jour/verifier', '/api/mises-a-jour/installer', '/api/mises-a-jour/redemarrer',
   ...Object.keys(ROUTES_CONFIG),
 ];
@@ -148,6 +152,8 @@ function csp({ nonce = null, ws = null } = {}) {
     `style-src 'self'${nonce ? ` 'nonce-${nonce}'` : ''}`,
     `connect-src 'self'${ws ? ` ${ws}` : ''}`,
     "img-src 'self' data:",
+    // (09/12) La police Inter, servie par le cockpit lui-même (/fonts/) : aucune autre origine.
+    "font-src 'self'",
     "base-uri 'none'",
     "form-action 'none'",
     "frame-ancestors 'none'",
@@ -814,9 +820,13 @@ function demarrer({
         // Langue de la page (config.json, liste fermée fr / en) : posée avant le premier rendu, sans autre texte que ces
         // deux valeurs et les deux noms de l'application.
         const langue = parametres.langue() === 'en' ? 'en' : 'fr';
-        // (08/12, audit P1-1) Plus de jeton dans la page : seulement le nonce, la langue et le titre.
+        // (09/12) Thème (liste fermée sombre / clair) : posé de même avant le premier rendu, sans éclair de l'autre thème ;
+        // la couleur de la barre (theme-color) suit, et la coquille de bureau y accorde les contrôles natifs de Windows.
+        const theme = noyau.THEMES.includes(parametres.theme()) ? parametres.theme() : noyau.THEME_DEFAUT;
+        // (08/12, audit P1-1) Plus de jeton dans la page : seulement le nonce, la langue, le thème et le titre.
         contenu = contenu.replace('__NONCE__', nonce)
-          .replace('<html lang="fr">', `<html lang="${langue}">`)
+          .replace('<html lang="fr" data-theme="sombre">', `<html lang="${langue}" data-theme="${theme}">`)
+          .replace(`<meta name="theme-color" content="${noyau.COULEURS_THEME.sombre}">`, `<meta name="theme-color" content="${noyau.COULEURS_THEME[theme]}">`)
           .replace('<title>Kaona Orchestrator</title>', `<title>${langue === 'en' ? 'Kaona Orchestrator' : 'Kaona Orchestrateur'}</title>`);
         res.writeHead(200, entetes(f.type, { nonce, ws: `ws://${hote}` }));
         return res.end(contenu);
@@ -963,6 +973,8 @@ function demarrer({
       if (url.pathname === '/api/preferences/gemini') return repondreJson(res, 200, parametres.changerUrl(lireJson(corps)));
       // Langue du cockpit : { langue } ('fr' ou 'en'), gardée dans config.json.
       if (url.pathname === '/api/preferences/langue') return repondreJson(res, 200, parametres.changerLangue(lireJson(corps)));
+      // (09/12) Thème du cockpit : { theme } ('sombre' ou 'clair'), gardé dans config.json.
+      if (url.pathname === '/api/preferences/theme') return repondreJson(res, 200, parametres.changerTheme(lireJson(corps)));
       // Modules du cockpit : { docs } (booléen), gardés dans config.json.
       if (url.pathname === '/api/preferences/modules') return repondreJson(res, 200, parametres.changerModules(lireJson(corps)));
       // Paramètres : dépôts, comptes, modèles, dépôt de l'orchestrateur Claude, document de coordination (clés exactes).

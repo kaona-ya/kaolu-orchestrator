@@ -8,11 +8,11 @@
 // (07/12) Plus de panneau Gemini intégré : Google refuse la connexion dans une vue embarquée. L'application n'a plus
 // qu'une page, celle du serveur local, sans preload ni canal IPC ; « Ouvrir Gemini Web ↗ » passe par le serveur
 // (POST /api/gemini), qui ouvre l'adresse choisie dans le navigateur par défaut.
+// (09/12) Thème Sombre / Clair : la fenêtre part sur le fond du thème gardé dans config.json ; ensuite, les contrôles de
+// Windows suivent la couleur annoncée par la page (<meta name="theme-color">, liste fermée politique.themeDeCouleur).
 
 const { BrowserWindow, Menu, shell, session: sessions } = require('electron');
 const politique = require('./politique');
-
-const FOND = '#0d0e13';
 
 // Langue de chaque fenêtre du cockpit, lue dans le titre de sa page.
 const langues = new WeakMap();
@@ -61,18 +61,19 @@ function durcirSessionCockpit(ses, origine, jeton) {
 // Fenêtre du cockpit
 
 // `langue` : celle du dernier lancement (config.json, lue par le serveur local), pour le titre avant que la page ne charge ;
-// `surLangue(l)` : appelé quand la page passe à l'autre langue (main.js refait le menu du Mac).
-function creerFenetreCockpit({ origine, jeton, icone = undefined, journal = () => {}, montrer = true, langue = 'fr', surLangue = () => {}, plateforme = process.platform }) {
+// `surLangue(l)` : appelé quand la page passe à l'autre langue (main.js refait le menu du Mac) ; `theme` : celui du
+// dernier lancement (config.json), pour le fond et les contrôles natifs avant que la page ne charge.
+function creerFenetreCockpit({ origine, jeton, icone = undefined, journal = () => {}, montrer = true, langue = 'fr', theme = 'sombre', surLangue = () => {}, plateforme = process.platform }) {
   politique.validerOrigine(origine);
   durcirSessionCockpit(sessions.fromPartition(politique.PARTITION_COCKPIT), origine, jeton);
   const fenetre = new BrowserWindow({
     title: politique.titreDe(langue),
-    ...politique.optionsBarre(plateforme),
+    ...politique.optionsBarre(plateforme, theme),
     width: 1360,
     height: 900,
     minWidth: 960,
     minHeight: 600,
-    backgroundColor: FOND,
+    backgroundColor: politique.fondDuTheme(theme),
     show: false,
     autoHideMenuBar: true,
     ...(icone ? { icon: icone } : {}),
@@ -91,6 +92,16 @@ function creerFenetreCockpit({ origine, jeton, icone = undefined, journal = () =
     if (l !== langues.get(fenetre)) {
       langues.set(fenetre, l);
       surLangue(l);
+    }
+  });
+  // Thème choisi dans Paramètres : la page change sa couleur (theme-color) ; seules les deux couleurs des thèmes sont
+  // reprises (fond de la fenêtre, et contrôles natifs sous Windows), toute autre est ignorée.
+  wc.on('did-change-theme-color', (_e, couleur) => {
+    const t = politique.themeDeCouleur(couleur);
+    if (!t || fenetre.isDestroyed()) return;
+    fenetre.setBackgroundColor(politique.fondDuTheme(t));
+    if (plateforme !== 'darwin' && typeof fenetre.setTitleBarOverlay === 'function') {
+      try { fenetre.setTitleBarOverlay({ ...politique.optionsBarre(plateforme, t).titleBarOverlay }); } catch { /* barre système : rien à accorder */ }
     }
   });
   wc.on('will-navigate', (e) => {

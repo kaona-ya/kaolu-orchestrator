@@ -98,13 +98,17 @@ Nothing has to be edited by hand. On the first launch **Settings** opens by itse
    - The app never runs that command and never reads anything from the account folder.
 4. **Models**: `opus`, `sonnet` and `haiku` are built in. You can add a custom model alias that your account can use;
    it is passed to `claude --model`.
-5. **Language**: Français / English. It switches live. The same section shows the **local address**
-   (`127.0.0.1:<port>`, a new port at each launch, this computer only).
-6. **Web orchestrator address**: `https://` only. The default is <https://gemini.google.com/app>. A Gem's URL works too.
+5. **Language**: Français / English. It switches live. **Theme**: Dark (default) or Light, applied at once to the whole
+   cockpit, terminals included. The same page shows the **local address** (`127.0.0.1:<port>`, a new port at each
+   launch, this computer only).
+6. **Web orchestrator address**: `https://` only. The default is <https://gemini.google.com/app>. A Skill's URL (formerly a Gem) works too.
 7. **Optional modules**: *Coordination document* (off by default) shows a Markdown file of your choice in the *Tasks*
    tab and gives a filtered summary to the orchestrators.
-8. **Gemini Web guide**: *Copy the Gemini bootstrap prompt*, then paste it into a **new** conversation of your web
-   orchestrator. It teaches it your repositories, accounts and models, and the exact batch format.
+8. **Gemini Web guide** (also in the sidebar): *Copy the Gemini bootstrap prompt*, then paste it into the instructions of
+   a Gemini Web **Skill** (formerly "Gems"), or at the start of a **new** conversation. It teaches it your repositories,
+   accounts and models, the exact batch format, and its safety rules: no assumed paths or servers (a read-only scout
+   card first), a Step 0 check in every prompt, never an automatic merge or push on a public repository, never a
+   service exposed on the local network over plain HTTP.
 
 ## Daily use
 
@@ -214,8 +218,11 @@ npm test
 ## App icon
 
 `assets/icone-source.png` (1024 px) is the source. `python scripts/creer-icones.py` (Pillow) rebuilds `icone.ico`
-(Windows, 16 to 256 px), `public/icone.png` (favicon and top bar) and `electron/icone-mac.png` (macOS: an 824 px body
+(Windows, 16 to 256 px), `public/icone.png` (favicon and sidebar) and `electron/icone-mac.png` (macOS: an 824 px body
 on a 1024 px canvas, like other Dock icons), with the same rounded mask as the other Kaona apps.
+
+The interface uses the Kaona design tokens and the Inter typeface, served by the app itself from `public/fonts/`
+(SIL Open Font License 1.1, `public/fonts/OFL.txt`): the page loads nothing from outside.
 
 ## License
 
@@ -269,11 +276,15 @@ lances d'un clic.
   - Le compte par défaut (`~/.claude`) est toujours là.
   - Un compte de plus, c'est un nom de dossier (`.claude-<nom>`, via `CLAUDE_CONFIG_DIR`).
   - Copie la **commande de connexion** affichée, lance-la une fois dans un terminal, puis `/login` dans Claude Code.
-- **Langue Français / English** : appliquée tout de suite. La même section montre l'**adresse locale**
-  (`127.0.0.1:<port>`, ce poste seulement).
+- **Langue Français / English** : appliquée tout de suite. **Thème** Sombre (par défaut) ou Clair, appliqué à tout le
+  cockpit, terminaux compris. La même page montre l'**adresse locale** (`127.0.0.1:<port>`, ce poste seulement).
 - **Adresse de l'orchestrateur Web** : https seulement.
 - **Modules** : le document de coordination est éteint par défaut.
-- **Guide Gemini Web** : *Copier le prompt d'amorçage Gemini*, puis colle-le dans une **nouvelle** conversation.
+- **Guide Gemini Web** (aussi dans la barre latérale) : *Copier le prompt d'amorçage Gemini*, puis colle-le dans les
+  instructions d'un **Skill** de Gemini Web (les anciens « Gems »), ou au début d'une **nouvelle** conversation. Il y
+  apprend aussi ses règles de prudence : rien de présumé (une carte « éclaireur » en lecture seule d'abord), une Étape 0
+  de vérification dans chaque prompt, jamais de fusion ni de push automatiques sur un dépôt public, jamais de service
+  exposé sur le réseau local en HTTP clair.
 
 ### Au quotidien
 

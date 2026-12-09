@@ -135,18 +135,34 @@
     if (v.action) return tx('Dernière action : {action}', { action: v.action });
     return v.fin === null ? tx('Démarrage…') : '';
   }
-  // Thème graphite / bleu du cockpit.
-  const THEME = {
-    background: '#0d0e13',
-    foreground: '#eef0f6',
-    cursor: '#4f7cff',
-    cursorAccent: '#0d0e13',
-    selectionBackground: 'rgba(79, 124, 255, 0.35)',
-    black: '#14161e', red: '#f87171', green: '#34d399', yellow: '#fbbf24',
-    blue: '#4f7cff', magenta: '#b69cff', cyan: '#5ccfe6', white: '#c9cdd9',
-    brightBlack: '#6b7280', brightRed: '#fca5a5', brightGreen: '#6ee7b7', brightYellow: '#fcd34d',
-    brightBlue: '#7d9dff', brightMagenta: '#cdbbff', brightCyan: '#8be0ef', brightWhite: '#ffffff',
+  // (09/12) Thèmes de la suite Kaona : Sombre (par défaut) et Clair, choisis dans Paramètres. Le fond est celui du cadre
+  // du terminal (--kad-term-bg de style.css) ; le thème de la page (<html data-theme>) choisit, et un changement de thème
+  // repeint tous les terminaux ouverts (appliquerTheme).
+  const THEMES = {
+    sombre: {
+      background: '#0b0c10',
+      foreground: '#eef0f6',
+      cursor: '#c4a8ff',
+      cursorAccent: '#0b0c10',
+      selectionBackground: 'rgba(196, 168, 255, 0.3)',
+      black: '#14161e', red: '#f87171', green: '#34d399', yellow: '#fbbf24',
+      blue: '#6f93ff', magenta: '#c4a8ff', cyan: '#8fd3ff', white: '#c9cdd9',
+      brightBlack: '#6b7280', brightRed: '#fca5a5', brightGreen: '#6ee7b7', brightYellow: '#fcd34d',
+      brightBlue: '#93adff', brightMagenta: '#dccbff', brightCyan: '#b5e3ff', brightWhite: '#ffffff',
+    },
+    clair: {
+      background: '#fbfbfd',
+      foreground: '#1f2128',
+      cursor: '#6d4fd6',
+      cursorAccent: '#fbfbfd',
+      selectionBackground: 'rgba(109, 79, 214, 0.22)',
+      black: '#1f2128', red: '#c42b2b', green: '#0e8a5c', yellow: '#a35a00',
+      blue: '#2f5fd0', magenta: '#6d4fd6', cyan: '#0b78ad', white: '#868b98',
+      brightBlack: '#6b7280', brightRed: '#d9443f', brightGreen: '#139a68', brightYellow: '#b86b00',
+      brightBlue: '#4a72e0', brightMagenta: '#8462e6', brightCyan: '#1489c0', brightWhite: '#3a3d48',
+    },
   };
+  const themeDeLaPage = () => (document.documentElement.dataset.theme === 'clair' ? THEMES.clair : THEMES.sombre);
 
   let ws = null;
   let reconnexion = null;
@@ -202,7 +218,7 @@
     const ecran = panneau.querySelector('.term-ecran');
 
     const term = new window.Terminal({
-      theme: THEME,
+      theme: themeDeLaPage(),
       fontFamily: '"Cascadia Mono", Consolas, ui-monospace, monospace',
       fontSize: police,
       lineHeight: 1.12,
@@ -768,6 +784,11 @@
     },
     // Pour la page : réajuste les terminaux visibles quand l'onglet Terminaux s'affiche.
     reafficher: () => afficher(),
+    // (09/12) Thème choisi dans Paramètres (app.js) : tous les terminaux ouverts prennent ses couleurs.
+    appliquerTheme(nom) {
+      const theme = THEMES[nom] || THEMES.sombre;
+      for (const s of sessions.values()) s.term.options.theme = theme;
+    },
     // Pour l'onglet Orchestrateur : l'état de chaque session (statut, étape, action, attente), ses dernières lignes,
     // la jauge, et les mêmes gestes que dans Terminaux (Arrêter & fermer, Fermer les terminés).
     sessions: () => [...sessions.values()].map((s) => s.vue),

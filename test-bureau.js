@@ -149,12 +149,27 @@ test('bureau : jeton posé par la session sur le serveur du cockpit seulement (p
   for (const nom of ['main.js', 'serveur-local.js', 'coquille.js']) assert.doesNotMatch(fs.readFileSync(path.join(__dirname, 'electron', nom), 'utf8'), /journal\([^)]*jeton/, nom);
 });
 
-test('bureau : barre de titre intégrée (Windows : contrôles sur fond #0d0e13 ; Mac : feux incrustés), titre et textes natifs en FR / EN', () => {
+test('bureau : barre de titre intégrée (Windows : contrôles sur le fond du thème, #0b0c10 ou #f3f4f8 ; Mac : feux incrustés), titre et textes natifs en FR / EN', () => {
   // Windows (et tout autre système) : barre système masquée, contrôles natifs dessinés sur le fond du cockpit, 47 px pour
   // laisser voir le filet du bas de la barre du haut (48 px).
   assert.deepEqual(JSON.parse(JSON.stringify(politique.optionsBarre('win32'))), {
-    titleBarStyle: 'hidden', titleBarOverlay: { color: '#0d0e13', symbolColor: '#c9cdd9', height: 47 },
+    titleBarStyle: 'hidden', titleBarOverlay: { color: '#0b0c10', symbolColor: '#c9cdd9', height: 47 },
   });
+  // (09/12) Thème Clair (Paramètres) : mêmes contrôles sur le fond clair ; un thème inconnu retombe sur Sombre.
+  assert.deepEqual(JSON.parse(JSON.stringify(politique.optionsBarre('win32', 'clair'))), {
+    titleBarStyle: 'hidden', titleBarOverlay: { color: '#f3f4f8', symbolColor: '#3a3d48', height: 47 },
+  });
+  assert.deepEqual(politique.optionsBarre('win32', 'rose'), politique.optionsBarre('win32', 'sombre'));
+  assert.deepEqual(politique.optionsBarre('darwin', 'clair'), politique.optionsBarre('darwin'));
+  assert.equal(politique.fondDuTheme('sombre'), '#0b0c10');
+  assert.equal(politique.fondDuTheme('clair'), '#f3f4f8');
+  assert.equal(politique.fondDuTheme(undefined), '#0b0c10');
+  // La couleur annoncée par la page (<meta name="theme-color">) : les deux couleurs des thèmes seulement.
+  assert.equal(politique.themeDeCouleur('#0b0c10'), 'sombre');
+  assert.equal(politique.themeDeCouleur('#F3F4F8'), 'clair');
+  for (const c of ['#ff0000', 'red', '', null, 42, {}, 'url(x)']) assert.equal(politique.themeDeCouleur(c), null, String(c));
+  // Mêmes couleurs que la page et le serveur.
+  assert.deepEqual({ ...require('./noyau').COULEURS_THEME }, { sombre: politique.fondDuTheme('sombre'), clair: politique.fondDuTheme('clair') });
   assert.deepEqual(JSON.parse(JSON.stringify(politique.optionsBarre('darwin'))), {
     titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 16, y: 16 }, titleBarOverlay: { height: 47 },
   });
@@ -184,7 +199,9 @@ test('bureau : barre de titre intégrée (Windows : contrôles sur fond #0d0e13 
   assert.match(politique.texteConfirmation(1, 'en').message, /1 built-in terminal is still running/);
   // La coquille garde ses garde-fous : barre intégrée, mais page en sandbox, isolée, sans preload ni IPC ; le titre est filtré.
   const coquilleJs = fs.readFileSync(path.join(__dirname, 'electron', 'coquille.js'), 'utf8');
-  assert.match(coquilleJs, /\.\.\.politique\.optionsBarre\(plateforme\)/);
+  assert.match(coquilleJs, /\.\.\.politique\.optionsBarre\(plateforme, theme\)/);
+  assert.match(coquilleJs, /backgroundColor: politique\.fondDuTheme\(theme\)/);
+  assert.match(coquilleJs, /did-change-theme-color[\s\S]{0,120}politique\.themeDeCouleur\(couleur\)/);
   assert.match(coquilleJs, /page-title-updated/);
   assert.match(coquilleJs, /politique\.langueDuTitre\(titre\)/);
   assert.match(coquilleJs, /e\.preventDefault\(\)/);

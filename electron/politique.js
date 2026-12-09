@@ -27,8 +27,15 @@ const TITRES = Object.freeze({ fr: 'Kaona Orchestrateur', en: TITRE });
 // gauche (hiddenInset).
 const BARRE_HAUTEUR = 48;
 const ZONE_CONTROLES = BARRE_HAUTEUR - 1;
-const BARRE_FOND = '#0d0e13';
-const BARRE_SYMBOLES = '#c9cdd9';
+// (09/12) Design de la suite Kaona : thème Sombre (par défaut, fond --k-bg #0b0c10) ou Clair (#f3f4f8), choisi dans
+// Paramètres. Les contrôles de Windows prennent le fond et les symboles du thème : la page annonce sa couleur par
+// <meta name="theme-color"> (did-change-theme-color, côté coquille), et seules ces deux couleurs sont acceptées.
+const THEMES = Object.freeze(['sombre', 'clair']);
+const COULEURS_BARRE = Object.freeze({
+  sombre: Object.freeze({ color: '#0b0c10', symbolColor: '#c9cdd9' }),
+  clair: Object.freeze({ color: '#f3f4f8', symbolColor: '#3a3d48' }),
+});
+const themeValide = (t) => (THEMES.includes(t) ? t : 'sombre');
 // AppUserModelID (Windows) : regroupe la fenêtre et le raccourci épinglé dans la barre des tâches.
 const ID_APPLICATION = 'local.kaona.orchestrator';
 
@@ -57,13 +64,25 @@ function preferencesCockpit() {
 // Barre de titre intégrée et langue de la fenêtre
 
 // Options de BrowserWindow pour la barre intégrée, selon la plateforme. titleBarOverlay active aussi, dans la page,
-// les variables CSS env(titlebar-area-x / -width) : le header y réserve la place des contrôles natifs.
-function optionsBarre(plateforme = process.platform) {
+// les variables CSS env(titlebar-area-x / -width) : la page y réserve la place des contrôles natifs (feux du Mac au-dessus
+// de la barre latérale, boutons de Windows à droite de la barre de titre du contenu).
+function optionsBarre(plateforme = process.platform, theme = 'sombre') {
   if (plateforme === 'darwin') {
     const haut = Math.round((ZONE_CONTROLES - 16) / 2);
     return Object.freeze({ titleBarStyle: 'hiddenInset', trafficLightPosition: Object.freeze({ x: 16, y: haut }), titleBarOverlay: Object.freeze({ height: ZONE_CONTROLES }) });
   }
-  return Object.freeze({ titleBarStyle: 'hidden', titleBarOverlay: Object.freeze({ color: BARRE_FOND, symbolColor: BARRE_SYMBOLES, height: ZONE_CONTROLES }) });
+  return Object.freeze({ titleBarStyle: 'hidden', titleBarOverlay: Object.freeze({ ...COULEURS_BARRE[themeValide(theme)], height: ZONE_CONTROLES }) });
+}
+
+// Fond de la fenêtre avant le chargement de la page (aucun éclair de l'autre thème).
+function fondDuTheme(theme) {
+  return COULEURS_BARRE[themeValide(theme)].color;
+}
+
+// Le thème d'une couleur annoncée par la page (<meta name="theme-color">), ou null : toute autre couleur est ignorée.
+function themeDeCouleur(couleur) {
+  if (typeof couleur !== 'string') return null;
+  return THEMES.find((t) => COULEURS_BARRE[t].color === couleur.trim().toLowerCase()) || null;
 }
 
 const langueValide = (l) => (LANGUES.includes(l) ? l : 'fr');
@@ -322,7 +341,11 @@ module.exports = {
   LANGUES,
   ID_APPLICATION,
   BARRE_HAUTEUR,
+  THEMES,
+  COULEURS_BARRE,
   optionsBarre,
+  fondDuTheme,
+  themeDeCouleur,
   titreDe,
   langueDuTitre,
   textesNatifs,

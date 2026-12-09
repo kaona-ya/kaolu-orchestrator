@@ -1,0 +1,27 @@
+{
+  "name": "kaona-orchestrator",
+  "productName": "Kaona Orchestrator",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Kaona Orchestrator: a local desktop cockpit (Electron, Windows and macOS) for running several Claude Code CLI sessions side by side, with a web orchestrator (Gemini Web by default) planning the work. Local server on 127.0.0.1 only; no API key stored.",
+  "license": "UNLICENSED",
+  "main": "electron/main.js",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "electron .",
+    "browser": "node serveur.js",
+    "shortcut": "cscript //nologo creer-raccourci.vbs",
+    "app:mac": "bash creer-app-macos.sh",
+    "postinstall": "node electron/installer-electron.js",
+    "test": "node --test test.js test-bureau.js"
+  },
+  "dependencies": {
+    "node-pty": "1.1.0",
+    "ws": "8.23.1"
+  },
+  "devDependencies": {
+    "electron": "45.6.1"
+  }
+}

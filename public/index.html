@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="style-nonce" content="__NONCE__">
+  <meta name="theme-color" content="#0d0e13">
+  <title>Kaona Orchestrator</title>
+  <link rel="icon" type="image/png" href="/icone.png">
+  <link rel="stylesheet" href="/vendor/xterm/xterm.css">
+  <link rel="stylesheet" href="/style.css">
+  <!-- Langue (Français / English) : chargée avant le corps, pour que les vues dessinent tout de suite dans la bonne langue -->
+  <script src="/i18n.js"></script>
+  <script src="/i18n-en.js"></script>
+</head>
+<body>
+  <!-- Barre du haut = barre de titre de l'application de bureau (zone de glisser, place réservée aux contrôles natifs :
+       boutons de Windows à droite, feux du Mac à gauche). Rien d'autre au-dessus : ni barre du système, ni son icône. -->
+  <header class="kad-top">
+    <div class="kad-top__left">
+      <span class="kad-brand">
+        <img src="/icone.png" alt="" width="28" height="28">
+        <span class="kad-brand__nom"><span class="kad-brand__fort">Kaona</span> <span class="kad-brand__leger">Orchestrateur</span></span>
+      </span>
+      <nav class="kad-tabs" role="tablist" aria-label="Vues">
+        <button type="button" role="tab" id="onglet-orchestrateur" aria-controls="vue-orchestrateur" aria-selected="true">Accueil <span id="nb-attente" class="kad-compteur kad-compteur--attente" hidden></span></button>
+        <button type="button" role="tab" id="onglet-chantiers" aria-controls="vue-chantiers" aria-selected="false" tabindex="-1">Chantiers</button>
+        <button type="button" role="tab" id="onglet-terminaux" aria-controls="vue-terminaux" aria-selected="false" tabindex="-1">Terminaux <span id="nb-terminaux" class="kad-compteur" hidden></span></button>
+      </nav>
+    </div>
+    <div class="kad-top__actions">
+      <span id="mode" class="kad-chip kad-chip--accent" title="Le cockpit n'écoute que sur ce poste">127.0.0.1</span>
+      <div class="kad-seg kad-langue" id="langue" role="radiogroup" aria-label="Langue">
+        <button type="button" role="radio" data-langue="fr" lang="fr" aria-checked="true" title="Français" data-i18n-non>FR</button>
+        <button type="button" role="radio" data-langue="en" lang="en" aria-checked="false" tabindex="-1" title="English" data-i18n-non>EN</button>
+      </div>
+      <button type="button" class="kad-btn kad-btn--ghost" id="parametres" aria-haspopup="dialog" aria-controls="parametres-dialogue" title="Dépôts, comptes Claude Code, modèles, langue, adresse de Gemini Web, modules et guide">Paramètres</button>
+      <button type="button" class="kad-btn kad-btn--ghost" id="actualiser" title="Relit la configuration (dépôts, comptes, modèles), les ordres perso, l'état Git des dépôts, le document de coordination et les sessions">Actualiser</button>
+      <button type="button" class="kad-btn kad-btn--ghost" id="quitter" title="Arrête le serveur local du cockpit">Quitter</button>
+    </div>
+  </header>
+
+  <!-- Seul ce cadre défile : la barre du haut reste en place, sa barre de défilement ne passe pas sous les contrôles -->
+  <div class="kad-defilement" id="defilement">
+  <p id="bandeau-arret" class="kad-bandeau" role="alert" hidden></p>
+
+  <main class="kad-main">
+    <!-- Vue « Accueil » : toutes les sessions d'un coup d'œil, les questions en attente en tête. Pas de gros titre : la
+         barre du haut dit déjà « Kaona Orchestrator » et l'onglet « Accueil ». -->
+    <section id="vue-orchestrateur" role="tabpanel" aria-labelledby="onglet-orchestrateur">
+      <div class="kad-hero kad-hero--compact">
+        <p class="kad-meta" id="orch-meta">Les sessions lancées dans le cockpit, en direct.</p>
+        <div class="ligne orch-actions">
+          <button type="button" class="kad-btn" id="orch-bilan" title="Copie l'état de toutes les sessions et leurs dernières lignes, prêt à coller dans Gemini">Copier le bilan complet</button>
+          <span class="bouton-groupe">
+            <button type="button" class="kad-btn" id="orch-gemini" title="Ouvre Gemini Web dans ton navigateur par défaut (connecté à ton abonnement)">Ouvrir Gemini Web ↗</button>
+            <button type="button" class="kad-btn kad-btn--icone" id="orch-gemini-modifier" aria-expanded="false" aria-controls="gemini-edition" title="Changer l'adresse ouverte par « Ouvrir Gemini Web » (gardée sur ce poste seulement)" aria-label="Changer l'adresse de Gemini Web">✎</button>
+            <button type="button" class="kad-btn kad-btn--icone" id="orch-guide" aria-haspopup="dialog" aria-controls="guide" title="Guide Gemini Web : les trois étapes et le prompt d'amorçage à copier" aria-label="Guide Gemini Web">?</button>
+          </span>
+          <button type="button" class="kad-btn" id="orch-claude-ouvrir" aria-expanded="false" aria-controls="orch-claude" title="Une session Claude Code en lecture seule qui lit le document de coordination et les bilans des terminaux, et propose un lot de chantiers">Orchestrateur Claude</button>
+          <button type="button" class="kad-btn kad-btn--primary" id="orch-importer" title="Lit le lot JSON copié depuis Gemini et crée les cartes, plus bas dans cet onglet (Ctrl+Maj+I)">Importer le lot (presse-papiers)</button>
+        </div>
+      </div>
+      <div id="gemini-edition" class="kad-card gemini-edition" hidden>
+        <label class="kad-label" for="gemini-url">Adresse ouverte par « Ouvrir Gemini Web »</label>
+        <input type="url" id="gemini-url" class="kad-input" maxlength="500" spellcheck="false" autocomplete="off">
+        <div class="ligne">
+          <button type="button" id="gemini-enregistrer" class="kad-btn kad-btn--primary">Enregistrer</button>
+          <button type="button" id="gemini-defaut" class="kad-btn kad-btn--ghost">Adresse par défaut</button>
+          <button type="button" id="gemini-annuler" class="kad-btn kad-btn--ghost">Annuler</button>
+        </div>
+        <p class="aide">Une conversation ou un Gem précis, par exemple. En https, sur un site public. Gardée sur ce poste (<code>config.json</code>, jamais dans git) ; le serveur la revérifie avant chaque ouverture.</p>
+        <p id="gemini-message" class="message" role="status"></p>
+      </div>
+      <!-- Orchestrateur Claude (lecture seule) : une session Claude Code en mode plan (outils Read, Grep, Glob seulement),
+           lancée sur un clic, qui reçoit d'elle-même le document de coordination, les bilans des terminaux et les captures collées ici ; son
+           dernier lot JSON se charge d'un clic dans « Cartes à lancer ». Gemini Web (navigateur par défaut) reste à côté. -->
+      <div id="orch-claude" class="kad-card orch-claude" hidden>
+        <div class="orch-claude__tete">
+          <h2>Orchestrateur Claude</h2>
+          <span class="kad-chip kad-chip--subtle">lecture seule : mode plan, outils Read, Grep, Glob · un clic par lancement</span>
+        </div>
+        <div class="reglages" id="oc-reglages">
+          <div class="reglage"><span class="kad-label">Compte</span><div class="kad-seg" id="oc-compte" role="radiogroup" aria-label="Compte de l'orchestrateur"></div></div>
+          <div class="reglage"><span class="kad-label">Modèle</span><div class="kad-seg" id="oc-modele" role="radiogroup" aria-label="Modèle de l'orchestrateur"></div></div>
+          <div class="reglage"><span class="kad-label">Effort</span><div class="kad-seg" id="oc-effort" role="radiogroup" aria-label="Effort de l'orchestrateur"></div></div>
+        </div>
+        <p id="oc-note" class="orch-claude__note" role="status"></p>
+        <label class="kad-label" for="oc-demande">Ta demande (facultative)</label>
+        <textarea id="oc-demande" class="kad-input" rows="3" spellcheck="false" placeholder="Par exemple : prépare les chantiers de ce soir. Ctrl+V d'une capture : l'image est jointe."></textarea>
+        <div id="oc-captures" class="captures" aria-live="polite"></div>
+        <div class="ligne">
+          <button type="button" class="kad-btn kad-btn--primary" id="oc-lancer" title="Ouvre la session dans un terminal intégré (onglet Terminaux) avec le document de coordination, les bilans des terminaux et les captures">Lancer l'orchestrateur</button>
+          <button type="button" class="kad-btn" id="oc-console" title="La même session, dans une console externe">En console externe</button>
+          <button type="button" class="kad-btn" id="oc-apercu" title="Montre le contexte et les arguments exacts, sans rien lancer">Voir ce qui part</button>
+          <button type="button" class="kad-btn" id="oc-charger" disabled title="Lit le dernier lot JSON de l'orchestrateur dans le journal de sa session et crée les cartes, à valider">Charger son lot dans « Cartes à lancer »</button>
+          <label class="kad-btn kad-btn--ghost fichier">Joindre une image<input id="oc-fichier" type="file" accept="image/png,image/jpeg,image/webp" multiple></label>
+        </div>
+        <details id="oc-details" class="apercu" hidden>
+          <summary>Contexte et arguments (exactement ce qui part vers Claude Code)</summary>
+          <pre id="oc-args"></pre>
+          <pre id="oc-texte"></pre>
+        </details>
+        <p id="oc-message" class="message" role="status"></p>
+      </div>
+      <p id="orch-message" class="message" role="status"></p>
+
+      <div class="kad-pc-tiles" id="orch-tuiles"></div>
+
+      <!-- Affichage des sessions : détaillé (trois groupes) ou « Mur compact » (une carte par session, pour en suivre 8 à
+           12 d'un coup d'œil ; les questions en attente gardent leur bloc de réponse). -->
+      <div class="ligne orch-affichage">
+        <div class="kad-seg" id="orch-vue" role="radiogroup" aria-label="Affichage des sessions">
+          <button type="button" role="radio" data-affichage="detaille" aria-checked="true">Détaillé</button>
+          <button type="button" role="radio" data-affichage="mur" aria-checked="false" tabindex="-1">Mur compact</button>
+        </div>
+      </div>
+
+      <section class="kad-block orch-bloc" id="bloc-mur" hidden>
+        <div class="kad-block__head">
+          <h2>Mur des sessions</h2>
+          <span class="kad-chip kad-chip--subtle">clic sur une carte : son terminal</span>
+        </div>
+        <div id="orch-mur" class="orch-mur"></div>
+        <p id="orch-mur-vide" class="vide">Aucune session intégrée.</p>
+      </section>
+
+      <section class="kad-block orch-bloc orch-bloc--attente">
+        <div class="kad-block__head">
+          <h2>En attente de réponse</h2>
+          <span class="kad-chip kad-chip--subtle">silencieuses depuis 4 s sur un menu, une confirmation ou une question</span>
+        </div>
+        <div id="orch-attente" class="orch-liste"></div>
+        <p id="orch-attente-vide" class="vide">Aucune session n'attend de réponse.</p>
+      </section>
+
+      <section class="kad-block orch-bloc" id="bloc-actives">
+        <div class="kad-block__head"><h2>Sessions actives</h2></div>
+        <div id="orch-actives" class="orch-liste"></div>
+        <p id="orch-actives-vide" class="vide">Aucune session au travail.</p>
+      </section>
+
+      <section class="kad-block orch-bloc" id="bloc-terminees">
+        <div class="kad-block__head">
+          <h2>Sessions terminées</h2>
+          <span class="kad-chip kad-chip--subtle">processus fini, ou tour fini sans question (revenue à son invite)</span>
+          <button type="button" class="kad-btn kad-btn--ghost" id="orch-fermer-termines" disabled title="Retire les sessions finies ; arrête proprement puis retire celles revenues à leur invite (second clic)">Fermer les terminées</button>
+        </div>
+        <div id="orch-terminees" class="orch-liste"></div>
+        <p id="orch-terminees-vide" class="vide">Aucune session terminée.</p>
+      </section>
+      <p id="orch-moteur" class="kad-error"></p>
+
+      <!-- Import du lot : un clic (presse-papiers), ou la zone de texte, ou un fichier -->
+      <section class="kad-block" id="bloc-import">
+        <div class="kad-block__head">
+          <h2>Importer un lot</h2>
+          <span class="kad-chip kad-chip--subtle">JSON copié depuis Gemini · Ctrl+Maj+I</span>
+        </div>
+        <div class="ligne">
+          <button id="importer-presse-papiers" type="button" class="kad-btn kad-btn--primary" title="Ctrl+Maj+I">Importer depuis le presse-papiers</button>
+          <button id="copier-contexte" type="button" class="kad-btn" title="Dépôts valides et résumé expurgé du document de coordination, à coller dans Gemini avant ta demande">Copier le contexte propre</button>
+          <label class="kad-btn fichier">Ouvrir un fichier .json<input id="fichier-lot" type="file" accept=".json,application/json"></label>
+        </div>
+        <details id="apercu-contexte" class="apercu" hidden>
+          <summary>Texte copié (exactement ce qui part vers Gemini)</summary>
+          <pre id="texte-contexte"></pre>
+        </details>
+        <textarea id="lot" class="kad-input" rows="4" spellcheck="false" placeholder="…ou colle le lot ici : [{ &quot;profil&quot;: &quot;mon-application&quot;, &quot;titre&quot;: &quot;…&quot;, &quot;prompt&quot;: &quot;Objectif : …&quot; }]"></textarea>
+        <div class="ligne">
+          <button id="charger-lot" type="button" class="kad-btn">Charger le lot</button>
+        </div>
+        <p class="aide">En option dans chaque entrée : <code>"titre"</code> (80 caractères au plus ; absent, la phrase « Objectif : … » du prompt), <code>"compte"</code> (un id de compte de Paramètres), <code>"modele"</code> (<code>opus</code>, <code>sonnet</code>, <code>haiku</code> ou un modèle ajouté dans Paramètres), <code>"effort"</code> (<code>low</code>, <code>medium</code>, <code>high</code>, <code>max</code>) et <code>"worktree"</code> (<code>true</code> ou <code>false</code>). Le lot peut être entouré de texte ou d'un bloc <code>```json</code>. « Copier le contexte propre » écarte audits, P0/P1/P2, jetons, clés, <code>.env</code> et transcriptions.</p>
+        <p id="message" class="message" role="status"></p>
+      </section>
+
+      <!-- Cartes prêtes à régler et lancer -->
+      <section class="kad-block" id="bloc-cartes">
+        <div class="kad-block__head">
+          <h2>Cartes à lancer</h2>
+          <span id="nb-cartes" class="kad-chip kad-chip--subtle" hidden></span>
+          <div class="tout-lancer">
+            <div class="kad-seg" id="destination" role="radiogroup" aria-label="Où lancer">
+              <button type="button" role="radio" data-cible="cockpit" aria-checked="true" title="Un terminal intégré par carte, dans l'onglet Terminaux">Cockpit</button>
+              <button type="button" role="radio" data-cible="console" aria-checked="false" tabindex="-1" title="Une console Windows par carte">Consoles</button>
+            </div>
+            <button id="tout-lancer" type="button" class="kad-btn kad-btn--primary" disabled title="Lance toutes les cartes prêtes, dans le cockpit ou chacune dans sa console">Tout lancer</button>
+          </div>
+        </div>
+        <div class="ligne compte-lot" id="ligne-compte-lot" hidden>
+          <span class="kad-label">Compte pour toutes les cartes prêtes</span>
+          <div class="kad-seg" id="compte-lot" role="radiogroup" aria-label="Compte pour toutes les cartes prêtes"></div>
+        </div>
+        <div class="ligne vider">
+          <button id="vider-lancees" type="button" class="kad-btn kad-btn--ghost" disabled title="Retire les cartes déjà lancées ; les cartes à valider restent">Vider les lancées</button>
+          <label class="kad-case" title="Une carte lancée sans erreur disparaît aussitôt de la liste (choix gardé sur ce poste)"><input type="checkbox" id="vider-auto"> Vider auto au lancement</label>
+        </div>
+        <p class="aide">Compte, modèle, effort et worktree se règlent sur chaque carte jusqu'au lancement. « Lancer dans le cockpit » ouvre Claude Code dans un terminal intégré (onglet Terminaux) ; « Ouvrir en console externe », une console Windows. « Tout lancer » refuse le départ si un dépôt revient deux fois (ou a déjà une session en cours) sans Worktree = Oui.</p>
+        <p id="message-tout" class="message" role="status"></p>
+        <div id="cartes"></div>
+        <p id="vide" class="vide">Aucune carte pour l'instant : importe un lot, crée une carte ci-dessous, ou « Préparer un chantier » dans Chantiers.</p>
+      </section>
+
+      <!-- Création manuelle d'une carte -->
+      <section class="kad-block" id="bloc-nouvelle-carte">
+        <div class="kad-block__head"><h2>Nouvelle carte</h2></div>
+        <label class="kad-label" for="profil">Profil</label>
+        <select id="profil" class="kad-input"></select>
+        <div class="reglages" id="reglages-formulaire">
+          <div class="reglage"><span class="kad-label">Compte</span><div class="kad-seg" data-reglage="compte" role="radiogroup" aria-label="Compte Claude Code"></div></div>
+          <div class="reglage"><span class="kad-label">Modèle</span><div class="kad-seg" data-reglage="modele" role="radiogroup" aria-label="Modèle"></div></div>
+          <div class="reglage"><span class="kad-label">Effort</span><div class="kad-seg" data-reglage="effort" role="radiogroup" aria-label="Effort"></div></div>
+          <div class="reglage"><span class="kad-label">Worktree</span><div class="kad-seg" data-reglage="worktree" role="radiogroup" aria-label="Worktree"></div></div>
+        </div>
+        <dl id="detail-profil" class="detail"></dl>
+        <label class="kad-label" for="prompt">Consignes (prompt du chantier)</label>
+        <div id="consignes-zone" class="consignes-zone">
+          <textarea id="prompt" class="kad-input" rows="8" spellcheck="false" placeholder="Colle ici le prompt du chantier (« Objectif : … » en tête donne son titre). Ctrl+V d'une capture ou glisser-déposer : l'image est jointe."></textarea>
+        </div>
+        <div id="captures" class="captures" aria-live="polite"></div>
+        <div class="ligne captures-barre">
+          <label class="kad-btn kad-btn--ghost fichier">Joindre une image<input id="fichier-capture" type="file" accept="image/png,image/jpeg,image/webp" multiple></label>
+          <p class="aide"><span id="compte">0</span> caractères · images PNG, JPEG ou WebP, 5 Mo au plus, gardées sur ce poste (<code>captures/</code>, dans le dossier de données de l'application) ; leurs chemins sont ajoutés aux consignes pour que Claude Code les lise.</p>
+        </div>
+        <p id="message-captures" class="message" role="status"></p>
+        <button id="preparer" type="button" class="kad-btn kad-btn--primary">Préparer la carte</button>
+        <p id="message-carte" class="message" role="status"></p>
+      </section>
+    </section>
+
+    <!-- Vue « Chantiers » -->
+    <section id="vue-chantiers" role="tabpanel" aria-labelledby="onglet-chantiers" hidden>
+      <div class="kad-hero">
+        <div>
+          <p class="kad-kicker">Lecture locale · rien ne part sur Internet</p>
+          <h1>Chantiers</h1>
+          <p class="kad-meta" id="chantiers-meta">Pas encore lus.</p>
+        </div>
+      </div>
+
+      <div class="kad-pc-tiles" id="chantiers-tuiles"></div>
+
+      <section class="kad-block">
+        <div class="kad-block__head">
+          <h2>Ordres en cours</h2>
+          <span class="kad-chip kad-chip--subtle">ordres perso</span>
+        </div>
+        <p class="kad-muted" id="ordres-note">Tes ordres perso, gardés sur ce poste seulement (<code>ordres.json</code>, dans le dossier de données de l'application). « Préparer un chantier » crée directement la carte d'un ordre dans Accueil.</p>
+        <div class="kad-table-wrap">
+          <table class="kad-tbl">
+            <thead><tr><th>Statut</th><th>Ordre</th><th>Dépôt / branche</th><th>Dépôt</th><th></th></tr></thead>
+            <tbody id="chantiers-ordres"></tbody>
+          </table>
+        </div>
+        <p id="ordres-locaux-erreur" class="kad-error"></p>
+
+        <details class="ordre-local" id="ordre-local">
+          <summary id="ordre-local-titre">Nouvel ordre perso</summary>
+          <div class="ordre-local__champs">
+            <label class="kad-label" for="ordre-local-nom">Titre</label>
+            <input type="text" id="ordre-local-nom" class="kad-input" maxlength="80" spellcheck="false" placeholder="Une ligne, 80 caractères au plus (titre du chantier)">
+            <label class="kad-label" for="ordre-local-profil">Dépôt</label>
+            <select id="ordre-local-profil" class="kad-input"></select>
+            <label class="kad-label" for="ordre-local-note">Consigne (prompt de départ, facultatif)</label>
+            <textarea id="ordre-local-note" class="kad-input" rows="5" maxlength="8000" spellcheck="false" placeholder="Objectif : …"></textarea>
+            <div class="ligne">
+              <button type="button" id="ordre-local-enregistrer" class="kad-btn kad-btn--primary">Créer l'ordre</button>
+              <button type="button" id="ordre-local-annuler" class="kad-btn kad-btn--ghost" hidden>Annuler la modification</button>
+            </div>
+            <p class="aide">Rien ne part dans git ni dans Gemini : le fichier reste sur ce poste. « Clore » retire l'ordre de la liste (il reste dans le fichier, « Rouvrir » le ramène).</p>
+            <p id="ordre-local-message" class="message" role="status"></p>
+          </div>
+        </details>
+        <details class="ordres-clos" id="ordres-clos" hidden>
+          <summary>Ordres perso clos <span class="kad-chip kad-chip--subtle" id="nb-ordres-clos"></span></summary>
+          <ul id="liste-ordres-clos" class="sessions"></ul>
+        </details>
+      </section>
+
+      <section class="kad-block">
+        <div class="kad-block__head">
+          <h2>Dépôts sur ce poste</h2>
+          <span class="kad-chip kad-chip--subtle">git status, sans fetch</span>
+        </div>
+        <p class="kad-muted">Les dossiers des dépôts de Paramètres. « À pousser » et « à tirer » comparent à la dernière copie locale de la branche distante. Un dépôt avec des modifications locales passe Worktree à Oui quand on y prépare un chantier.</p>
+        <div class="kad-table-wrap">
+          <table class="kad-tbl">
+            <thead><tr><th>Dépôt</th><th>Branche</th><th class="kad-c">Modifiés</th><th class="kad-c">Non suivis</th><th class="kad-c">À pousser</th><th class="kad-c">À tirer</th><th>Dernier commit</th><th></th></tr></thead>
+            <tbody id="chantiers-depots"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="kad-block">
+        <div class="kad-block__head">
+          <h2>Sessions Claude Code en cours</h2>
+          <span class="kad-chip kad-chip--subtle">lancées par ce cockpit</span>
+        </div>
+        <ul id="chantiers-sessions" class="sessions"></ul>
+      </section>
+
+      <details class="kad-block apercu-etat" id="bloc-etat" data-module="docs">
+        <summary><span class="titre-etat">Document de coordination</span> <span class="kad-chip kad-chip--subtle" id="etat-date"></span></summary>
+        <div id="chantiers-etat" class="etat-md"></div>
+      </details>
+    </section>
+
+    <!-- Vue « Terminaux » : sessions Claude Code intégrées (pseudo-terminal ConPTY, xterm.js) -->
+    <section id="vue-terminaux" role="tabpanel" aria-labelledby="onglet-terminaux" hidden>
+      <div class="term-barre">
+        <div class="kad-seg" id="term-mode" role="radiogroup" aria-label="Affichage des terminaux">
+          <button type="button" role="radio" data-mode="onglets" aria-checked="true">Onglets</button>
+          <button type="button" role="radio" data-mode="grille" aria-checked="false" tabindex="-1">Grille</button>
+        </div>
+        <div class="kad-seg" id="term-disposition" role="radiogroup" aria-label="Disposition de la grille" hidden>
+          <button type="button" role="radio" data-disposition="2x2" aria-checked="true">2×2</button>
+          <button type="button" role="radio" data-disposition="3x2" aria-checked="false" tabindex="-1">3×2</button>
+          <button type="button" role="radio" data-disposition="4x2" aria-checked="false" tabindex="-1">4×2</button>
+          <button type="button" role="radio" data-disposition="4x3" aria-checked="false" tabindex="-1">4×3</button>
+        </div>
+        <button type="button" class="kad-btn kad-btn--ghost" id="term-tout-afficher" disabled title="Tous les terminaux dans la grille (12 au plus), dans la plus petite disposition qui les contient">Tout afficher</button>
+        <span class="term-police" role="group" aria-label="Taille du texte des terminaux">
+          <button type="button" class="kad-btn kad-btn--ghost kad-btn--icone" id="term-police-moins" aria-label="Texte des terminaux plus petit" title="Texte plus petit (gardé sur ce poste)">A−</button>
+          <span id="term-police-valeur" class="term-police__valeur">13 px</span>
+          <button type="button" class="kad-btn kad-btn--ghost kad-btn--icone" id="term-police-plus" aria-label="Texte des terminaux plus grand" title="Texte plus grand (gardé sur ce poste)">A+</button>
+        </span>
+        <div id="term-liste" class="term-liste" role="tablist" aria-label="Terminaux intégrés"></div>
+        <button type="button" class="kad-btn kad-btn--ghost" id="term-fermer-termines" disabled title="Retire d'un coup les terminaux terminés, arrêtés ou en erreur">Fermer les terminés</button>
+        <span id="term-moteur" class="kad-chip kad-chip--subtle">moteur : lecture…</span>
+      </div>
+      <p id="term-diagnostic" class="kad-error"></p>
+      <p id="term-aide-grille" class="aide" hidden>Grille : clique sur un terminal de la liste pour l'ajouter ou le retirer (jusqu'à 12 côte à côte selon la disposition).</p>
+      <p id="term-message" class="message" role="status"></p>
+      <div id="term-zone" class="term-zone" data-mode="onglets" data-n="0"></div>
+      <p id="term-vide" class="vide">Aucun terminal intégré. Dans Accueil, prépare une carte puis « Lancer dans le cockpit ».</p>
+    </section>
+
+  </main>
+  </div>
+
+  <template id="modele-carte">
+    <article class="kad-card carte">
+      <div class="carte__tete">
+        <h3 class="titre"></h3>
+        <span class="etat kad-pill kad-pill--na"><span class="kad-dot"></span><span class="etat-texte"></span></span>
+      </div>
+      <p class="titre-chantier"></p>
+      <div class="autorisation" hidden>
+        <span class="kad-pill kad-pill--warn autorisation-badge"><span class="kad-dot"></span><span class="autorisation-texte">Dépôt à autoriser pour ce compte</span></span>
+        <button type="button" class="kad-btn kad-btn--ghost copier-autorisation" title="Copie la commande à coller dans un terminal : Claude Code s'ouvre dans le dépôt avec ce compte ; répondre oui à sa question d'autorisation, puis /exit">Copier la commande d'autorisation</button>
+      </div>
+      <div class="reglages reglages--carte">
+        <div class="reglage"><span class="kad-label">Compte</span><div class="kad-seg" data-reglage="compte" role="radiogroup" aria-label="Compte Claude Code"></div></div>
+        <div class="reglage"><span class="kad-label">Modèle</span><div class="kad-seg" data-reglage="modele" role="radiogroup" aria-label="Modèle"></div></div>
+        <div class="reglage"><span class="kad-label">Effort</span><div class="kad-seg" data-reglage="effort" role="radiogroup" aria-label="Effort"></div></div>
+        <div class="reglage"><span class="kad-label">Worktree</span><div class="kad-seg" data-reglage="worktree" role="radiogroup" aria-label="Worktree"></div></div>
+      </div>
+      <dl class="detail"></dl>
+      <p class="etiquette">Prompt entier</p>
+      <pre class="texte-prompt"></pre>
+      <p class="etiquette">Environnement et arguments de claude.exe</p>
+      <pre class="texte-args"></pre>
+      <p class="kad-error erreur"></p>
+      <div class="ligne">
+        <button type="button" class="kad-btn kad-btn--primary lancer-cockpit">Lancer dans le cockpit</button>
+        <button type="button" class="kad-btn lancer" title="Roue de secours : une console Windows à part, comme avant">Ouvrir en console externe</button>
+        <button type="button" class="kad-btn kad-btn--ghost retirer">Retirer</button>
+      </div>
+    </article>
+  </template>
+
+  <template id="modele-terminal">
+    <article class="term-panneau">
+      <header class="term-tete">
+        <span class="term-etat kad-pill kad-pill--na"><span class="kad-dot"></span><span class="term-etat-texte"></span></span>
+        <span class="term-ident">
+          <strong class="term-titre"></strong>
+          <span class="term-suivi"><span class="jauge"></span><span class="term-action"></span></span>
+        </span>
+        <span class="term-details"></span>
+        <span class="term-chrono" title="Durée de la session"></span>
+        <span class="term-actions">
+          <button type="button" class="kad-btn kad-btn--ghost term-copier" title="Copie le texte des 80 dernières lignes, prêt à coller dans Gemini">Copier les dernières lignes</button>
+          <button type="button" class="kad-btn kad-btn--ghost term-agrandir" title="Afficher seul, en plein cadre">Agrandir</button>
+          <button type="button" class="kad-btn kad-btn--ghost term-arreter" title="Ctrl+C, puis arrêt forcé de la session et de ses processus s'il le faut ; le terminal reste affiché">Arrêter</button>
+          <button type="button" class="kad-btn kad-btn--ghost term-arreter-fermer" title="Arrêt propre puis fermeture, en un clic (deux si Claude Code est en plein travail)">Arrêter &amp; fermer</button>
+          <button type="button" class="kad-btn kad-btn--ghost term-fermer" title="Retire ce terminal terminé de la liste" hidden>Fermer</button>
+        </span>
+      </header>
+      <div class="term-ecran"></div>
+    </article>
+  </template>
+
+  <template id="modele-session">
+    <article class="kad-card orch-session">
+      <div class="orch-session__tete">
+        <span class="orch-etat kad-pill kad-pill--na"><span class="kad-dot"></span><span class="orch-etat-texte"></span></span>
+        <strong class="orch-titre"></strong>
+        <span class="orch-details"></span>
+        <span class="orch-chrono"></span>
+      </div>
+      <div class="orch-suivi"><span class="jauge"></span><span class="orch-action"></span></div>
+      <p class="orch-bilan" hidden></p>
+      <div class="orch-question" hidden>
+        <p class="orch-question__texte"></p>
+        <div class="orch-options"></div>
+        <p class="orch-note" hidden></p>
+      </div>
+      <div class="ligne orch-reponse" hidden>
+        <input type="text" class="kad-input orch-reponse__champ" maxlength="4000" spellcheck="false" placeholder="1, oui, ou une phrase : envoyé puis Entrée (FERMER ferme la session)" aria-label="Réponse rapide">
+        <button type="button" class="kad-btn kad-btn--primary orch-envoyer">Envoyer + Entrée</button>
+      </div>
+      <div class="ligne orch-boutons">
+        <button type="button" class="kad-btn orch-copier-question" title="Copie la question (ou le bilan) et les dernières lignes du terminal, prêtes à coller dans Gemini, qui peut répondre FERMER">Copier la question pour Gemini</button>
+        <button type="button" class="kad-btn kad-btn--ghost orch-ouvrir">Ouvrir le terminal</button>
+        <button type="button" class="kad-btn kad-btn--ghost orch-arreter-fermer">Arrêter &amp; fermer</button>
+      </div>
+    </article>
+  </template>
+
+  <!-- Paramètres : dépôts, comptes Claude Code, modèles, Orchestrateur Claude, document de coordination
+       (parametres-vue.js), puis langue, orchestrateur Web, modules et guide (app.js). Tout est gardé par le serveur local
+       dans config.json, dans le dossier de données de l'application (jamais dans le dépôt Git). -->
+  <dialog id="parametres-dialogue" class="kad-modale kad-modale--large" aria-labelledby="parametres-titre">
+    <div class="kad-modale__tete">
+      <h2 id="parametres-titre">Paramètres</h2>
+      <button type="button" class="kad-btn kad-btn--ghost kad-btn--icone" id="parametres-fermer" title="Fermer (Échap)" aria-label="Fermer">✕</button>
+    </div>
+    <div id="parametres-accueil" class="kad-card parametres-accueil" hidden>
+      <h3>Bienvenue dans Kaona Orchestrator</h3>
+      <p>Trois choses avant le premier chantier : vérifie que Claude Code est trouvé et connecté (ligne ci-dessous), ajoute au moins un dépôt Git, puis copie le prompt d'amorçage pour Gemini Web (Guide, en bas).</p>
+    </div>
+    <div id="parametres-panne" class="kad-card parametres-panne" role="alert" hidden>
+      <h3>config.json hors règle</h3>
+      <p id="parametres-panne-texte" class="kad-error"></p>
+      <p class="aide">Corrige le fichier à la main, ou mets-le de côté (il est renommé en .bak, jamais effacé) pour repartir d'une configuration vide.</p>
+      <button type="button" id="parametres-mettre-de-cote" class="kad-btn">Mettre config.json de côté</button>
+    </div>
+    <p class="aide">Configuration : <code id="parametres-fichier"></code> · Claude Code : <span id="parametres-claude"></span></p>
+
+    <section class="parametres-section">
+      <div class="kad-block__head">
+        <h3>Dépôts</h3>
+        <span class="kad-chip kad-chip--subtle" id="parametres-depots-nb"></span>
+      </div>
+      <div class="kad-table-wrap">
+        <table class="kad-tbl">
+          <thead><tr><th>Dépôt</th><th>Dossier</th><th>Par défaut</th><th></th></tr></thead>
+          <tbody id="parametres-depots"></tbody>
+        </table>
+      </div>
+      <details id="depot-formulaire" class="parametres-formulaire">
+        <summary id="depot-formulaire-titre">Ajouter un dépôt</summary>
+        <div class="parametres-champs">
+          <label class="kad-label" for="depot-label">Nom affiché</label>
+          <input type="text" id="depot-label" class="kad-input" maxlength="80" spellcheck="false" autocomplete="off" placeholder="Mon application">
+          <label class="kad-label" for="depot-id">Identifiant (minuscules, chiffres, tirets)</label>
+          <input type="text" id="depot-id" class="kad-input" maxlength="41" spellcheck="false" autocomplete="off" placeholder="mon-application">
+          <label class="kad-label" for="depot-dossier">Dossier du dépôt (chemin complet ou ~/…)</label>
+          <input type="text" id="depot-dossier" class="kad-input" maxlength="400" spellcheck="false" autocomplete="off" placeholder="~/projets/mon-application">
+          <div class="parametres-ligne">
+            <label class="kad-label" for="depot-modele">Modèle</label>
+            <select id="depot-modele" class="kad-input"></select>
+            <label class="kad-label" for="depot-effort">Effort</label>
+            <select id="depot-effort" class="kad-input"></select>
+            <label class="parametres-module" for="depot-worktree"><input type="checkbox" id="depot-worktree" checked> <span>Worktree par défaut</span></label>
+          </div>
+          <div class="ligne">
+            <button type="button" id="depot-enregistrer" class="kad-btn kad-btn--primary">Ajouter le dépôt</button>
+            <button type="button" id="depot-annuler" class="kad-btn kad-btn--ghost" hidden>Annuler la modification</button>
+          </div>
+          <p class="aide">Le dossier doit exister et contenir un dépôt Git (<code>.git</code>) ; un lien symbolique ou une jonction est refusé. Il est revérifié à chaque lancement. Retirer un dépôt ne touche jamais au disque.</p>
+        </div>
+      </details>
+    </section>
+
+    <section class="parametres-section">
+      <div class="kad-block__head">
+        <h3>Comptes Claude Code</h3>
+        <span class="kad-chip kad-chip--subtle" id="parametres-comptes-nb"></span>
+      </div>
+      <p class="aide">Chaque compte est un dossier de configuration de Claude Code (<code>CLAUDE_CONFIG_DIR</code>) : le compte par défaut utilise <code>~/.claude</code>. Aucune clé API ni aucun mot de passe n'est demandé ni gardé ici : la connexion se fait dans la CLI officielle, une fois par compte, avec la commande affichée.</p>
+      <ul id="parametres-comptes" class="parametres-comptes"></ul>
+      <details id="compte-formulaire" class="parametres-formulaire">
+        <summary id="compte-formulaire-titre">Ajouter un compte</summary>
+        <div class="parametres-champs">
+          <label class="kad-label" for="compte-label">Nom affiché</label>
+          <input type="text" id="compte-label" class="kad-input" maxlength="80" spellcheck="false" autocomplete="off" placeholder="Compte travail">
+          <label class="kad-label" for="compte-nom">Nom du dossier (devient ~/.claude-&lt;nom&gt;)</label>
+          <input type="text" id="compte-nom" class="kad-input" maxlength="30" spellcheck="false" autocomplete="off" placeholder="travail">
+          <div class="ligne">
+            <button type="button" id="compte-enregistrer" class="kad-btn kad-btn--primary">Ajouter le compte</button>
+            <button type="button" id="compte-annuler" class="kad-btn kad-btn--ghost" hidden>Annuler la modification</button>
+          </div>
+        </div>
+      </details>
+    </section>
+
+    <section class="parametres-section">
+      <h3>Modèles</h3>
+      <p class="aide">Toujours proposés : <code id="parametres-modeles-standard"></code>. En plus (alias acceptés par <code>claude --model</code>, séparés par des virgules) :</p>
+      <div class="ligne">
+        <input type="text" id="parametres-modeles" class="kad-input" maxlength="400" spellcheck="false" autocomplete="off" placeholder="opusplan, sonnet[1m]">
+        <button type="button" id="parametres-modeles-enregistrer" class="kad-btn">Enregistrer les modèles</button>
+      </div>
+    </section>
+
+    <section class="parametres-section">
+      <h3>Orchestrateur Claude</h3>
+      <label class="kad-label" for="parametres-orchestrateur">Dépôt où il tourne (lecture seule : outils Read, Grep et Glob)</label>
+      <select id="parametres-orchestrateur" class="kad-input"></select>
+    </section>
+
+    <section class="parametres-section">
+      <h3>Langue</h3>
+      <div class="kad-seg" id="parametres-langue" role="radiogroup" aria-label="Langue de l'interface">
+        <button type="button" role="radio" data-langue="fr" lang="fr" aria-checked="true" data-i18n-non>Français</button>
+        <button type="button" role="radio" data-langue="en" lang="en" aria-checked="false" tabindex="-1" data-i18n-non>English</button>
+      </div>
+      <p class="aide">Même choix que le raccourci FR / EN de la barre du haut, appliqué tout de suite. Les bilans et les questions copiés pour Gemini restent en français ; le prompt d'amorçage suit cette langue.</p>
+    </section>
+    <section class="parametres-section">
+      <h3>Orchestrateur Web</h3>
+      <label class="kad-label" for="parametres-gemini-url">Adresse ouverte par « Ouvrir Gemini Web »</label>
+      <input type="url" id="parametres-gemini-url" class="kad-input" maxlength="500" spellcheck="false" autocomplete="off">
+      <div class="ligne">
+        <button type="button" id="parametres-gemini-enregistrer" class="kad-btn kad-btn--primary">Enregistrer l'adresse</button>
+        <button type="button" id="parametres-gemini-defaut" class="kad-btn kad-btn--ghost">Adresse par défaut</button>
+      </div>
+      <p class="aide">En https, sur un site public (une conversation ou un Gem précis, par exemple). Le serveur la revérifie avant chaque ouverture.</p>
+    </section>
+    <section class="parametres-section">
+      <h3>Modules</h3>
+      <label class="parametres-module" for="module-docs">
+        <input type="checkbox" id="module-docs">
+        <span><strong>Document de coordination</strong> <span class="kad-muted">Un fichier Markdown d'état partagé (par exemple STATE.md), affiché dans Chantiers et résumé pour les orchestrateurs. Éteint : jamais lu.</span></span>
+      </label>
+      <label class="kad-label" for="parametres-docs-fichier">Fichier (.md, .markdown ou .txt, chemin complet ou ~/…)</label>
+      <div class="ligne">
+        <input type="text" id="parametres-docs-fichier" class="kad-input" maxlength="400" spellcheck="false" autocomplete="off" placeholder="~/projets/mon-application/docs/STATE.md">
+        <button type="button" id="parametres-docs-enregistrer" class="kad-btn">Enregistrer le fichier</button>
+      </div>
+      <p class="aide">Les ordres perso, les dépôts et les sessions restent toujours. Les lignes qui ressemblent à un secret sont masquées avant toute copie.</p>
+    </section>
+    <section class="parametres-section">
+      <h3>Gemini Web</h3>
+      <button type="button" id="parametres-guide" class="kad-btn">Guide Gemini Web</button>
+    </section>
+    <p id="parametres-message" class="message" role="status"></p>
+  </dialog>
+
+  <!-- Guide Gemini Web (09/12) : les trois étapes d'orchestration et le prompt d'amorçage, copié en un clic. -->
+  <dialog id="guide" class="kad-modale kad-modale--large" aria-labelledby="guide-titre">
+    <div class="kad-modale__tete">
+      <h2 id="guide-titre">Guide Gemini Web</h2>
+      <button type="button" class="kad-btn kad-btn--ghost kad-btn--icone" id="guide-fermer" title="Fermer (Échap)" aria-label="Fermer">✕</button>
+    </div>
+    <p class="kad-muted">Gemini Web joue l'orchestrateur : il découpe ton objectif en chantiers, lit les bilans et te dit quoi répondre. Rien ne part sans ton clic, et ce qui se fait en local reste hors de Claude.</p>
+    <ol class="guide-etapes">
+      <li class="guide-etape">
+        <span class="guide-etape__numero" aria-hidden="true">1</span>
+        <div>
+          <h3>Démarrer une conversation fraîche</h3>
+          <p>Ouvre Gemini Web, commence une nouvelle conversation et colle le prompt d'amorçage : il y apprend son rôle, les profils valides et le format du lot.</p>
+          <div class="ligne">
+            <button type="button" id="guide-copier-amorcage" class="kad-btn kad-btn--primary">Copier le prompt d'amorçage Gemini</button>
+            <button type="button" id="guide-ouvrir-gemini" class="kad-btn">Ouvrir Gemini Web ↗</button>
+          </div>
+        </div>
+      </li>
+      <li class="guide-etape">
+        <span class="guide-etape__numero" aria-hidden="true">2</span>
+        <div>
+          <h3>Décrire l'objectif, importer le lot</h3>
+          <p>Décris ton objectif à Gemini et colle les contextes utiles. Copie le bloc JSON qu'il renvoie, puis importe-le : les cartes apparaissent dans l'Accueil, à relire avant de les lancer.</p>
+          <div class="ligne">
+            <button type="button" id="guide-importer" class="kad-btn">Importer le lot (presse-papiers)</button>
+          </div>
+        </div>
+      </li>
+      <li class="guide-etape">
+        <span class="guide-etape__numero" aria-hidden="true">3</span>
+        <div>
+          <h3>Suivre avec le bilan complet</h3>
+          <p>Copie le bilan complet et colle-le dans Gemini. Il répond par session : le texte à taper, FERMER, ou FERMER avec des actions locales hors Claude, que tu lances toi-même.</p>
+          <div class="ligne">
+            <button type="button" id="guide-bilan" class="kad-btn">Copier le bilan complet</button>
+          </div>
+        </div>
+      </li>
+    </ol>
+    <details id="guide-apercu-bloc" class="guide-apercu-bloc">
+      <summary>Aperçu du prompt d'amorçage</summary>
+      <pre id="guide-apercu" class="guide-apercu"></pre>
+    </details>
+    <p id="guide-message" class="message" role="status"></p>
+  </dialog>
+
+  <script src="/vendor/xterm/xterm.js"></script>
+  <script src="/vendor/xterm/addon-fit.js"></script>
+  <script src="/terminaux-vue.js"></script>
+  <script src="/orchestrateur-vue.js"></script>
+  <script src="/orchestrateur-claude-vue.js"></script>
+  <script src="/parametres-vue.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

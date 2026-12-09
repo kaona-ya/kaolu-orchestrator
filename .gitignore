@@ -1,0 +1,22 @@
+# Dépendances (npm install)
+node_modules/
+
+# Raccourcis Windows : chemins absolus de ce poste, recréés par creer-raccourci.vbs
+*.lnk
+
+# Données personnelles : jamais dans le dépôt. Elles vivent dans le dossier de données de l'application
+# (%LOCALAPPDATA%\KaonaOrchestrator ou ~/Library/Application Support/KaonaOrchestrator) ; ces lignes ne sont qu'un
+# filet si quelqu'un en copie une ici.
+config.json
+config.json.*.bak
+ordres.json
+captures/
+taches/
+*.log
+
+# Système et éditeurs
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/

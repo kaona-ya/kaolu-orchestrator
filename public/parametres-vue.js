@@ -1,0 +1,324 @@
+'use strict';
+// Paramètres de Kaona Orchestrator, partie configuration (config.json, dans le dossier de données de l'application) :
+// dépôts, comptes Claude Code, modèles en plus, dépôt de l'Orchestrateur Claude et document de coordination. La langue,
+// l'adresse de l'orchestrateur Web, les modules et le guide restent branchés par app.js, dans la même fenêtre.
+// - Tout passe par le serveur local (routes POST /api/config/…, clés exactes, fichier entier revalidé) : la page ne
+//   garde rien, ne lit aucun fichier et n'écrit jamais de chemin ailleurs que dans ces requêtes.
+// - Comptes : seulement le dossier de configuration de Claude Code (CLAUDE_CONFIG_DIR), jamais de clé API ni de mot de
+//   passe. La connexion se fait dans la CLI officielle (`claude`, puis /login), avec la commande affichée ici.
+// - Tout texte venu de la configuration passe par textContent, jamais par innerHTML.
+
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const tx = (texte, vars) => window.KaonaLangue.t(texte, vars);
+  let vue = null;
+  let rappels = { apresChangement: () => {} };
+  // Dépôt ou compte en cours de modification (null : formulaire d'ajout).
+  let depotEnEdition = null;
+  let compteEnEdition = null;
+
+  function message(texte, ko = false) {
+    const m = $('parametres-message');
+    m.textContent = texte;
+    m.classList.toggle('ko', ko);
+  }
+
+  function el(tag, classe, texte) {
+    const e = document.createElement(tag);
+    if (classe) e.className = classe;
+    if (texte !== undefined) e.textContent = texte;
+    return e;
+  }
+
+  function bouton(texte, surClic, classe = 'kad-btn kad-btn--ghost') {
+    const b = el('button', classe, texte);
+    b.type = 'button';
+    b.addEventListener('click', surClic);
+    return b;
+  }
+
+  // Un id lisible tiré d'un nom (minuscules, chiffres, tirets), proposé tant que l'utilisateur ne l'a pas changé.
+  function idDe(texte) {
+    const s = String(texte || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+    return s.length >= 2 ? s : '';
+  }
+
+  async function envoyer(route, corps, reussite) {
+    try {
+      vue = await window.KaonaApi(route, corps);
+      rendre();
+      message(reussite);
+      await rappels.apresChangement(vue);
+      return true;
+    } catch (e) {
+      message(tx('Refusé : {raison}', { raison: e.message }), true);
+      return false;
+    }
+  }
+
+  async function lire() {
+    try {
+      vue = await window.KaonaApi('/api/config');
+    } catch (e) {
+      message(tx('Configuration illisible : {raison}', { raison: e.message }), true);
+      return null;
+    }
+    rendre();
+    return vue;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Bandeaux : premier lancement, fichier hors règle, claude introuvable
+
+  function rendreEtat() {
+    const accueil = $('parametres-accueil');
+    accueil.hidden = !vue.premierLancement;
+    $('parametres-fichier').textContent = vue.fichier;
+    const panne = $('parametres-panne');
+    panne.hidden = !vue.erreur;
+    $('parametres-panne-texte').textContent = vue.erreur || '';
+    const c = $('parametres-claude');
+    c.replaceChildren();
+    if (vue.claude.trouve) {
+      c.append(el('span', 'kad-pill kad-pill--ok', tx('trouvé')), ' ', el('code', null, vue.claude.chemin));
+    } else {
+      c.append(el('span', 'kad-pill kad-pill--alert', tx('introuvable')), ' ', el('span', 'kad-muted', vue.claude.erreur));
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Dépôts
+
+  function remplirSelect(select, valeurs, choisie) {
+    select.replaceChildren();
+    for (const v of valeurs) {
+      const o = el('option', null, v);
+      o.value = v;
+      select.append(o);
+    }
+    if (valeurs.includes(choisie)) select.value = choisie;
+  }
+
+  function rendreDepots() {
+    const corps = $('parametres-depots');
+    corps.replaceChildren();
+    if (!vue.depots.length) {
+      const tr = el('tr');
+      const td = el('td', 'kad-muted', tx('Aucun dépôt pour l\'instant : ajoute le premier ci-dessous.'));
+      td.colSpan = 4;
+      tr.append(td);
+      corps.append(tr);
+    }
+    for (const d of vue.depots) {
+      const tr = el('tr');
+      const nom = el('td');
+      nom.append(el('span', 'depot-nom', d.label), el('span', 'depot-dossier', d.id));
+      const dossier = el('td');
+      dossier.append(el('code', 'parametres-chemin', d.dossier));
+      if (!d.etat.ok) dossier.append(el('span', 'kad-error parametres-etat', d.etat.erreur));
+      tr.append(nom, dossier, el('td', null, `${d.modele} · ${d.effort} · ${d.worktree ? tx('worktree') : tx('sans worktree')}`));
+      const actions = el('td', 'parametres-actions');
+      actions.append(
+        bouton(tx('Modifier'), () => editerDepot(d)),
+        bouton(tx('Retirer'), () => retirerDepot(d), 'kad-btn kad-btn--ghost kad-btn--danger'),
+      );
+      tr.append(actions);
+      corps.append(tr);
+    }
+    $('parametres-depots-nb').textContent = `${vue.depots.length} / ${vue.depotsMax}`;
+    remplirSelect($('depot-modele'), vue.modeles, $('depot-modele').value || 'sonnet');
+    remplirSelect($('depot-effort'), vue.efforts, $('depot-effort').value || 'high');
+    // Dépôt de l'Orchestrateur Claude : le premier dépôt à défaut.
+    const orch = $('parametres-orchestrateur');
+    orch.replaceChildren();
+    const premier = el('option', null, vue.depots.length ? tx('Le premier dépôt ({id})', { id: vue.depots[0].id }) : tx('Aucun dépôt'));
+    premier.value = '';
+    orch.append(premier);
+    for (const d of vue.depots) {
+      const o = el('option', null, `${d.label} (${d.id})`);
+      o.value = d.id;
+      orch.append(o);
+    }
+    orch.value = vue.depotOrchestrateurChoisi || '';
+    orch.disabled = !vue.depots.length;
+  }
+
+  function editerDepot(d) {
+    depotEnEdition = d ? d.id : null;
+    $('depot-formulaire').open = true;
+    $('depot-formulaire-titre').textContent = d ? tx('Modifier le dépôt « {label} »', { label: d.label }) : tx('Ajouter un dépôt');
+    $('depot-label').value = d ? d.label : '';
+    $('depot-id').value = d ? d.id : '';
+    $('depot-id').disabled = Boolean(d);
+    $('depot-id').dataset.auto = d ? '' : '1';
+    $('depot-dossier').value = d ? d.dossier : '';
+    remplirSelect($('depot-modele'), vue.modeles, d ? d.modele : 'sonnet');
+    remplirSelect($('depot-effort'), vue.efforts, d ? d.effort : 'high');
+    $('depot-worktree').checked = d ? d.worktree : true;
+    $('depot-enregistrer').textContent = d ? tx('Enregistrer') : tx('Ajouter le dépôt');
+    $('depot-annuler').hidden = !d;
+    $('depot-label').focus();
+  }
+
+  async function enregistrerDepot() {
+    const corps = {
+      nouveau: !depotEnEdition,
+      id: depotEnEdition || $('depot-id').value.trim(),
+      label: $('depot-label').value,
+      dossier: $('depot-dossier').value,
+      modele: $('depot-modele').value,
+      effort: $('depot-effort').value,
+      worktree: $('depot-worktree').checked,
+    };
+    const ok = await envoyer('/api/config/depot', corps, corps.nouveau
+      ? tx('Dépôt « {id} » ajouté.', { id: corps.id })
+      : tx('Dépôt « {id} » enregistré.', { id: corps.id }));
+    if (ok) {
+      editerDepot(null);
+      $('depot-formulaire').open = false;
+    }
+  }
+
+  async function retirerDepot(d) {
+    if (!window.confirm(tx('Retirer le dépôt « {label} » de la liste ? Rien n\'est effacé sur le disque.', { label: d.label }))) return;
+    if (depotEnEdition === d.id) editerDepot(null);
+    await envoyer('/api/config/depot/supprimer', { id: d.id }, tx('Dépôt « {id} » retiré de la liste (son dossier reste intact).', { id: d.id }));
+  }
+
+  // ---------------------------------------------------------------------------
+  // Comptes Claude Code (dossier de configuration seulement)
+
+  async function copier(texte, quoi) {
+    try {
+      await navigator.clipboard.writeText(texte);
+      message(tx('{quoi} copiée.', { quoi }));
+    } catch (e) {
+      message(tx('Copie refusée par le navigateur ({raison}) : sélectionne le texte affiché et copie-le à la main.', { raison: e.message }), true);
+    }
+  }
+
+  function rendreComptes() {
+    const liste = $('parametres-comptes');
+    liste.replaceChildren();
+    for (const c of vue.comptes) {
+      const li = el('li', 'parametres-compte');
+      const tete = el('div', 'parametres-compte__tete');
+      const nom = el('span', 'depot-nom', c.label);
+      tete.append(nom);
+      if (c.defaut) tete.append(el('span', 'kad-pill kad-pill--ok', tx('par défaut')));
+      tete.append(el('code', 'parametres-chemin', c.chemin));
+      tete.append(el('span', c.present ? 'kad-muted' : 'kad-pill kad-pill--warn', c.present ? tx('dossier présent') : tx('jamais connecté')));
+      const actions = el('div', 'parametres-actions');
+      if (!c.defaut) actions.append(bouton(tx('Choisir par défaut'), () => envoyer('/api/config/compte/defaut', { id: c.id }, tx('Compte par défaut : {label}.', { label: c.label }))));
+      actions.append(bouton(tx('Renommer'), () => editerCompte(c)));
+      if (!c.principal) actions.append(bouton(tx('Retirer'), () => retirerCompte(c), 'kad-btn kad-btn--ghost kad-btn--danger'));
+      const connexion = el('div', 'parametres-connexion');
+      connexion.append(el('span', 'kad-muted', tx('Connexion (dans un terminal, puis /login si demandé) :')), el('code', null, c.connexion));
+      connexion.append(bouton(tx('Copier'), () => copier(c.connexion, tx('Commande de connexion'))));
+      li.append(tete, connexion, actions);
+      liste.append(li);
+    }
+    $('parametres-comptes-nb').textContent = `${vue.comptes.length} / ${vue.comptesMax}`;
+  }
+
+  function editerCompte(c) {
+    compteEnEdition = c ? c.id : null;
+    $('compte-formulaire').open = true;
+    $('compte-formulaire-titre').textContent = c ? tx('Renommer le compte « {label} »', { label: c.label }) : tx('Ajouter un compte');
+    $('compte-label').value = c ? c.label : '';
+    $('compte-nom').value = c && c.dossierConfig ? c.dossierConfig.replace(/^\.claude-/, '') : '';
+    $('compte-nom').disabled = Boolean(c);
+    $('compte-enregistrer').textContent = c ? tx('Enregistrer') : tx('Ajouter le compte');
+    $('compte-annuler').hidden = !c;
+    $('compte-label').focus();
+  }
+
+  async function enregistrerCompte() {
+    const nom = $('compte-nom').value.trim();
+    const corps = compteEnEdition
+      ? { nouveau: false, id: compteEnEdition, label: $('compte-label').value, nom: null }
+      : { nouveau: true, id: nom, label: $('compte-label').value, nom };
+    const ok = await envoyer('/api/config/compte', corps, compteEnEdition
+      ? tx('Compte renommé.')
+      : tx('Compte ajouté : connecte-le une fois avec la commande affichée (dossier ~/.claude-{nom}).', { nom }));
+    if (ok) {
+      editerCompte(null);
+      $('compte-formulaire').open = false;
+    }
+  }
+
+  async function retirerCompte(c) {
+    if (!window.confirm(tx('Retirer le compte « {label} » de la liste ? Son dossier {chemin} reste sur le disque.', { label: c.label, chemin: c.chemin }))) return;
+    await envoyer('/api/config/compte/supprimer', { id: c.id }, tx('Compte retiré de la liste (son dossier reste intact).'));
+  }
+
+  // ---------------------------------------------------------------------------
+  // Modèles, Orchestrateur Claude, document de coordination
+
+  function rendreModeles() {
+    $('parametres-modeles-standard').textContent = vue.modelesStandard.join(', ');
+    if (document.activeElement !== $('parametres-modeles')) $('parametres-modeles').value = vue.modelesPerso.join(', ');
+    if (document.activeElement !== $('parametres-docs-fichier')) $('parametres-docs-fichier').value = vue.fichierDocs || '';
+  }
+
+  function enregistrerModeles() {
+    const perso = $('parametres-modeles').value.split(/[\s,;]+/).map((m) => m.trim()).filter(Boolean);
+    return envoyer('/api/config/modeles', { perso }, perso.length
+      ? tx('Modèles en plus : {liste}.', { liste: perso.join(', ') })
+      : tx('Plus aucun modèle en plus : opus, sonnet et haiku seulement.'));
+  }
+
+  function rendre() {
+    if (!vue) return;
+    rendreEtat();
+    rendreDepots();
+    rendreComptes();
+    rendreModeles();
+  }
+
+  function initialiser(r) {
+    rappels = { ...rappels, ...r };
+    $('depot-label').addEventListener('input', () => {
+      if ($('depot-id').dataset.auto === '1') $('depot-id').value = idDe($('depot-label').value);
+    });
+    $('depot-id').addEventListener('input', () => { $('depot-id').dataset.auto = ''; });
+    $('depot-id').dataset.auto = '1';
+    $('depot-enregistrer').addEventListener('click', enregistrerDepot);
+    $('depot-annuler').addEventListener('click', () => { editerDepot(null); message(''); });
+    $('compte-enregistrer').addEventListener('click', enregistrerCompte);
+    $('compte-annuler').addEventListener('click', () => { editerCompte(null); message(''); });
+    $('parametres-modeles-enregistrer').addEventListener('click', enregistrerModeles);
+    $('parametres-orchestrateur').addEventListener('change', () => {
+      const id = $('parametres-orchestrateur').value || null;
+      envoyer('/api/config/orchestrateur', { id }, id
+        ? tx('Orchestrateur Claude : dépôt {id}.', { id })
+        : tx('Orchestrateur Claude : le premier dépôt de la liste.'));
+    });
+    $('parametres-docs-enregistrer').addEventListener('click', () => {
+      const fichier = $('parametres-docs-fichier').value;
+      envoyer('/api/config/docs', { fichier }, fichier.trim()
+        ? tx('Document de coordination enregistré.')
+        : tx('Plus aucun document de coordination.'));
+    });
+    $('parametres-mettre-de-cote').addEventListener('click', () => {
+      if (!window.confirm(tx('Mettre ce config.json de côté (renommé en .bak, à côté) et repartir d\'une configuration vide ?'))) return;
+      envoyer('/api/config/mettre-de-cote', { confirmer: true }, tx('config.json mis de côté : la configuration repart de zéro.'));
+    });
+    window.KaonaLangue.surChangement(() => {
+      rendre();
+      $('depot-formulaire-titre').textContent = depotEnEdition ? tx('Modifier le dépôt « {label} »', { label: $('depot-label').value }) : tx('Ajouter un dépôt');
+      $('depot-enregistrer').textContent = depotEnEdition ? tx('Enregistrer') : tx('Ajouter le dépôt');
+      $('compte-formulaire-titre').textContent = compteEnEdition ? tx('Renommer le compte « {label} »', { label: $('compte-label').value }) : tx('Ajouter un compte');
+      $('compte-enregistrer').textContent = compteEnEdition ? tx('Enregistrer') : tx('Ajouter le compte');
+    });
+  }
+
+  window.KaonaParametres = {
+    initialiser,
+    lire,
+    vue: () => vue,
+    // Ouvre le formulaire d'ajout de dépôt (premier lancement).
+    ajouterDepot: () => editerDepot(null),
+  };
+})();

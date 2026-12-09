@@ -1,0 +1,11 @@
+# Par défaut : texte en LF dans le dépôt.
+* text=auto eol=lf
+# Scripts du Mac : toujours en LF (bash refuse les fins de ligne CRLF), même extraits sous Windows.
+*.sh text eol=lf
+*.command text eol=lf
+# Scripts Windows : en CRLF (cmd.exe et wscript lisent mal les fins de ligne en LF seul).
+*.cmd text eol=crlf
+*.vbs text eol=crlf
+# Binaires.
+*.png binary
+*.ico binary

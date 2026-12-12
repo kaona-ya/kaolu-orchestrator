@@ -60,6 +60,27 @@ const LABEL_COMPTE = /^[\p{L}\p{N} ._()&—-]{1,60}$/u;
 // sinon un simple nom de dossier, toujours rangé dans le dossier de l'utilisateur (jamais un chemin).
 const DOSSIER_CONFIG = /^\.claude-[a-z0-9-]{1,30}$/;
 const VARIABLE_CONFIG = 'CLAUDE_CONFIG_DIR';
+// Comptes par clé API (facturés à l'usage) : clé facultative `cleApi`, dont la seule valeur admise est « fichier ». La clé
+// elle-même n'est jamais dans config.json : elle vit dans un fichier local du dossier de données de l'application,
+// <dossier de données>/cles/<id>.txt, lu par le relais au vrai lancement seulement, puis posée dans l'environnement de
+// claude et nulle part ailleurs (ni journal, ni réponse de l'API, ni fichier de tâche).
+const CLES_COMPTE_FACULTATIVES = ['cleApi'];
+const CLE_API_FICHIER = 'fichier';
+const VARIABLE_CLE_API = 'ANTHROPIC_API_KEY';
+// Variables d'authentification jamais héritées (toutes casses) : un compte abonnement ne reçoit jamais de clé, même si
+// le cockpit a été démarré depuis une session qui en avait une ; un compte API ne reçoit que celle de son fichier.
+const VARIABLES_CLE_API = Object.freeze([VARIABLE_CLE_API, 'ANTHROPIC_AUTH_TOKEN']);
+// En plus, pour un compte API : aucun jeton d'abonnement hérité (la session ne parle qu'avec sa clé).
+const VARIABLES_JETON_ABONNEMENT = Object.freeze(['CLAUDE_CODE_OAUTH_TOKEN']);
+// Ce que l'aperçu montre à la place de la clé (deltaEnv) : jamais la clé, ni un morceau.
+const MARQUEUR_CLE_API = '•••• (fichier local, lu au lancement, jamais affiché)';
+// Préfixe des clés Anthropic, écrit en morceaux pour que la chaîne entière n'apparaisse jamais telle quelle dans le code.
+// Une clé collée dans config.json (ou dans une requête de Paramètres) est refusée, sans jamais être recopiée.
+const CLE_EN_CLAIR = new RegExp(['sk', 'ant', ''].join('-'), 'i');
+// La clé du fichier : une ligne, caractères de jeton seulement (lettres, chiffres, - et _).
+const FORME_CLE_API = /^[A-Za-z0-9_-]{20,512}$/;
+const FICHIER_CLE_MAX = 4096;
+const NOM_DOSSIER_CLES = 'cles';
 
 // Flags que le lanceur ne doit jamais produire, même par erreur.
 const FLAGS_INTERDITS = [
@@ -349,17 +370,39 @@ function validerProfils(liste, modeles = [...MODELES_STANDARD], options = {}) {
   return liste.map((p) => Object.freeze({ ...p }));
 }
 
+// Une clé API en clair quelque part dans `valeur` (clés et valeurs, à toute profondeur) ?
+function contientCleEnClair(valeur) {
+  let texte;
+  try {
+    texte = JSON.stringify(valeur);
+  } catch {
+    return false;
+  }
+  return typeof texte === 'string' && CLE_EN_CLAIR.test(texte);
+}
+
 // Comptes Claude Code : le compte par défaut (dossierConfig null, ~/.claude) est toujours là ; les autres sont des
-// dossiers .claude-<nom> du dossier de l'utilisateur (CLAUDE_CONFIG_DIR). Jamais de clé d'API ni de mot de passe : chaque
-// compte se connecte par la CLI officielle (`claude`, puis /login).
+// dossiers .claude-<nom> du dossier de l'utilisateur (CLAUDE_CONFIG_DIR). Un compte abonnement se connecte par la CLI
+// officielle (`claude`, puis /login). Un compte par clé API (`cleApi: "fichier"`) ne garde ici que ce choix : la clé vit
+// dans un fichier local (fichierCleApi), jamais dans config.json.
 function validerComptes(donnees) {
+  // Avant tout message qui citerait un id ou une valeur : une clé en clair n'importe où est refusée, et le message ne dit
+  // que la place (jamais la valeur).
+  if (donnees && typeof donnees === 'object' && Array.isArray(donnees.comptes)) {
+    donnees.comptes.forEach((c, i) => {
+      if (contientCleEnClair(c)) {
+        throw new ErreurLanceur(`comptes, compte n° ${i + 1} : clé API en clair refusée ; la clé va dans un fichier local (${path.join(dossierDonneesAppli(), NOM_DOSSIER_CLES)}${path.sep}<id>.txt), la configuration dit seulement "cleApi": "${CLE_API_FICHIER}"`);
+      }
+    });
+  }
+  if (contientCleEnClair(donnees)) throw new ErreurLanceur('comptes : clé API en clair refusée');
   clesExactes(donnees, ['defaut', 'comptes'], 'comptes');
   if (!Array.isArray(donnees.comptes) || donnees.comptes.length === 0 || donnees.comptes.length > COMPTES_MAX) throw new ErreurLanceur(`comptes : liste de 1 à ${COMPTES_MAX} comptes attendue`);
   const vus = new Set();
   const dossiers = new Set();
   for (const c of donnees.comptes) {
     const ou = `compte ${c && typeof c.id === 'string' ? c.id.slice(0, 40) : '?'}`;
-    clesExactes(c, CLES_COMPTE, ou);
+    clesAutorisees(c, CLES_COMPTE, CLES_COMPTE_FACULTATIVES, ou);
     if (typeof c.id !== 'string' || !ID.test(c.id)) throw new ErreurLanceur(`${ou} : id invalide (minuscules, chiffres et tirets, 2 à 41 caractères)`);
     if (vus.has(c.id)) throw new ErreurLanceur(`${ou} : id en double`);
     vus.add(c.id);
@@ -370,9 +413,20 @@ function validerComptes(donnees) {
     const cle = String(c.dossierConfig);
     if (dossiers.has(cle)) throw new ErreurLanceur(`${ou} : dossier de configuration déjà pris par un autre compte`);
     dossiers.add(cle);
+    if (c.cleApi !== undefined) {
+      // La valeur n'est jamais recopiée dans le message (ce pourrait être une clé d'une autre forme).
+      if (c.cleApi !== CLE_API_FICHIER) throw new ErreurLanceur(`${ou} : cleApi n'admet qu'une valeur, "${CLE_API_FICHIER}" (la clé elle-même va dans le fichier local)`);
+      // Un compte API a son propre dossier de config (jamais ~/.claude, celui de l'abonnement) et un id en -api.
+      if (c.dossierConfig === null) throw new ErreurLanceur(`${ou} : un compte par clé API exige son propre dossierConfig (.claude-<nom>), jamais la config par défaut`);
+      if (!c.id.endsWith('-api')) throw new ErreurLanceur(`${ou} : l'id d'un compte par clé API se termine par -api`);
+    }
   }
   if (!dossiers.has('null')) throw new ErreurLanceur('comptes : le compte par défaut (~/.claude, dossierConfig null) doit rester dans la liste');
   if (!vus.has(donnees.defaut)) throw new ErreurLanceur('comptes : le compte choisi par défaut n\'est pas dans la liste');
+  // Le compte par défaut reste un abonnement : une carte ou un lot sans « compte » n'est jamais facturé à l'usage.
+  if (donnees.comptes.some((c) => c.id === donnees.defaut && c.cleApi !== undefined)) {
+    throw new ErreurLanceur('comptes : le compte par défaut ne peut pas être un compte par clé API');
+  }
   return Object.freeze({ defaut: donnees.defaut, liste: donnees.comptes.map((c) => Object.freeze({ ...c })) });
 }
 
@@ -453,21 +507,98 @@ function dossierConfigCompte(compte, maison = os.homedir()) {
   return compte.dossierConfig === null ? null : path.join(maison, compte.dossierConfig);
 }
 
-// Ce que le compte ajoute à l'environnement de claude (pour l'affichage) : {} ou { CLAUDE_CONFIG_DIR }.
+// Ce que le compte ajoute à l'environnement de claude, POUR L'AFFICHAGE SEULEMENT : {}, { CLAUDE_CONFIG_DIR }, et pour
+// un compte API le nom de la variable de clé avec un marqueur (jamais la clé, que le serveur ne lit pas).
 function deltaEnv(compte, maison = os.homedir()) {
   const dossier = dossierConfigCompte(compte, maison);
-  return dossier ? { [VARIABLE_CONFIG]: dossier } : {};
+  const delta = dossier ? { [VARIABLE_CONFIG]: dossier } : {};
+  if (compte.cleApi === CLE_API_FICHIER) delta[VARIABLE_CLE_API] = MARQUEUR_CLE_API;
+  return delta;
+}
+
+// Une copie de `envBase` sans les variables `retirees` (comparées en majuscules : Windows ne distingue pas la casse).
+function envSans(envBase, retirees) {
+  const env = {};
+  for (const [cle, valeur] of Object.entries(envBase)) {
+    if (!retirees.includes(cle.toUpperCase())) env[cle] = valeur;
+  }
+  return env;
+}
+
+// Environnement des hôtes de console (pseudo-terminal du cockpit, console externe) : celui du cockpit, sans aucune clé
+// API ni jeton d'API hérités. Le relais refait ensuite l'environnement de claude compte par compte (construireEnv).
+function envSansCleApi(envBase = process.env) {
+  return envSans(envBase, VARIABLES_CLE_API);
 }
 
 // Environnement de claude : une copie, jamais process.env lui-même ni les variables du système.
 // Toute CLAUDE_CONFIG_DIR héritée (sous n'importe quelle casse, Windows ne les distingue pas) est retirée :
 // le compte par défaut retrouve ainsi ~/.claude même si le cockpit a été démarré depuis une autre config.
+// Toute ANTHROPIC_API_KEY ou ANTHROPIC_AUTH_TOKEN héritée aussi, pour tous les comptes : un compte abonnement reste sur
+// son abonnement ; pour un compte API, CLAUDE_CODE_OAUTH_TOKEN en plus. La clé d'un compte API n'est PAS posée ici :
+// seul le relais la lit (lireCleApi) et l'ajoute.
 function construireEnv(compte, envBase = process.env, maison = os.homedir()) {
-  const env = {};
-  for (const [cle, valeur] of Object.entries(envBase)) {
-    if (cle.toUpperCase() !== VARIABLE_CONFIG) env[cle] = valeur;
+  const api = compte.cleApi === CLE_API_FICHIER;
+  const env = envSans(envBase, [VARIABLE_CONFIG, ...VARIABLES_CLE_API, ...(api ? VARIABLES_JETON_ABONNEMENT : [])]);
+  const dossier = dossierConfigCompte(compte, maison);
+  if (dossier) env[VARIABLE_CONFIG] = dossier;
+  return env;
+}
+
+// Dossier des fichiers de clé API de ce poste : <dossier de données de l'application>/cles, hors du dépôt Git
+// (%LOCALAPPDATA%\KaonaOrchestrator\cles sous Windows, ~/Library/Application Support/KaonaOrchestrator/cles sur le Mac,
+// ou KAONA_ORCHESTRATOR_DATA_DIR/cles). Protégé comme le dossier de données (ACL ou 0700, héritées). Aucun autre
+// dossier n'est jamais consulté.
+function dossierClesApi(options = {}) {
+  const plateforme = options.plateforme || process.platform;
+  const p = plateforme === 'win32' ? path.win32 : path.posix;
+  return p.join(dossierDonneesAppli(options), NOM_DOSSIER_CLES);
+}
+
+// Fichier de clé d'un compte API : <dossier des clés>/<id>.txt (l'id est en liste fermée, validé par validerComptes).
+function fichierCleApi(compte, options = {}) {
+  if (!compte || compte.cleApi !== CLE_API_FICHIER) throw new ErreurLanceur(`compte ${compte && compte.id} : pas un compte par clé API`);
+  if (typeof compte.id !== 'string' || !ID.test(compte.id)) throw new ErreurLanceur('compte : id invalide');
+  const plateforme = options.plateforme || process.platform;
+  const p = plateforme === 'win32' ? path.win32 : path.posix;
+  return p.join(dossierClesApi(options), `${compte.id}.txt`);
+}
+
+// Le fichier de clé existe-t-il, non vide ? Vérifié par le serveur au lancement, SANS le lire (le contenu n'entre jamais
+// dans le processus du cockpit). Absent, vide, lien ou dossier : refus avec le chemin attendu. null : pas un compte API.
+function verifierFichierCleApi(compte, options = {}) {
+  if (compte.cleApi !== CLE_API_FICHIER) return null;
+  const fichier = fichierCleApi(compte, options);
+  let st;
+  try {
+    st = fs.lstatSync(fichier);
+  } catch (e) {
+    if (e.code === 'ENOENT') throw new ErreurLanceur(`compte ${compte.id} : fichier de clé API absent, attendu ici : ${fichier} (une ligne, la clé seule ; voir README, « API-key accounts »)`);
+    throw new ErreurLanceur(`compte ${compte.id} : fichier de clé API illisible (${e.code || 'erreur'}) : ${fichier}`);
   }
-  return Object.assign(env, deltaEnv(compte, maison));
+  if (!st.isFile()) throw new ErreurLanceur(`compte ${compte.id} : ${fichier} doit être un simple fichier (ni lien, ni dossier)`);
+  if (st.size === 0) throw new ErreurLanceur(`compte ${compte.id} : fichier de clé API vide : ${fichier} (une ligne, la clé seule)`);
+  if (st.size > FICHIER_CLE_MAX) throw new ErreurLanceur(`compte ${compte.id} : fichier de clé API trop gros (${FICHIER_CLE_MAX} octets au plus) : ${fichier}`);
+  return fichier;
+}
+
+// Lit la clé d'un compte API. Appelée par le relais seulement, au vrai lancement, juste avant claude ; jamais par le
+// serveur. Accepte UTF-8 (avec ou sans BOM) et UTF-16 LE avec BOM (ce qu'écrit `>` dans Windows PowerShell 5.1), fins
+// de ligne LF ou CRLF, blancs autour retirés. Aucun message d'erreur ne cite le contenu : seulement le chemin et ce qui
+// ne va pas.
+function lireCleApi(compte, options = {}) {
+  const fichier = verifierFichierCleApi(compte, options);
+  if (!fichier) throw new ErreurLanceur(`compte ${compte.id} : pas un compte par clé API`);
+  const octets = fs.readFileSync(fichier);
+  let texte;
+  if (octets.length >= 2 && octets[0] === 0xff && octets[1] === 0xfe) texte = octets.subarray(2).toString('utf16le');
+  else texte = octets.toString('utf8').replace(/^﻿/, '');
+  const cle = texte.trim();
+  if (!cle) throw new ErreurLanceur(`compte ${compte.id} : fichier de clé API vide : ${fichier} (une ligne, la clé seule)`);
+  if (!FORME_CLE_API.test(cle)) {
+    throw new ErreurLanceur(`compte ${compte.id} : contenu inattendu dans ${fichier} (attendu : la clé seule, sur une ligne, sans espace ni « NOM= »)`);
+  }
+  return cle;
 }
 
 // Crée le dossier de configuration du compte s'il manque (au vrai lancement seulement, dans le relais).
@@ -660,6 +791,9 @@ function autorisationCarte(dossier, compte, { maison = os.homedir(), plateforme 
   const affiche = `~${path.sep}${path.relative(maison, fichier)}`;
   if (autorises === null) return { autorise: null, fichier: affiche };
   if (dossierAutorise(dossier, autorises, plateforme)) return { autorise: true, fichier: affiche };
+  // Compte par clé API : pas de commande à coller (elle lancerait claude sans la clé, que seul le relais pose).
+  // L'autorisation se fait en lançant la carte une fois sans worktree.
+  if (compte.cleApi === CLE_API_FICHIER) return { autorise: false, fichier: affiche };
   return { autorise: false, fichier: affiche, commande: commandeAutorisation(dossier, compte, plateforme) };
 }
 
@@ -1872,6 +2006,18 @@ module.exports = {
   autorisationCarte,
   deltaEnv,
   construireEnv,
+  envSansCleApi,
+  CLE_API_FICHIER,
+  VARIABLE_CLE_API,
+  VARIABLES_CLE_API,
+  VARIABLES_JETON_ABONNEMENT,
+  MARQUEUR_CLE_API,
+  NOM_DOSSIER_CLES,
+  contientCleEnClair,
+  dossierClesApi,
+  fichierCleApi,
+  verifierFichierCleApi,
+  lireCleApi,
   assurerDossierConfig,
   clesAutorisees,
   LOT_MAX,

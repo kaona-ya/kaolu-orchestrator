@@ -6,6 +6,8 @@
 //   garde rien, ne lit aucun fichier et n'écrit jamais de chemin ailleurs que dans ces requêtes.
 // - Comptes : seulement le dossier de configuration de Claude Code (CLAUDE_CONFIG_DIR), jamais de clé API ni de mot de
 //   passe. La connexion se fait dans la CLI officielle (`claude`, puis /login), avec la commande affichée ici.
+//   Un compte par clé API se coche à la création : la page n'envoie que `cleApi: "fichier"` et montre le chemin du
+//   fichier local où poser la clé ; une clé collée dans un champ est refusée avant tout envoi.
 // - Tout texte venu de la configuration passe par textContent, jamais par innerHTML.
 
 (function () {
@@ -374,12 +376,20 @@
       tete.append(el('code', 'parametres-chemin', c.chemin));
       tete.append(el('span', c.present ? 'kad-muted' : 'kad-pill kad-pill--warn', c.present ? tx('dossier présent') : tx('jamais connecté')));
       const actions = el('div', 'parametres-actions');
-      if (!c.defaut) actions.append(bouton(tx('Choisir par défaut'), () => envoyer('/api/config/compte/defaut', { id: c.id }, tx('Compte par défaut : {label}.', { label: c.label }))));
+      if (!c.defaut && !c.cleApi) actions.append(bouton(tx('Choisir par défaut'), () => envoyer('/api/config/compte/defaut', { id: c.id }, tx('Compte par défaut : {label}.', { label: c.label }))));
       actions.append(bouton(tx('Renommer'), () => editerCompte(c)));
       if (!c.principal) actions.append(bouton(tx('Retirer'), () => retirerCompte(c), 'kad-btn kad-btn--ghost kad-btn--danger'));
       const connexion = el('div', 'parametres-connexion');
-      connexion.append(el('span', 'kad-muted', tx('Connexion (dans un terminal, puis /login si demandé) :')), el('code', null, c.connexion));
-      connexion.append(bouton(tx('Copier'), () => copier(c.connexion, tx('Commande de connexion'))));
+      if (c.cleApi) {
+        // Compte par clé API : où poser le fichier de clé, jamais la clé (le serveur ne la lit pas).
+        tete.append(el('span', 'kad-pill', tx('clé API')));
+        connexion.append(el('span', 'kad-muted', tx('Clé API : fichier local, une ligne, la clé seule (lu au lancement, jamais affiché) :')), el('code', null, c.cleApi.fichier));
+        connexion.append(el('span', c.cleApi.present ? 'kad-muted' : 'kad-pill kad-pill--warn', c.cleApi.present ? tx('fichier présent') : tx('fichier absent')));
+        connexion.append(bouton(tx('Copier'), () => copier(c.cleApi.fichier, tx('Chemin du fichier de clé'))));
+      } else {
+        connexion.append(el('span', 'kad-muted', tx('Connexion (dans un terminal, puis /login si demandé) :')), el('code', null, c.connexion));
+        connexion.append(bouton(tx('Copier'), () => copier(c.connexion, tx('Commande de connexion'))));
+      }
       li.append(tete, connexion, actions);
       liste.append(li);
     }
@@ -393,19 +403,36 @@
     $('compte-label').value = c ? c.label : '';
     $('compte-nom').value = c && c.dossierConfig ? c.dossierConfig.replace(/^\.claude-/, '') : '';
     $('compte-nom').disabled = Boolean(c);
+    // Le mode (abonnement ou clé API) se choisit à la création seulement.
+    $('compte-fichier-cle').checked = Boolean(c && c.cleApi);
+    $('compte-fichier-cle').disabled = Boolean(c);
+    $('compte-fichier-cle-aide').hidden = !$('compte-fichier-cle').checked;
     $('compte-enregistrer').textContent = c ? tx('Enregistrer') : tx('Ajouter le compte');
     $('compte-annuler').hidden = !c;
     $('compte-label').focus();
   }
 
+  // Préfixe des clés Anthropic, en morceaux (la chaîne entière n'est jamais écrite dans le code).
+  const CLE_EN_CLAIR = new RegExp(['sk', 'ant', ''].join('-'), 'i');
+
   async function enregistrerCompte() {
     const nom = $('compte-nom').value.trim();
+    const api = !compteEnEdition && $('compte-fichier-cle').checked;
+    // Une clé collée dans un champ ne part jamais vers le serveur : les champs sont vidés, rien n'est recopié.
+    if (CLE_EN_CLAIR.test($('compte-label').value) || CLE_EN_CLAIR.test($('compte-nom').value)) {
+      $('compte-label').value = '';
+      if (!compteEnEdition) $('compte-nom').value = '';
+      message(tx('Clé API refusée : elle ne se tape jamais ici. Pose-la dans le fichier local affiché sous le compte.'), true);
+      return;
+    }
     const corps = compteEnEdition
       ? { nouveau: false, id: compteEnEdition, label: $('compte-label').value, nom: null }
-      : { nouveau: true, id: nom, label: $('compte-label').value, nom };
+      : { nouveau: true, id: nom, label: $('compte-label').value, nom, ...(api ? { cleApi: 'fichier' } : {}) };
     const ok = await envoyer('/api/config/compte', corps, compteEnEdition
       ? tx('Compte renommé.')
-      : tx('Compte ajouté : connecte-le une fois avec la commande affichée (dossier ~/.claude-{nom}).', { nom }));
+      : api
+        ? tx('Compte par clé API ajouté : pose la clé dans le fichier affiché sous le compte (une ligne, la clé seule).')
+        : tx('Compte ajouté : connecte-le une fois avec la commande affichée (dossier ~/.claude-{nom}).', { nom }));
     if (ok) {
       editerCompte(null);
       $('compte-formulaire').open = false;
@@ -451,6 +478,7 @@
     $('depot-enregistrer').addEventListener('click', enregistrerDepot);
     $('depot-annuler').addEventListener('click', () => { editerDepot(null); message(''); });
     $('compte-enregistrer').addEventListener('click', enregistrerCompte);
+    $('compte-fichier-cle').addEventListener('change', () => { $('compte-fichier-cle-aide').hidden = !$('compte-fichier-cle').checked; });
     $('compte-annuler').addEventListener('click', () => { editerCompte(null); message(''); });
     $('parametres-modeles-enregistrer').addEventListener('click', enregistrerModeles);
     $('parametres-orchestrateur').addEventListener('change', () => {

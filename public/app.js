@@ -229,6 +229,8 @@
       [tx('Compte'), c.label],
       ['Config', texteConfig(c)],
     ];
+    // Compte par clé API : où vit la clé (fichier local), jamais la clé elle-même.
+    if (c.cleApi) lignes.push([tx('Clé API'), tx('fichier local {fichier} (lu au lancement, jamais affiché)', { fichier: c.cleApi.fichier })]);
     for (const [cle, valeur, modifie] of lignes) {
       const dt = document.createElement('dt');
       dt.textContent = cle;

@@ -12,6 +12,9 @@
 // - Comptes Claude Code : le compte par défaut (~/.claude) est toujours là ; un compte de plus n'est qu'un nom de dossier
 //   .claude-<nom> (CLAUDE_CONFIG_DIR). Aucune clé d'API, aucun mot de passe : la connexion se fait dans la CLI (`claude`,
 //   puis /login), par une commande que Paramètres copie au clic et que le cockpit n'exécute jamais.
+//   Un compte par clé API (`cleApi: "fichier"`, choisi à la création, id en -api) ne garde ici que ce choix : la clé vit
+//   dans un fichier local (<dossier de données>/cles/<id>.txt) que l'utilisateur crée lui-même ; Paramètres n'en montre
+//   que le chemin et refuse toute clé collée dans un champ.
 // - Modèles : opus, sonnet et haiku, plus des alias personnalisés (forme stricte, jamais un flag).
 
 const fs = require('fs');
@@ -138,7 +141,11 @@ function creerConfig({
       defaut: c.id === config.compteDefaut,
       // Le dossier de config existe-t-il déjà (le compte a servi au moins une fois) ? Rien d'autre n'est lu.
       present: existe(dossier || p.join(maison, '.claude')),
-      connexion: noyau.commandeConnexion(c, plateforme),
+      // Compte par clé API : pas de commande de connexion (/login brancherait un abonnement sur ce dossier) ; seulement
+      // le chemin du fichier de clé et s'il existe (jamais lu ici).
+      ...(c.cleApi === noyau.CLE_API_FICHIER
+        ? { connexion: null, cleApi: { source: noyau.CLE_API_FICHIER, fichier: noyau.fichierCleApi(c, { plateforme, maison }), present: existe(noyau.fichierCleApi(c, { plateforme, maison })) } }
+        : { connexion: noyau.commandeConnexion(c, plateforme) }),
     };
   }
 
@@ -281,11 +288,19 @@ function creerConfig({
         if (c.depotOrchestrateur === donnees.id) c.depotOrchestrateur = null;
       });
     },
-    // { nouveau, id, label, nom } : un compte de plus (nom : le suffixe du dossier .claude-<nom>), ou un nouveau nom
-    // affiché (nouveau: false ; le dossier d'un compte existant ne change jamais).
+    // { nouveau, id, label, nom, cleApi? } : un compte de plus (nom : le suffixe du dossier .claude-<nom>), ou un nouveau
+    // nom affiché (nouveau: false ; le dossier d'un compte existant ne change jamais, son mode non plus).
+    // cleApi: "fichier" (création seulement) : un compte par clé API, dont l'id (= nom) se termine par -api.
     enregistrerCompte(donnees) {
-      noyau.clesExactes(donnees, ['nouveau', 'id', 'label', 'nom'], 'requête');
+      // Une clé collée n'est jamais recopiée dans un message : d'abord dans le nom d'un champ (le refus de clés hors liste
+      // citerait ce nom), puis la liste fermée des champs, puis dans leurs valeurs (avant tout message qui citerait l'id).
+      const refusCle = () => erreur('clé API en clair refusée : elle va dans un fichier local, jamais dans Paramètres (voir README, « API-key accounts »)');
+      if (donnees && typeof donnees === 'object' && noyau.contientCleEnClair(Object.keys(donnees))) throw refusCle();
+      noyau.clesAutorisees(donnees, ['nouveau', 'id', 'label', 'nom'], ['cleApi'], 'requête');
+      if (noyau.contientCleEnClair(donnees)) throw refusCle();
       if (typeof donnees.nouveau !== 'boolean') throw erreur('nouveau : true ou false');
+      if (donnees.cleApi !== undefined && donnees.cleApi !== noyau.CLE_API_FICHIER) throw erreur(`cleApi : seule la valeur "${noyau.CLE_API_FICHIER}" est admise`);
+      if (donnees.cleApi !== undefined && !donnees.nouveau) throw erreur('cleApi : se choisit à la création du compte seulement');
       const label = typeof donnees.label === 'string' ? donnees.label.trim() : donnees.label;
       return changer((c) => {
         const i = c.comptes.findIndex((x) => x.id === donnees.id);
@@ -298,7 +313,8 @@ function creerConfig({
         if (i >= 0) throw erreur(`un compte porte déjà l'id ${donnees.id}`);
         if (typeof donnees.nom !== 'string' || !NOM_COMPTE.test(donnees.nom)) throw erreur('nom du dossier : minuscules, chiffres et tirets (30 au plus), il devient .claude-<nom>');
         if (c.comptes.length >= noyau.COMPTES_MAX) throw erreur(`${noyau.COMPTES_MAX} comptes au plus`);
-        c.comptes.push({ id: donnees.id, label, dossierConfig: `.claude-${donnees.nom}` });
+        if (donnees.cleApi !== undefined && !donnees.nom.endsWith('-api')) throw erreur('compte par clé API : le nom du dossier se termine par -api (par exemple mon-compte-api)');
+        c.comptes.push({ id: donnees.id, label, dossierConfig: `.claude-${donnees.nom}`, ...(donnees.cleApi !== undefined ? { cleApi: noyau.CLE_API_FICHIER } : {}) });
       });
     },
     // { id } : retire un compte de la liste (son dossier .claude-<nom> reste sur le disque). Jamais le compte principal.
@@ -316,7 +332,9 @@ function creerConfig({
     choisirCompteDefaut(donnees) {
       noyau.clesExactes(donnees, ['id'], 'requête');
       return changer((c) => {
-        if (!c.comptes.some((x) => x.id === donnees.id)) throw erreur(`compte inconnu : ${String(donnees.id).slice(0, 60)}`);
+        const compte = c.comptes.find((x) => x.id === donnees.id);
+        if (!compte) throw erreur(`compte inconnu : ${String(donnees.id).slice(0, 60)}`);
+        if (compte.cleApi !== undefined) throw erreur('un compte par clé API ne peut pas être le compte par défaut');
         c.compteDefaut = donnees.id;
       });
     },

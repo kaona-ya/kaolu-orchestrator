@@ -500,6 +500,8 @@
           <input type="text" id="compte-label" class="kad-input" maxlength="80" spellcheck="false" autocomplete="off" placeholder="Compte travail">
           <label class="kad-label" for="compte-nom">Nom du dossier (devient ~/.claude-&lt;nom&gt;)</label>
           <input type="text" id="compte-nom" class="kad-input" maxlength="30" spellcheck="false" autocomplete="off" placeholder="travail">
+          <label class="parametres-module" for="compte-fichier-cle"><input type="checkbox" id="compte-fichier-cle"> <span>Compte par clé API (facturé à l'usage), clé gardée dans un fichier local</span></label>
+          <p class="aide" id="compte-fichier-cle-aide" hidden>Le nom du dossier se termine par -api (par exemple mon-compte-api). La clé ne se tape jamais ici : crée ensuite le fichier affiché sous le compte, une ligne, la clé seule.</p>
           <div class="ligne">
             <button type="button" id="compte-enregistrer" class="kad-btn kad-btn--primary">Ajouter le compte</button>
             <button type="button" id="compte-annuler" class="kad-btn kad-btn--ghost" hidden>Annuler la modification</button>

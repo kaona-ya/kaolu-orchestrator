@@ -222,8 +222,12 @@ function vueProfil(p) {
 }
 
 // Le chemin complet du dossier de config est montré à l'écran (local seulement), jamais envoyé à Gemini.
+// Compte par clé API : `cleApi` dit seulement d'où vient la clé et où poser son fichier, jamais la clé (le serveur ne la
+// lit pas).
 function vueCompte(c) {
-  return { id: c.id, label: c.label, dossierConfig: noyau.dossierConfigCompte(c) };
+  const vue = { id: c.id, label: c.label, dossierConfig: noyau.dossierConfigCompte(c) };
+  if (c.cleApi === noyau.CLE_API_FICHIER) vue.cleApi = { source: noyau.CLE_API_FICHIER, fichier: noyau.fichierCleApi(c) };
+  return vue;
 }
 
 // Ouvre l'adresse locale dans une fenêtre d'application (Edge, puis Chrome), sinon dans le navigateur par défaut.
@@ -568,6 +572,9 @@ function demarrer({
     if (avant && Date.now() - avant < ANTI_DOUBLON_MS) throw new noyau.ErreurLanceur('ce lancement vient déjà de partir', 409);
     // Même dépôt qu'une session en cours : Worktree = Oui exigé, aussi pour un lancement carte par carte.
     noyau.verifierCollisions([profil], sessionsActives());
+    // Compte par clé API : son fichier doit exister (non lu ici ; le relais le lira), sinon refus avec le chemin attendu,
+    // avant l'anti-double-clic (une fois le fichier posé, le même clic repart aussitôt).
+    noyau.verifierFichierCleApi(compte);
     recents.set(cle, Date.now());
     // Même horodatage pour la réponse et pour le relais : le nom du worktree affiché est celui qui sera créé.
     let instant = Date.now();
@@ -593,10 +600,10 @@ function demarrer({
       enAttente.set(nomTache, { profil: profil.id, dossier: profil.dossier, worktree: profil.worktree, depuis: Date.now() });
       let session;
       try {
-        // Même chaîne que la console : `node relais.js <tâche> --integre`, chemins fixes, environnement du cockpit
-        // (le relais pose CLAUDE_CONFIG_DIR pour claude.exe seulement).
+        // Même chaîne que la console : `node relais.js <tâche> --integre`, chemins fixes, environnement du cockpit sans
+        // clé API ni jeton hérités (le relais pose CLAUDE_CONFIG_DIR, et la clé d'un compte API, pour claude seulement).
         session = await terminaux.lancer(
-          { fichier: process.execPath, args: noyau.argsRelaisIntegre(tache, relaisPty), cwd: profil.dossier, env: { ...process.env } },
+          { fichier: process.execPath, args: noyau.argsRelaisIntegre(tache, relaisPty), cwd: profil.dossier, env: noyau.envSansCleApi() },
           { profil: profil.id, label: profil.label, titre: titre || profil.label, dossier: profil.dossier, worktree: profil.worktree, modele: profil.modele, effort: profil.effort, compte: compte.id, tache: nomTache, sessionId, worktreeNom },
         );
       } catch (e) {
@@ -631,6 +638,8 @@ function demarrer({
   async function ouvrirConsole(terminal, profil, tache) {
     const enfant = spawn(terminal.exe, noyau.argsTerminal(terminal, profil, tache), {
       cwd: profil.dossier,
+      // L'hôte de console n'hérite d'aucune clé API ni jeton (le relais refait l'environnement de claude).
+      env: noyau.envSansCleApi(),
       detached: true,
       stdio: 'ignore',
       shell: false,
@@ -722,6 +731,7 @@ function demarrer({
     const args = noyau.construireArgsOrchestrateur(profil, prompt, sessionId, modeles());
     const terminal = cible === 'cockpit' ? { type: 'cockpit' } : noyau.trouverTerminal();
     const claude = noyau.trouverClaude();
+    noyau.verifierFichierCleApi(compte);
     if (essai) return { ...vueOrchestrateur(pret, args), terminal: terminal.type, claude, essai: true };
     recents.set(cle, Date.now());
     const tache = noyau.ecrireTache(profil.id, compte.id, prompt, Date.now(), reglages, { sessionId });
@@ -730,7 +740,7 @@ function demarrer({
     try {
       if (cible === 'cockpit') {
         session = await terminaux.lancer(
-          { fichier: process.execPath, args: noyau.argsRelaisIntegre(tache, relaisPty), cwd: profil.dossier, env: { ...process.env } },
+          { fichier: process.execPath, args: noyau.argsRelaisIntegre(tache, relaisPty), cwd: profil.dossier, env: noyau.envSansCleApi() },
           { profil: profil.id, label: profil.label, titre: noyau.ORCH_NOM, dossier: profil.dossier, worktree: false, modele: profil.modele, effort: profil.effort, compte: compte.id, tache: nomTache, orchestrateur: true, sessionId },
         );
       } else {
@@ -800,6 +810,14 @@ function demarrer({
       }
     });
     noyau.verifierCollisions(prets.map((p) => p.profil), sessionsActives());
+    // Fichiers de clé des comptes API, vérifiés (sans être lus) avant le premier départ : tout ou rien.
+    prets.forEach((p, n) => {
+      try {
+        noyau.verifierFichierCleApi(p.compte);
+      } catch (e) {
+        throw new noyau.ErreurLanceur(`carte ${n + 1} : ${e.message}`, e.statut || 400);
+      }
+    });
     const resultats = [];
     for (const pret of prets) {
       try {

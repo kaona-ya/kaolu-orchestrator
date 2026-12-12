@@ -4704,3 +4704,348 @@ test('relance après mise à jour : arguments en liste fermée, npm par chemin a
   assert.doesNotMatch(code, /shell:\s*true|(?<![\w.])exec(Sync)?\(|spawnSync\(|\bfork\(|https?:\/\//);
   assert.match(code, /lancer\(process\.execPath, \[npm, 'ci'/);
 });
+
+// ---------------------------------------------------------------------------
+// Comptes par clé API (`cleApi: "fichier"`) : la clé vit dans <dossier de données>/cles/<id>.txt, jamais dans
+// config.json ; seul le relais la lit, au lancement ; les abonnements ne reçoivent jamais de clé héritée.
+
+// Le préfixe des clés Anthropic, en morceaux : la chaîne entière n'est jamais écrite dans le dépôt.
+const PREFIXE_CLE = ['sk', 'ant', ''].join('-');
+const CLE_COLLEE = `${PREFIXE_CLE}api03-${'Zq7w'.repeat(12)}`;
+// Une fausse clé, tirée à chaque passage (forme d'un jeton, sans le préfixe) : elle ne doit apparaître nulle part.
+const CLE_ESSAI = `kaonaessai_${require('crypto').randomBytes(24).toString('hex')}`;
+const COMPTE_API = Object.freeze({ id: 'mon-compte-api', label: 'Mon compte API', dossierConfig: '.claude-mon-compte-api', cleApi: 'fichier' });
+const sansFuite = (texte, ou) => {
+  assert.ok(!String(texte).includes(CLE_ESSAI), `${ou} : la clé du fichier apparaît`);
+  assert.ok(!String(texte).toLowerCase().includes(PREFIXE_CLE), `${ou} : une clé collée apparaît`);
+};
+
+function comptesApi(modif = {}, compte = {}) {
+  return comptesType({ comptes: [...comptesType().comptes, { ...COMPTE_API, ...compte }], ...modif });
+}
+
+test('comptes par clé API : cleApi « fichier » seulement, dossier propre, id en -api, jamais le compte par défaut', () => {
+  const comptes = noyau.validerComptes(comptesApi());
+  assert.equal(comptes.liste[2].cleApi, 'fichier');
+  assert.equal(comptes.liste[0].cleApi, undefined, 'les comptes abonnement restent sans cleApi');
+  // Une autre valeur que « fichier » : refusée, et jamais recopiée dans le message.
+  for (const valeur of ['env', 'secret-perso-1234567890', true, '', null, { fichier: 'x' }]) {
+    assert.throws(() => noyau.validerComptes(comptesApi({}, { cleApi: valeur })), (e) => {
+      assert.match(e.message, /cleApi n'admet qu'une valeur, "fichier"/);
+      if (typeof valeur === 'string' && valeur) assert.ok(!e.message.includes(valeur), e.message);
+      return true;
+    }, JSON.stringify(valeur));
+  }
+  // Un compte API garde son propre dossier (jamais ~/.claude, celui de l'abonnement).
+  assert.throws(() => noyau.validerComptes({
+    defaut: 'second',
+    comptes: [{ ...COMPTE_API, dossierConfig: null }, { id: 'second', label: 'Second', dossierConfig: '.claude-second' }],
+  }), /exige son propre dossierConfig/);
+  // Son id se termine par -api.
+  assert.throws(() => noyau.validerComptes(comptesApi({}, { id: 'mon-compte', dossierConfig: '.claude-mon-compte' })), /se termine par -api/);
+  // Jamais le compte par défaut : une carte sans compte n'est jamais facturée à l'usage.
+  assert.throws(() => noyau.validerComptes(comptesApi({ defaut: 'mon-compte-api' })), /compte par défaut ne peut pas être un compte par clé API/);
+  // Toujours une liste fermée de clés.
+  assert.throws(() => noyau.validerComptes(comptesApi({}, { cle: 'x' })), /clés attendues/);
+  // Le même compte passe par config.json entier.
+  assert.doesNotThrow(() => noyau.validerConfig({ ...CONFIG_ESSAI, comptes: comptesApi().comptes }));
+});
+
+test('comptes par clé API : une clé en clair (config.json, Paramètres) est refusée sans jamais être recopiée', () => {
+  const cas = [
+    comptesApi({}, { cleApi: CLE_COLLEE }),
+    comptesApi({}, { label: CLE_COLLEE.slice(0, 50) }),
+    comptesApi({}, { id: CLE_COLLEE.slice(0, 40) }),
+    comptesApi({}, { [CLE_COLLEE]: 'fichier' }),
+    comptesApi({}, { cle: { profonde: [CLE_COLLEE.toUpperCase()] } }),
+    comptesApi({ defaut: CLE_COLLEE }),
+    { ...comptesApi(), [CLE_COLLEE]: 1 },
+  ];
+  for (const donnees of cas) {
+    assert.throws(() => noyau.validerComptes(donnees), (e) => {
+      assert.match(e.message, /clé API en clair refusée/);
+      sansFuite(e.message, 'validerComptes');
+      return true;
+    });
+  }
+  // Par config.json : même refus, message de config.json, sans la clé.
+  assert.throws(() => noyau.validerConfig({ ...CONFIG_ESSAI, comptes: comptesApi({}, { cleApi: CLE_COLLEE }).comptes }), (e) => {
+    assert.match(e.message, /^config\.json : comptes, compte n° 3 : clé API en clair refusée/);
+    assert.ok(e.message.includes(path.join(noyau.dossierDonneesAppli(), 'cles')), 'le message dit où poser la clé');
+    sansFuite(e.message, 'validerConfig');
+    return true;
+  });
+  assert.equal(noyau.contientCleEnClair({ a: [CLE_COLLEE] }), true);
+  assert.equal(noyau.contientCleEnClair({ a: CLE_ESSAI }), false);
+});
+
+test('comptes par clé API : abonnements isolés, aucune clé ni jeton hérités (toutes casses), clé jamais posée par construireEnv', () => {
+  const comptes = noyau.validerComptes(comptesApi());
+  const [principal, second, api] = comptes.liste;
+  const base = Object.freeze({
+    PATH: 'C:\\bin',
+    ANTHROPIC_API_KEY: 'herite-1', anthropic_api_key: 'herite-2', Anthropic_Api_Key: 'herite-3',
+    ANTHROPIC_AUTH_TOKEN: 'herite-4', Anthropic_Auth_Token: 'herite-5',
+    CLAUDE_CODE_OAUTH_TOKEN: 'jeton-1', claude_code_oauth_token: 'jeton-2',
+    CLAUDE_CONFIG_DIR: 'C:\\autre',
+  });
+  const jetons = { CLAUDE_CODE_OAUTH_TOKEN: 'jeton-1', claude_code_oauth_token: 'jeton-2' };
+  // Abonnements : aucune clé ni jeton d'API, leur jeton d'abonnement éventuel reste.
+  assert.deepEqual(noyau.construireEnv(principal, base, MAISON_ESSAI), { PATH: 'C:\\bin', ...jetons });
+  assert.deepEqual(noyau.construireEnv(second, base, MAISON_ESSAI), { PATH: 'C:\\bin', ...jetons, CLAUDE_CONFIG_DIR: path.join(MAISON_ESSAI, '.claude-second') });
+  // Compte API : ni clé héritée, ni jeton d'abonnement, et pas encore sa clé (seul le relais la pose).
+  assert.deepEqual(noyau.construireEnv(api, base, MAISON_ESSAI), { PATH: 'C:\\bin', CLAUDE_CONFIG_DIR: path.join(MAISON_ESSAI, '.claude-mon-compte-api') });
+  assert.equal(base.ANTHROPIC_API_KEY, 'herite-1', 'la base n\'est jamais modifiée');
+  // Hôtes de console : l'environnement du cockpit sans clé ni jeton d'API, le reste intact.
+  assert.deepEqual(noyau.envSansCleApi(base), { PATH: 'C:\\bin', ...jetons, CLAUDE_CONFIG_DIR: 'C:\\autre' });
+  // Aperçu : un marqueur à la place de la clé, jamais la clé.
+  assert.deepEqual(noyau.deltaEnv(principal, MAISON_ESSAI), {});
+  assert.deepEqual(noyau.deltaEnv(api, MAISON_ESSAI), { CLAUDE_CONFIG_DIR: path.join(MAISON_ESSAI, '.claude-mon-compte-api'), ANTHROPIC_API_KEY: noyau.MARQUEUR_CLE_API });
+  assert.doesNotMatch(noyau.MARQUEUR_CLE_API, /[A-Za-z0-9_-]{20,}/);
+  // Un vrai processus (sans shell) : aucune variable d'authentification ne lui arrive, quelle que soit sa casse.
+  const dump = path.join(os.tmpdir(), `kaona-env-api-${process.pid}.js`);
+  fs.writeFileSync(dump, 'process.stdout.write(JSON.stringify(Object.keys(process.env).filter((k) => /^(ANTHROPIC_|CLAUDE_CODE_OAUTH)/i.test(k))))');
+  try {
+    const vues = (compte) => JSON.parse(spawnSync(process.execPath, [dump], { shell: false, encoding: 'utf8', env: noyau.construireEnv(compte, base, MAISON_ESSAI) }).stdout);
+    assert.deepEqual(vues(principal).map((k) => k.toUpperCase()).filter((k) => k.startsWith('ANTHROPIC_')), []);
+    assert.deepEqual(vues(api), []);
+  } finally {
+    fs.unlinkSync(dump);
+  }
+  // Pas de commande d'autorisation à coller pour un compte API (elle lancerait claude sans sa clé).
+  const maison = fs.mkdtempSync(path.join(os.tmpdir(), 'cockpit-maison-api-'));
+  try {
+    const a = noyau.autorisationCarte(dossierDepot('api'), api, { maison });
+    assert.equal(a.autorise, false);
+    assert.equal(a.commande, undefined);
+    assert.ok(noyau.autorisationCarte(dossierDepot('api'), second, { maison }).commande);
+  } finally {
+    fs.rmSync(maison, { recursive: true, force: true });
+  }
+});
+
+test('comptes par clé API : fichier <dossier de données>/cles/<id>.txt, lu en UTF-8 (BOM), UTF-16, CRLF ; erreurs avec le chemin, jamais le contenu', () => {
+  const api = noyau.validerComptes(comptesApi()).liste[2];
+  const principal = noyau.validerComptes(comptesApi()).liste[0];
+  // Le dossier des clés est celui des données de l'application, rien d'autre (aucun repli ailleurs).
+  const dossier = path.join(process.env.KAONA_ORCHESTRATOR_DATA_DIR, 'cles');
+  assert.equal(noyau.dossierClesApi(), dossier);
+  assert.equal(noyau.dossierClesApi(), path.join(noyau.dossierDonneesAppli(), 'cles'));
+  assert.equal(noyau.fichierCleApi(api), path.join(dossier, 'mon-compte-api.txt'));
+  assert.equal(noyau.dossierClesApi({ plateforme: 'win32', env: { LOCALAPPDATA: 'C:\\L' }, maison: 'C:\\Users\\moi' }), 'C:\\L\\KaonaOrchestrator\\cles');
+  assert.equal(noyau.fichierCleApi(api, { plateforme: 'win32', env: { LOCALAPPDATA: 'C:\\L' }, maison: 'C:\\Users\\moi' }), 'C:\\L\\KaonaOrchestrator\\cles\\mon-compte-api.txt');
+  assert.equal(noyau.dossierClesApi({ plateforme: 'win32', env: {}, maison: 'C:\\Users\\moi' }), noyau.dossierDonneesAppli({ plateforme: 'win32', env: {}, maison: 'C:\\Users\\moi' }) + '\\cles');
+  assert.equal(noyau.fichierCleApi(api, { plateforme: 'darwin', env: {}, maison: '/Users/moi' }), '/Users/moi/Library/Application Support/KaonaOrchestrator/cles/mon-compte-api.txt');
+  assert.equal(noyau.dossierClesApi({ plateforme: 'darwin', env: { KAONA_ORCHESTRATOR_DATA_DIR: '/tmp/essai' }, maison: '/Users/moi' }), '/tmp/essai/cles');
+  assert.throws(() => noyau.fichierCleApi(principal), /pas un compte par clé API/);
+  assert.equal(noyau.verifierFichierCleApi(principal), null, 'un compte abonnement n\'a pas de fichier de clé');
+  assert.throws(() => noyau.lireCleApi(principal), /pas un compte par clé API/);
+
+  const fichier = noyau.fichierCleApi(api);
+  fs.rmSync(dossier, { recursive: true, force: true });
+  try {
+    // Absent : refus clair avec le chemin attendu.
+    for (const f of [() => noyau.verifierFichierCleApi(api), () => noyau.lireCleApi(api)]) {
+      assert.throws(f, (e) => {
+        assert.match(e.message, /fichier de clé API absent, attendu ici : /);
+        assert.ok(e.message.includes(fichier), e.message);
+        return true;
+      });
+    }
+    fs.mkdirSync(dossier, { recursive: true });
+    const ecrire = (contenu) => fs.writeFileSync(fichier, contenu);
+    // Formes admises : la clé seule, blancs et fin de ligne retirés, BOM UTF-8 ou UTF-16 LE.
+    for (const contenu of [CLE_ESSAI, `${CLE_ESSAI}\n`, `${CLE_ESSAI}\r\n`, `  ${CLE_ESSAI} \r\n\r\n`, `\uFEFF${CLE_ESSAI}\r\n`,
+      Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(`${CLE_ESSAI}\r\n`, 'utf16le')])]) {
+      ecrire(contenu);
+      assert.equal(noyau.verifierFichierCleApi(api), fichier);
+      assert.equal(noyau.lireCleApi(api), CLE_ESSAI, JSON.stringify(String(contenu).slice(0, 12)));
+    }
+    // Vide, blancs seuls, « NOM=valeur », deux lignes, espace au milieu : refus avec le chemin, jamais le contenu.
+    const refus = (contenu, motif) => {
+      ecrire(contenu);
+      assert.throws(() => noyau.lireCleApi(api), (e) => {
+        assert.match(e.message, motif);
+        assert.ok(e.message.includes(fichier), e.message);
+        sansFuite(e.message, 'lireCleApi');
+        return true;
+      }, motif.source);
+    };
+    refus('', /fichier de clé API vide/);
+    refus(' \r\n\t\n', /fichier de clé API vide/);
+    refus(`ANTHROPIC_API_KEY=${CLE_ESSAI}`, /contenu inattendu/);
+    refus(`${CLE_ESSAI}\n${CLE_ESSAI}`, /contenu inattendu/);
+    refus(`${CLE_ESSAI.slice(0, 20)} ${CLE_ESSAI.slice(20)}`, /contenu inattendu/);
+    refus('x'.repeat(5000), /trop gros/);
+    // Un dossier à la place du fichier : refusé.
+    fs.rmSync(fichier);
+    fs.mkdirSync(fichier);
+    assert.throws(() => noyau.verifierFichierCleApi(api), /doit être un simple fichier/);
+  } finally {
+    fs.rmSync(dossier, { recursive: true, force: true });
+  }
+});
+
+test('comptes par clé API : seul relais.js lit la clé ; le serveur vérifie le fichier sans le lire ; aucun hôte n\'hérite d\'une clé', () => {
+  // Tous les fichiers de code de l'application (tests exceptés) : lireCleApi n'est appelée que par relais.js.
+  const fichiers = [];
+  const parcourir = (d) => {
+    for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+      if (['node_modules', '.git', 'vendor'].includes(e.name)) continue;
+      const f = path.join(d, e.name);
+      if (e.isDirectory()) parcourir(f);
+      else if (/\.(c|m)?js$/.test(e.name) && !/^test.*\.js$/.test(e.name)) fichiers.push(f);
+    }
+  };
+  parcourir(__dirname);
+  const appels = {};
+  for (const f of fichiers) {
+    const n = (fs.readFileSync(f, 'utf8').match(/\blireCleApi\(/g) || []).length;
+    if (n) appels[path.relative(__dirname, f)] = n;
+  }
+  assert.deepEqual(appels, { 'noyau.js': 1, 'relais.js': 1 }, 'noyau.js la définit, relais.js seul l\'appelle');
+  assert.match(fs.readFileSync(path.join(__dirname, 'noyau.js'), 'utf8'), /\nfunction lireCleApi\(/);
+  // Le relais pose la clé dans l'environnement de claude, après construireEnv, et n'écrit jamais l'environnement.
+  const relais = fs.readFileSync(noyau.RELAIS, 'utf8');
+  assert.match(relais, /if \(api\) env\[noyau\.VARIABLE_CLE_API\] = noyau\.lireCleApi\(compte\);/);
+  assert.ok(relais.indexOf('noyau.lireCleApi(') > relais.indexOf('noyau.construireEnv(compte)'));
+  assert.ok(relais.indexOf('noyau.lireCleApi(') < relais.indexOf('spawn(claude'));
+  assert.doesNotMatch(relais, /console\.|\$\{env\b|\$\{env\[|JSON\.stringify\(env/);
+  // Le serveur vérifie l'existence du fichier (carte, Tout lancer, orchestrateur), ne le lit jamais.
+  const serveur = fs.readFileSync(path.join(__dirname, 'serveur.js'), 'utf8');
+  assert.equal((serveur.match(/noyau\.verifierFichierCleApi\(/g) || []).length, 3);
+  // Hôtes de console : plus aucune copie brute de l'environnement du cockpit.
+  for (const nom of ['serveur.js', 'terminaux.js']) {
+    const texte = fs.readFileSync(path.join(__dirname, nom), 'utf8');
+    assert.doesNotMatch(texte, /env: \{ \.\.\.process\.env \}/, nom);
+  }
+  assert.equal((serveur.match(/env: noyau\.envSansCleApi\(\)/g) || []).length, 3, 'deux pseudo-terminaux et la console externe');
+  assert.match(fs.readFileSync(path.join(__dirname, 'terminaux.js'), 'utf8'), /env: noyau\.envSansCleApi\(commande\.env \|\| process\.env\)/);
+  // Paramètres : une case à cocher, jamais un champ où taper la clé.
+  const html = fs.readFileSync(path.join(__dirname, 'public', 'index.html'), 'utf8');
+  assert.match(html, /<input type="checkbox" id="compte-fichier-cle">/);
+  assert.doesNotMatch(html, /type="password"/);
+});
+
+test('comptes par clé API : zéro fuite (API, aperçu, essai, Tout lancer, orchestrateur, Paramètres, journal), refus clair sans fichier', async () => {
+  const fichierConfig = path.join(RACINE_ESSAI, 'config-api', 'config.json');
+  fs.mkdirSync(path.dirname(fichierConfig), { recursive: true });
+  fs.writeFileSync(fichierConfig, `${JSON.stringify({ ...CONFIG_ESSAI, comptes: [...CONFIG_ESSAI.comptes, COMPTE_API] }, null, 2)}\n`);
+  const api = noyau.validerComptes(comptesApi()).liste[2];
+  const fichierCle = noyau.fichierCleApi(api);
+  fs.rmSync(path.dirname(fichierCle), { recursive: true, force: true });
+  const journal = [];
+  const s = await demarrer({ essai: true, ouvrirNavigateur: false, journal: (...l) => journal.push(l.join(' ')), fichierConfig });
+  const reponses = [];
+  const envoyer = async (chemin, corps) => {
+    const r = await poster(s, chemin, corps);
+    reponses.push(r.texte);
+    return r;
+  };
+  const lire = async (chemin) => {
+    const r = await requete(s.port, { chemin, entetes: { Host: `127.0.0.1:${s.port}`, 'X-Lanceur-Jeton': s.jeton } });
+    reponses.push(r.texte);
+    return r;
+  };
+  const carte = { profil: 'api', prompt: 'Point du jour.', compte: 'mon-compte-api' };
+  const cibleOrch = ESTWIN ? 'console' : 'cockpit';
+  try {
+    // Sans fichier de clé : chaque lancement est refusé avec le chemin attendu, avant tout départ.
+    let r = await envoyer(cheminLancer(), carte);
+    assert.equal(r.statut, 400, r.texte);
+    assert.match(JSON.parse(r.texte).erreur, /compte mon-compte-api : fichier de clé API absent, attendu ici : /);
+    assert.ok(JSON.parse(r.texte).erreur.includes(fichierCle));
+    r = await envoyer(cheminLancer(true), { cartes: [{ profil: 'docs', prompt: 'a' }, carte] });
+    assert.equal(r.statut, 400, r.texte);
+    assert.match(JSON.parse(r.texte).erreur, /^carte 2 : compte mon-compte-api : fichier de clé API absent/);
+    if (ESTWIN) {
+      r = await envoyer('/api/orchestrateur-claude/lancer', { cible: cibleOrch, compte: 'mon-compte-api' });
+      assert.equal(r.statut, 400, r.texte);
+      assert.match(JSON.parse(r.texte).erreur, /fichier de clé API absent/);
+    }
+    // L'aperçu, lui, ne lance rien : il montre le marqueur, jamais la clé.
+    r = await envoyer('/api/apercu', carte);
+    assert.equal(r.statut, 200, r.texte);
+    assert.equal(JSON.parse(r.texte).env.ANTHROPIC_API_KEY, noyau.MARQUEUR_CLE_API);
+
+    // Avec le fichier : lancements acceptés (essai : rien ne part), la clé n'apparaît nulle part.
+    fs.mkdirSync(path.dirname(fichierCle), { recursive: true });
+    fs.writeFileSync(fichierCle, `\uFEFF${CLE_ESSAI}\r\n`);
+    r = await envoyer(cheminLancer(), { ...carte, prompt: 'Point du jour, deux.' });
+    if (ESTWIN || r.statut === 200) {
+      assert.equal(r.statut, 200, r.texte);
+      const d = JSON.parse(r.texte);
+      assert.equal(d.essai, true);
+      assert.equal(d.env.ANTHROPIC_API_KEY, noyau.MARQUEUR_CLE_API);
+      assert.equal(d.compte.cleApi.fichier, fichierCle);
+    }
+    r = await envoyer(cheminLancer(true), { cartes: [{ profil: 'docs', prompt: 'b' }, { ...carte, prompt: 'Point du jour, trois.' }] });
+    assert.notEqual(r.statut, 400, r.texte);
+    r = await envoyer('/api/orchestrateur-claude/apercu', { compte: 'mon-compte-api' });
+    assert.equal(r.statut, 200, r.texte);
+    assert.deepEqual(JSON.parse(r.texte).compte.cleApi, { source: 'fichier', fichier: fichierCle });
+    assert.equal(JSON.parse(r.texte).env.ANTHROPIC_API_KEY, noyau.MARQUEUR_CLE_API);
+    if (ESTWIN) {
+      r = await envoyer('/api/orchestrateur-claude/lancer', { cible: cibleOrch, compte: 'mon-compte-api' });
+      assert.equal(r.statut, 200, r.texte);
+    }
+    r = await lire('/api/profils');
+    assert.equal(r.statut, 200, r.texte);
+    const vue = JSON.parse(r.texte).comptes.find((c) => c.id === 'mon-compte-api');
+    assert.deepEqual(vue.cleApi, { source: 'fichier', fichier: fichierCle });
+    assert.equal(JSON.parse(r.texte).comptes.find((c) => c.id === 'second').cleApi, undefined);
+    for (const chemin of ['/api/contexte', '/api/amorcage', '/api/config']) await lire(chemin);
+    for (const texte of reponses) sansFuite(texte, 'réponse du serveur');
+    for (const ligne of journal) sansFuite(ligne, 'journal');
+    // Le fichier de clé n'a été ni modifié ni effacé par le serveur.
+    assert.equal(fs.readFileSync(fichierCle, 'utf8'), `\uFEFF${CLE_ESSAI}\r\n`);
+  } finally {
+    s.serveur.close();
+    fs.rmSync(path.dirname(fichierCle), { recursive: true, force: true });
+  }
+});
+
+test('comptes par clé API : Paramètres crée un compte « fichier » (nom en -api), montre le chemin, refuse toute clé collée', () => {
+  const fichier = path.join(RACINE_ESSAI, 'config-comptes-api', 'config.json');
+  const maison = fs.mkdtempSync(path.join(os.tmpdir(), 'cockpit-maison-cfg-api-'));
+  try {
+    const p = configModule.creerConfig({ fichier, maison, plateforme: ESTWIN ? 'win32' : process.platform, trouverClaude: () => 'claude' });
+    let v = p.enregistrerCompte({ nouveau: true, id: 'mon-compte-api', label: 'Mon compte API', nom: 'mon-compte-api', cleApi: 'fichier' });
+    const compte = v.comptes.find((c) => c.id === 'mon-compte-api');
+    assert.equal(compte.dossierConfig, '.claude-mon-compte-api');
+    assert.equal(compte.connexion, null, 'pas de /login pour un compte API');
+    assert.deepEqual(compte.cleApi, { source: 'fichier', fichier: path.join(noyau.dossierDonneesAppli(), 'cles', 'mon-compte-api.txt'), present: false });
+    assert.deepEqual(JSON.parse(fs.readFileSync(fichier, 'utf8')).comptes.find((c) => c.id === 'mon-compte-api'),
+      { id: 'mon-compte-api', label: 'Mon compte API', dossierConfig: '.claude-mon-compte-api', cleApi: 'fichier' });
+    // Renommer garde le mode ; le changer après coup est refusé.
+    v = p.enregistrerCompte({ nouveau: false, id: 'mon-compte-api', label: 'API', nom: null });
+    assert.equal(JSON.parse(fs.readFileSync(fichier, 'utf8')).comptes.find((c) => c.id === 'mon-compte-api').cleApi, 'fichier');
+    assert.throws(() => p.enregistrerCompte({ nouveau: false, id: 'mon-compte-api', label: 'API', nom: null, cleApi: 'fichier' }), /à la création du compte seulement/);
+    assert.throws(() => p.enregistrerCompte({ nouveau: true, id: 'autre', label: 'Autre', nom: 'autre', cleApi: 'fichier' }), /se termine par -api/);
+    assert.throws(() => p.enregistrerCompte({ nouveau: true, id: 'autre-api', label: 'Autre', nom: 'autre-api', cleApi: 'env' }), /seule la valeur "fichier"/);
+    assert.throws(() => p.choisirCompteDefaut({ id: 'mon-compte-api' }), /ne peut pas être le compte par défaut/);
+    // Une clé collée dans un champ (ou en nom de champ) : refusée, jamais recopiée, rien d'écrit.
+    const avant = fs.readFileSync(fichier, 'utf8');
+    for (const donnees of [
+      { nouveau: true, id: 'autre-api', label: CLE_COLLEE.slice(0, 50), nom: 'autre-api', cleApi: 'fichier' },
+      { nouveau: true, id: CLE_COLLEE, label: 'Autre', nom: CLE_COLLEE },
+      { nouveau: false, id: CLE_COLLEE, label: 'Autre', nom: null },
+      { nouveau: true, id: 'autre-api', label: 'Autre', nom: 'autre-api', cleApi: CLE_COLLEE },
+      { nouveau: true, id: 'autre-api', label: 'Autre', nom: 'autre-api', [CLE_COLLEE]: 'x' },
+    ]) {
+      assert.throws(() => p.enregistrerCompte(donnees), (e) => {
+        assert.match(e.message, /clé API en clair refusée/);
+        sansFuite(e.message, 'Paramètres');
+        return true;
+      });
+    }
+    assert.equal(fs.readFileSync(fichier, 'utf8'), avant);
+    // La page bloque aussi la clé avant tout envoi, et n'envoie que cleApi: 'fichier'.
+    const vueJs = fs.readFileSync(path.join(__dirname, 'public', 'parametres-vue.js'), 'utf8');
+    assert.match(vueJs, /const CLE_EN_CLAIR = new RegExp\(\['sk', 'ant', ''\]\.join\('-'\), 'i'\);/);
+    assert.match(vueJs, /\.\.\.\(api \? \{ cleApi: 'fichier' \} : \{\}\)/);
+    assert.ok(vueJs.indexOf('CLE_EN_CLAIR.test(') < vueJs.indexOf("envoyer('/api/config/compte', corps"), 'refus avant l\'envoi');
+  } finally {
+    fs.rmSync(maison, { recursive: true, force: true });
+  }
+});

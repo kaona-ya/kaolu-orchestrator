@@ -32,6 +32,8 @@ launch with one click.
 
 - Everything runs on your machine: a local server on `127.0.0.1`, an Electron window, built-in terminals.
 - It uses **your own Claude Code CLI login**. No API key, no password, nothing about your account is stored by the app.
+  An optional *API-key account* reads its key from a local file that you create yourself (see
+  [API-key accounts](#api-key-accounts)); the key never goes into `config.json`, the UI or the logs.
 - The web orchestrator is only opened in your default browser. The app never talks to it: you copy and paste.
 
 > Version française plus bas : [Français](#français).
@@ -96,6 +98,8 @@ Nothing has to be edited by hand. On the first launch **Settings** opens by itse
    - Copy the **sign-in command** shown under the account and run it once in a terminal. Then sign in inside Claude
      Code with `/login`.
    - The app never runs that command and never reads anything from the account folder.
+   - To bill a session to an Anthropic API key instead of a subscription, tick *API-key account* when you add the
+     account. See [API-key accounts](#api-key-accounts).
 4. **Models**: `opus`, `sonnet` and `haiku` are built in. You can add a custom model alias that your account can use;
    it is passed to `claude --model`.
 5. **Language**: Français / English. It switches live. **Theme**: Dark (default) or Light, applied at once to the whole
@@ -138,6 +142,42 @@ All of this runs in the local Node server, only on your click, and only towards 
 cloned. The Electron window itself never makes a network request. In browser mode started from a console
 (`npm run browser`), restart the cockpit yourself after an update.
 
+## API-key accounts
+
+An account can use an Anthropic API key (pay as you go) instead of a Claude subscription. The key is never typed in
+the app and never stored in `config.json`.
+
+1. In **Settings → Claude Code accounts**, *Add an account*, tick *API-key account*, and give a folder name that ends
+   with `-api`, for example `my-account-api`. The account id is the same name; its Claude Code folder is
+   `~/.claude-my-account-api`.
+2. Create the key file shown under the account: **one line, the key alone** (UTF-8 with or without BOM, or UTF-16
+   with BOM; LF or CRLF). The file is `cles/<id>.txt` inside the app's data folder:
+
+   | | |
+   | --- | --- |
+   | Windows | `%LOCALAPPDATA%\KaonaOrchestrator\cles\my-account-api.txt` |
+   | macOS | `~/Library/Application Support/KaonaOrchestrator/cles/my-account-api.txt` |
+
+   On Windows (PowerShell), for example: create the folder, then paste the key in Notepad and save it there. On macOS,
+   keep the file private (`chmod 600`). The data folder is already restricted to you.
+3. Pick that account on a card and launch it. Claude Code may ask once, in that session, to confirm the key.
+
+Rules, all checked by the server and again by the relay:
+
+- `config.json` only says `"cleApi": "fichier"` for that account. A key pasted into `config.json` or into a Settings
+  field is refused, and the error never repeats it.
+- An API-key account always has its own folder (never `~/.claude`), its id ends with `-api`, and it can never be the
+  default account: a card without an account always runs on a subscription.
+- Before a launch (a card, *Launch all*, or the Claude orchestrator) the server checks that the key file exists,
+  **without reading it**. If it is missing, the launch is refused with the exact path expected.
+- Only the relay (`relais.js`) reads the file, at launch, and puts the key in the environment of `claude` and nowhere
+  else: not in the task file, not in the API responses (the preview shows a masked marker), not in the logs.
+- Subscriptions stay isolated: `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` inherited from the environment that
+  started the cockpit (any letter case) are removed for every account and for the console hosts; an API-key account
+  also gets no inherited `CLAUDE_CODE_OAUTH_TOKEN`.
+- There is no sign-in command for an API-key account (`/login` would attach a subscription to its folder). To trust a
+  repository before using worktrees, launch one card without a worktree first.
+
 ## Where your data lives
 
 | | |
@@ -151,6 +191,7 @@ That folder holds the following, and **nothing from it is ever inside the Git re
 - personal orders (`ordres.json`);
 - pasted screenshots (`captures/`);
 - one-time task files and logs (`taches/`, with `lanceur.log`, `bureau.log` and `mise-a-jour.log`);
+- the key files of API-key accounts, if you create any (`cles/<id>.txt`, written by you, read only by the relay);
 - the Electron profile.
 
 The folder is restricted to you: an explicit ACL for you and SYSTEM on Windows, mode `0700` on macOS.
@@ -241,7 +282,8 @@ lances d'un clic.
 
 - Tout tourne sur ta machine : serveur local sur `127.0.0.1`, fenêtre Electron, terminaux intégrés.
 - Le cockpit utilise **ta propre connexion à Claude Code CLI** : aucune clé API, aucun mot de passe, rien de ton
-  compte n'est gardé par l'application.
+  compte n'est gardé par l'application. Un *compte par clé API*, facultatif, lit sa clé dans un fichier local que tu
+  crées toi-même (voir plus bas) : elle n'entre jamais dans `config.json`, l'interface ni les journaux.
 - L'orchestrateur Web s'ouvre seulement dans ton navigateur. L'application ne lui parle jamais : tu copies et colles.
 - **Mode navigateur (`npm run browser`) : poste à un seul utilisateur.** Le secret d'ouverture, à usage unique, passe
   par la ligne de commande du navigateur (ou de `open`, `rundll32`) : sur un ordinateur partagé, un autre compte peut
@@ -279,6 +321,17 @@ lances d'un clic.
   - Le compte par défaut (`~/.claude`) est toujours là.
   - Un compte de plus, c'est un nom de dossier (`.claude-<nom>`, via `CLAUDE_CONFIG_DIR`).
   - Copie la **commande de connexion** affichée, lance-la une fois dans un terminal, puis `/login` dans Claude Code.
+  - **Compte par clé API** (facturé à l'usage) : coche *Compte par clé API* à l'ajout, avec un nom de dossier qui se
+    termine par `-api` (par exemple `mon-compte-api`). Crée ensuite le fichier affiché sous le compte, une ligne, la
+    clé seule :
+    - Windows : `%LOCALAPPDATA%\KaonaOrchestrator\cles\mon-compte-api.txt`
+    - Mac : `~/Library/Application Support/KaonaOrchestrator/cles/mon-compte-api.txt`
+
+    `config.json` ne dit que `"cleApi": "fichier"` ; une clé collée dans la configuration ou dans un champ est refusée
+    sans être recopiée. Le serveur vérifie que le fichier existe avant chaque lancement, sans le lire (sinon refus avec
+    le chemin attendu) ; seul le relais le lit et pose la clé dans l'environnement de `claude`. Un compte par clé API a
+    toujours son propre dossier, n'est jamais le compte par défaut, et les comptes abonnement ne reçoivent jamais de
+    clé héritée (`ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, toutes casses).
 - **Langue Français / English** : appliquée tout de suite. **Thème** Sombre (par défaut) ou Clair, appliqué à tout le
   cockpit, terminaux compris. La même page montre l'**adresse locale** (`127.0.0.1:<port>`, ce poste seulement).
 - **Adresse de l'orchestrateur Web** : https seulement.
@@ -318,7 +371,8 @@ Le dossier de données :
 - Windows : `%LOCALAPPDATA%\KaonaOrchestrator\`
 - Mac : `~/Library/Application Support/KaonaOrchestrator/`
 
-Il contient `config.json`, les ordres perso, les captures, les tâches et les journaux. Il est protégé (ACL sous
+Il contient `config.json`, les ordres perso, les captures, les tâches, les journaux et, si tu en crées, les fichiers
+de clé des comptes par clé API (`cles/<id>.txt`). Il est protégé (ACL sous
 Windows, `0700` sur Mac) et n'est jamais dans le dépôt Git.
 
 ### Tests

@@ -172,7 +172,8 @@ function essayerMode(pty, dll, delaiMs = 15000, plateforme = process.platform) {
         fichier: process.execPath,
         args: ['-e', 'process.stdout.write("kaona-pty-" + "ok")'],
         cwd: __dirname,
-        env: { ...process.env },
+        // Essai du moteur : l'environnement du cockpit, sans clé API ni jeton hérités.
+        env: noyau.envSansCleApi(),
         cols: 80,
         rows: 10,
         dll,
@@ -354,6 +355,8 @@ function creerTerminaux({ chargement = chargerMoteur(), journal = () => {}, essa
   const vivantes = () => [...sessions.values()].filter((s) => s.fin === null);
 
   // `commande` : { fichier, args, cwd, env } fixés par le serveur ; `meta` : ce que la page affiche.
+  // L'environnement passé est encore purgé ici de toute clé API ou jeton hérités (toutes casses) : un pseudo-terminal ne
+  // porte jamais de clé ; seul le relais pose celle d'un compte API, pour claude.
   async function lancer(commande, meta) {
     const d = await verifier();
     if (d.etat !== 'pret') throw new noyau.ErreurLanceur(`terminal intégré indisponible : ${d.raison}${d.correction ? ` (${d.correction})` : ''}`, 503);
@@ -375,7 +378,7 @@ function creerTerminaux({ chargement = chargerMoteur(), journal = () => {}, essa
       pid: null,
       attendus: [],
     };
-    s.pty = ouvrirPty(pty, { ...commande, cols: s.cols, rows: s.rows, dll: d.mode === 'conpty.dll', plateforme }, (texte) => {
+    s.pty = ouvrirPty(pty, { ...commande, env: noyau.envSansCleApi(commande.env || process.env), cols: s.cols, rows: s.rows, dll: d.mode === 'conpty.dll', plateforme }, (texte) => {
       s.tampon.ajouter(texte);
       signaler({ type: 'sortie', id, texte });
       const change = s.suivi.ajouter(texte);

@@ -4,7 +4,8 @@
 // Il relit la tâche (puis l'efface), revérifie le dépôt dans config.json (et son dossier sur le disque), les réglages de
 // la carte contre leurs listes fermées et le compte dans config.json,
 // puis démarre claude avec un tableau d'arguments, sans shell, dans le dossier du dépôt. Le compte
-// ne change que l'environnement de claude.exe (CLAUDE_CONFIG_DIR), jamais celui du système. La console est la sienne :
+// ne change que l'environnement de claude.exe (CLAUDE_CONFIG_DIR, et pour un compte par clé API, ANTHROPIC_API_KEY lue
+// ici dans son fichier local), jamais celui du système. La console est la sienne :
 // Claude Code y tourne en mode interactif.
 // En console, il attend Entrée à la fin ; intégré, il sort aussitôt avec le code de Claude Code (le cockpit l'affiche).
 // (09/12) Une carte lancée dans le cockpit porte l'id de session tiré par le serveur (`--session-id`) : le cockpit relit
@@ -53,6 +54,11 @@ function principal() {
   const claude = noyau.trouverClaude();
   const dossierConfig = noyau.assurerDossierConfig(compte);
   const env = noyau.construireEnv(compte);
+  // Compte par clé API : le SEUL endroit où la clé est lue (fichier local, hors du dépôt) et posée, dans l'environnement
+  // de claude uniquement. Elle n'est jamais écrite à l'écran, dans un journal ni dans la tâche. construireEnv a déjà
+  // retiré toute clé héritée : un compte abonnement n'en reçoit donc aucune.
+  const api = compte.cleApi === noyau.CLE_API_FICHIER;
+  if (api) env[noyau.VARIABLE_CLE_API] = noyau.lireCleApi(compte);
 
   process.title = `Claude - ${profil.label} - ${compte.id}`;
   process.stdout.write(
@@ -64,6 +70,7 @@ function principal() {
     `  effort   ${profil.effort}\n` +
     `  compte   ${compte.label}\n` +
     `  config   ${dossierConfig ? `${noyau.VARIABLE_CONFIG}=${dossierConfig}` : 'par défaut (~/.claude)'}\n` +
+    (api ? `  clé API  ${noyau.VARIABLE_CLE_API} posée depuis le fichier local (jamais affichée)\n` : '') +
     `  prompt   ${tache.prompt.length} caractères\n\n`,
   );
 

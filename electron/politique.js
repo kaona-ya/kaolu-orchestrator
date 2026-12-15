@@ -3,7 +3,7 @@
 // ces règles sont testées telles quelles par `node --test` (test-bureau.js), puis appliquées par coquille.js.
 //
 // Une seule page : la fenêtre du cockpit, qui charge la page du serveur local (http://127.0.0.1:<port>/) dans sa propre
-// session (persist:cockpit), sans preload, sans canal IPC, sans API Node, en sandbox. Elle ne joint que l'origine du
+// session (persist:cockpit), sans API Node, en sandbox, avec pour seul pont preload-cockpit.js (boutons et poignées de la fenêtre). Elle ne joint que l'origine du
 // serveur et son WebSocket ; un lien vers un autre site part dans le navigateur par défaut (adresse http(s) publique
 // seulement). (07/12) La vue Gemini intégrée et sa session persist:gemini sont retirées : Google refuse la connexion
 // dans une vue embarquée ; Gemini Web s'ouvre dans le navigateur par défaut, par le serveur.

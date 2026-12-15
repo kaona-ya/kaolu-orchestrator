@@ -3,7 +3,7 @@
 // de navigateur ni console.
 // - Le serveur local du cockpit (serveur.js) tourne à part, sous le Node du système : `node serveur.js --coquille`, sur
 //   127.0.0.1 et port éphémère, avec tous ses garde-fous (jeton, Host, Origin, listes fermées). La fenêtre charge sa page,
-//   et rien d'autre : ni preload, ni canal IPC, ni page tierce.
+//   et rien d'autre : ni page tierce. Seul préchargement : preload-cockpit.js (boutons de la fenêtre et poignées de redimensionnement).
 // - Fermer la fenêtre (ou Cmd+Q) avec des terminaux intégrés qui tournent : confirmation native, puis arrêt propre de
 //   chaque session et du serveur, sans orphelin (voir serveur-local.js).
 // - Gemini Web n'est plus intégré (07/12) : Google refuse la connexion dans une vue embarquée. « Ouvrir Gemini Web ↗ »

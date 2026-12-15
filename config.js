@@ -70,11 +70,12 @@ function creerConfig({
     const temp = `${fichier}.${crypto.randomBytes(6).toString('hex')}.tmp`;
     // (09/12) Thème par défaut (Sombre) : la clé n'est pas écrite, pour qu'une version d'avant le choix du thème relise
     // toujours ce fichier. Seul le thème Clair l'ajoute.
-    const { theme, accent, raccourcis, ...reste } = net;
+    const { theme, accent, raccourcis, largeurs, ...reste } = net;
     const aEcrire = { ...reste };
     if (theme !== noyau.THEME_DEFAUT) aEcrire.theme = theme;
     if (accent !== noyau.ACCENT_DEFAUT) aEcrire.accent = accent;
     if (Object.keys(raccourcis).length) aEcrire.raccourcis = raccourcis;
+    if (Object.keys(largeurs).length) aEcrire.largeurs = largeurs;
     try {
       fs.writeFileSync(temp, `${JSON.stringify(aEcrire, null, 2)}\n`, { mode: 0o600, flag: 'wx' });
       fs.renameSync(temp, fichier);
@@ -171,6 +172,7 @@ function creerConfig({
       theme: config.theme,
       accent: config.accent,
       raccourcis: config.raccourcis,
+      largeurs: config.largeurs,
       urlOrchestrateur: config.urlOrchestrateur,
       urlDefaut: noyau.URL_ORCHESTRATEUR_DEFAUT,
       urlPersonnalisee: config.urlOrchestrateur !== noyau.URL_ORCHESTRATEUR_DEFAUT,
@@ -209,6 +211,9 @@ function creerConfig({
     },
     accent() {
       return lire().config.accent;
+    },
+    largeurs() {
+      return lire().config.largeurs;
     },
     modules() {
       return lire().config.modules;
@@ -260,6 +265,12 @@ function creerConfig({
       noyau.clesExactes(donnees, ['accent'], 'requête');
       if (!noyau.ACCENTS.includes(donnees.accent)) throw erreur('accent : couleur de la liste attendue');
       return changer((c) => { c.accent = donnees.accent; });
+    },
+    // { largeurs } : largeurs réglées à la main ({} pour revenir aux largeurs d'origine).
+    changerLargeurs(donnees) {
+      noyau.clesExactes(donnees, ['largeurs'], 'requête');
+      try { noyau.validerLargeurs(donnees.largeurs); } catch (e) { throw erreur(e.message); }
+      return changer((c) => { c.largeurs = donnees.largeurs; });
     },
     // { raccourcis } : les raccourcis clavier de l'interface.
     changerRaccourcis(donnees) {

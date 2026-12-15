@@ -1274,7 +1274,7 @@ test('cloisonnement : 127.0.0.1, jeton et garde-fous sur chaque route d\'exécut
       // Orchestrateur Claude (lecture seule) : aperçu, lancement et lecture de son lot, mêmes contrôles.
       '/api/orchestrateur-claude/apercu', '/api/orchestrateur-claude/lancer', '/api/orchestrateur-claude/lot', '/api/preferences/langue',
       // (09/12) Thème Sombre / Clair (Paramètres) : mêmes contrôles.
-      '/api/preferences/theme', '/api/preferences/accent', '/api/preferences/raccourcis',
+      '/api/preferences/theme', '/api/preferences/accent', '/api/preferences/raccourcis', '/api/preferences/largeurs',
       // Modules du cockpit (Paramètres) : mêmes contrôles.
       '/api/preferences/modules',
       // (09/12) Mises à jour (Paramètres) : vérifier, installer, redémarrer, mêmes contrôles.
@@ -2843,6 +2843,14 @@ test('accent et raccourcis : gardés dans config.json, listes fermées, page ser
     assert.equal(r.statut, 200, r.texte);
     assert.deepEqual(JSON.parse(r.texte).raccourcis, bons);
     assert.deepEqual(brut().raccourcis, bons);
+    for (const corps of [{ largeurs: { 'largeur-barre': 5000 } }, { largeurs: { autre: 300 } }, { largeurs: { 'largeur-barre': '300' } }, { largeurs: [] }]) {
+      assert.equal((await poster(s, '/api/preferences/largeurs', corps)).statut, 400, JSON.stringify(corps));
+    }
+    r = await poster(s, '/api/preferences/largeurs', { largeurs: { 'largeur-barre': 300, 'largeur-details': 360 } });
+    assert.equal(r.statut, 200, r.texte);
+    assert.match(await page(), /<meta name="largeurs" content="largeur-barre=300;largeur-details=360">/);
+    await poster(s, '/api/preferences/largeurs', { largeurs: {} });
+    assert.equal(Object.hasOwn(brut(), 'largeurs'), false);
     // Les valeurs par défaut ne sont pas écrites.
     await poster(s, '/api/preferences/accent', { accent: '#a99bff' });
     await poster(s, '/api/preferences/raccourcis', { raccourcis: {} });

@@ -133,7 +133,7 @@ const ROUTES_POST = [
   '/api/ordres-locaux/creer', '/api/ordres-locaux/modifier', '/api/ordres-locaux/clore', '/api/ordres-locaux/rouvrir',
   '/api/preferences/gemini', '/api/captures/ajouter', '/api/captures/supprimer',
   '/api/orchestrateur-claude/apercu', '/api/orchestrateur-claude/lancer', '/api/orchestrateur-claude/lot',
-  '/api/preferences/langue', '/api/preferences/theme', '/api/preferences/accent', '/api/preferences/raccourcis', '/api/preferences/modules',
+  '/api/preferences/langue', '/api/preferences/theme', '/api/preferences/accent', '/api/preferences/raccourcis', '/api/preferences/largeurs', '/api/preferences/modules',
   '/api/mises-a-jour/verifier', '/api/mises-a-jour/installer', '/api/mises-a-jour/redemarrer',
   ...Object.keys(ROUTES_CONFIG),
   // (09/12) Accès mobile (Paramètres) : interrupteur, droits du téléphone, code d'appairage, révocation. Jamais sur le
@@ -889,6 +889,7 @@ function demarrer({
           .replace('<html lang="fr" data-theme="sombre">', `<html lang="${langue}" data-theme="${theme}">`)
           .replace(`<meta name="theme-color" content="${noyau.COULEURS_THEME.sombre}">`, `<meta name="theme-color" content="${noyau.COULEURS_THEME[theme]}">`)
           .replace('<meta name="accent" content="#a99bff">', `<meta name="accent" content="${noyau.ACCENTS.includes(parametres.accent()) ? parametres.accent() : noyau.ACCENT_DEFAUT}">`)
+          .replace('<meta name="largeurs" content="">', `<meta name="largeurs" content="${Object.entries(parametres.largeurs()).map(([k, v]) => `${k}=${v}`).join(';')}">`)
           .replace('<title>Kaona Orchestrator</title>', `<title>${langue === 'en' ? 'Kaona Orchestrator' : 'Kaona Orchestrateur'}</title>`);
         res.writeHead(200, entetes(f.type, { nonce, ws: `ws://${hote}` }));
         return res.end(contenu);
@@ -1081,6 +1082,7 @@ function demarrer({
       // (09/12) Thème du cockpit : { theme } ('sombre' ou 'clair'), gardé dans config.json.
       if (url.pathname === '/api/preferences/theme') return repondreJson(res, 200, parametres.changerTheme(lireJson(corps)));
       if (url.pathname === '/api/preferences/accent') return repondreJson(res, 200, parametres.changerAccent(lireJson(corps)));
+      if (url.pathname === '/api/preferences/largeurs') return repondreJson(res, 200, parametres.changerLargeurs(lireJson(corps)));
       if (url.pathname === '/api/preferences/raccourcis') return repondreJson(res, 200, parametres.changerRaccourcis(lireJson(corps)));
       // Modules du cockpit : { docs } (booléen), gardés dans config.json.
       if (url.pathname === '/api/preferences/modules') return repondreJson(res, 200, parametres.changerModules(lireJson(corps)));

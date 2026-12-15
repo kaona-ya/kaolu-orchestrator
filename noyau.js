@@ -216,7 +216,7 @@ function cheminLocal(brut, ou, { plateforme = process.platform, maison = os.home
 // jamais réécrit en silence : la lecture le dit, et Paramètres propose de le mettre de côté.
 const CONFIG_VERSION = 1;
 const CONFIG_MAX = 256 * 1024;
-const CLES_CONFIG = ['langue', 'theme', 'accent', 'raccourcis', 'urlOrchestrateur', 'modules', 'fichierDocs', 'modelesPerso', 'depots', 'comptes', 'compteDefaut', 'depotOrchestrateur', 'mobile'];
+const CLES_CONFIG = ['langue', 'theme', 'accent', 'raccourcis', 'largeurs', 'urlOrchestrateur', 'modules', 'fichierDocs', 'modelesPerso', 'depots', 'comptes', 'compteDefaut', 'depotOrchestrateur', 'mobile'];
 const DEPOTS_MAX = 50;
 const COMPTES_MAX = 10;
 const ID_COMPTE_DEFAUT = 'default';
@@ -227,6 +227,13 @@ const THEME_DEFAUT = 'sombre';
 // Couleur d'accent de l'interface (liste fermée ; la première est celle par défaut).
 const ACCENTS = ['#a99bff', '#7db4ff', '#5fd0c4', '#7fd88f', '#f0c76c', '#ff9f70', '#ff7f9f', '#c9ccd8'];
 const ACCENT_DEFAUT = ACCENTS[0];
+// Largeurs réglées à la main (barre de gauche, panneau de droite), en pixels.
+const CLES_LARGEURS = ['largeur-barre', 'largeur-details'];
+function validerLargeurs(l) {
+  if (!l || typeof l !== 'object' || Array.isArray(l)) throw new ErreurLanceur('largeurs : objet attendu');
+  clesAutorisees(l, [], CLES_LARGEURS, 'largeurs');
+  for (const v of Object.values(l)) if (!Number.isInteger(v) || v < 200 || v > 600) throw new ErreurLanceur('largeurs : entier entre 200 et 600 attendu');
+}
 // Raccourcis clavier : { identifiant d'action: { combo, partout } }, 40 au plus.
 function validerRaccourcis(r) {
   if (!r || typeof r !== 'object' || Array.isArray(r)) throw new ErreurLanceur('raccourcis : objet attendu');
@@ -272,6 +279,7 @@ function configParDefaut() {
     theme: THEME_DEFAUT,
     accent: ACCENT_DEFAUT,
     raccourcis: {},
+    largeurs: {},
     urlOrchestrateur: URL_ORCHESTRATEUR_DEFAUT,
     modules: { ...MODULES_DEFAUT },
     fichierDocs: null,
@@ -459,6 +467,7 @@ function validerConfig(donnees, { plateforme = process.platform } = {}) {
     if (validerUrlOrchestrateur(c.urlOrchestrateur) !== c.urlOrchestrateur) throw new ErreurLanceur('config.json : adresse de l\'orchestrateur Web non normalisée');
     if (!ACCENTS.includes(c.accent)) throw new ErreurLanceur('config.json : accent hors liste');
     validerRaccourcis(c.raccourcis);
+    validerLargeurs(c.largeurs);
     validerModules(c.modules);
     c.modules = { ...MODULES_DEFAUT, ...c.modules };
     validerMobile(c.mobile);
@@ -1982,6 +1991,7 @@ module.exports = {
   ACCENTS,
   ACCENT_DEFAUT,
   validerRaccourcis,
+  validerLargeurs,
   COULEURS_THEME,
   URL_ORCHESTRATEUR_DEFAUT,
   MODULES,

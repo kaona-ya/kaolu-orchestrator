@@ -74,6 +74,17 @@
 
   // Barre de gauche et panneau de droite : largeur réglable par leur bord, gardée sur ce poste, double-clic pour revenir à
   // la largeur d'origine ; en lecture de droite à gauche, le sens du glissement est inversé.
+  // Gardées par le serveur (config.json) : le port change à chaque lancement, le stockage de la page ne survit pas.
+  const largeursGardees = {};
+  const metaLargeurs = document.querySelector('meta[name="largeurs"]');
+  for (const part of ((metaLargeurs && metaLargeurs.content) || '').split(';')) {
+    const [k, v] = part.split('=');
+    if (k && Number.isFinite(Number(v))) largeursGardees[k] = Number(v);
+  }
+  function garderLargeur(cle, largeur) {
+    if (largeur === null) delete largeursGardees[cle]; else largeursGardees[cle] = largeur;
+    if (window.KaonaApi) window.KaonaApi('/api/preferences/largeurs', { largeurs: { ...largeursGardees } }).catch(() => { /* signalé par KaonaApi */ });
+  }
   function poignee(parent, { cle, variable, min, max, defaut, cote }) {
     const prise = document.createElement('div');
     prise.className = `kg-grip kg-grip--${cote}`;
@@ -84,12 +95,10 @@
     const poser = (l, garder) => {
       const largeur = Math.round(Math.min(max, Math.max(min, l)));
       racine.style.setProperty(variable, `${largeur}px`);
-      if (garder) { try { window.localStorage.setItem(cle, String(largeur)); } catch { /* stockage refusé */ } }
+      if (garder) garderLargeur(cle, largeur);
     };
-    try {
-      const garde = Number(window.localStorage.getItem(cle));
-      if (Number.isFinite(garde) && garde >= min && garde <= max) racine.style.setProperty(variable, `${garde}px`);
-    } catch { /* stockage refusé */ }
+    const garde = Number(largeursGardees[cle]);
+    if (Number.isFinite(garde) && garde >= min && garde <= max) racine.style.setProperty(variable, `${garde}px`);
     prise.addEventListener('pointerdown', (ev) => {
       if (ev.button !== 0) return;
       ev.preventDefault();
@@ -112,7 +121,7 @@
     });
     prise.addEventListener('dblclick', () => {
       racine.style.removeProperty(variable);
-      try { window.localStorage.removeItem(cle); } catch { /* stockage refusé */ }
+      garderLargeur(cle, null);
     });
   }
 

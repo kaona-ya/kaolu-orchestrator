@@ -180,3 +180,37 @@ html[data-barre="repliee"] .kg-grip--droite { display: none; }
   font-weight: 500;
   white-space: nowrap;
 }
+
+/* ---------------------------------------------------------------------------
+   Thème Clair adouci : gris perle et îlots de verre légèrement blancs, jamais de blanc pur.
+   Les jetons --kad-* du thème Clair de style.css sont rebranchés sur ceux de la suite. */
+html[data-theme="clair"] {
+  --kg-base: #e4e6eb;
+  --kad-bg: transparent;
+  --kad-bg-deep: rgba(255, 255, 255, 0.34);
+  --kad-side: transparent;
+  --kad-surface: var(--kg-panel);
+  --kad-surface-2: var(--kg-panel);
+  --kad-surface-3: var(--kg-panel-2);
+  --kad-reflet: transparent;
+  --kad-hover: var(--kg-hover);
+  --kad-border: var(--kg-line);
+  --kad-border-strong: rgba(28, 32, 42, 0.14);
+  --kad-border-hover: rgba(28, 32, 42, 0.24);
+  --kad-ink: var(--kg-fg);
+  --kad-ink-soft: var(--kg-muted);
+  --kad-ink-faint: var(--kg-dim);
+  --kad-selection: var(--kg-tint-line);
+  --kad-accent: var(--kg-tint-ink);
+  --kad-accent-soft: var(--kg-tint-soft);
+  --kad-accent-ink: #1c1e24;
+  --kad-primaire-bg: var(--kg-tint-soft);
+  --kad-primaire-bg-hover: color-mix(in srgb, var(--kg-tint) 28%, transparent);
+  --kad-primaire-bord: var(--kg-tint-line);
+  --kad-primaire-ink: var(--kg-fg);
+  --kad-shadow: none;
+  --kad-ombre-legere: none;
+  --kad-term-bg: #eceef3;
+}
+html[data-theme="clair"] .kad-nav__item[aria-selected="true"]::before { background-color: var(--kg-tint-ink); }
+html[data-theme="clair"] .kad-modale::backdrop { background: rgba(28, 32, 42, 0.22); }

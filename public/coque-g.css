@@ -230,8 +230,8 @@ html[data-theme="clair"] .kad-modale::backdrop { background: rgba(28, 32, 42, 0.
    plus le rayon des îlots (12 px), pour que les coins restent concentriques. Agrandie, la fenêtre redevient carrée. */
 html[data-round="1"] { --kg-win-radius: 20px; }
 html[data-round="1"], html[data-round="1"] body { background: transparent; }
-html[data-round="1"] .kg-shell { border-radius: var(--kg-win-radius); box-shadow: inset 0 0 20px rgba(255, 255, 255, 0.03); }
-html[data-round="1"][data-theme="clair"] .kg-shell { box-shadow: inset 0 0 20px rgba(255, 255, 255, 0.35); }
+html[data-round="1"] .kg-shell { border-radius: var(--kg-win-radius); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05); }
+html[data-round="1"][data-theme="clair"] .kg-shell { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.45); }
 html[data-round="1"] .kad-modale::backdrop { border-radius: var(--kg-win-radius); }
 .kg-rz { position: fixed; z-index: 70; -webkit-app-region: no-drag; app-region: no-drag; }
 .kg-rz--n, .kg-rz--s { left: 14px; right: 14px; height: 6px; cursor: ns-resize; }

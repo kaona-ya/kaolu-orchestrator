@@ -81,7 +81,7 @@
 
   /* Barre de titre (contenu) et barre latérale : 48 px, filet compris (politique.BARRE_HAUTEUR) */
   --barre-h: 48px;
-  --side-w: 232px;
+  --side-w: 264px;
   --side-rail: 68px;
   --texte: var(--k-font);
   --mono: ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, monospace;

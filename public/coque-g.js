@@ -119,7 +119,7 @@
   function panneauxRedimensionnables() {
     const barre = document.getElementById('barre-laterale');
     const details = document.getElementById('panneau-details');
-    if (barre) poignee(barre, { cle: 'largeur-barre', variable: '--side-w', min: 200, max: 340, defaut: 232, cote: 'droite' });
+    if (barre) poignee(barre, { cle: 'largeur-barre', variable: '--side-w', min: 248, max: 360, defaut: 264, cote: 'droite' });
     if (details) poignee(details, { cle: 'largeur-details', variable: '--kg-details-w', min: 240, max: 480, defaut: 300, cote: 'gauche' });
   }
 

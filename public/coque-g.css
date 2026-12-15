@@ -56,11 +56,19 @@ html, body { background: var(--kg-base); }
   border: 0;
 }
 .kad-colonne { overflow: hidden; }
-.kad-side { padding: 0 12px 12px; }
-.kad-side__tete { height: var(--barre-h); padding: 0 6px 0 18px; margin: 0 -12px 4px; }
+/* En-tête de la barre, calé sur celui de Capture : icône 30 px à 30 px du bord gauche de la fenêtre et 28 px du haut. */
+.kad-side { padding: 18px 12px 12px; }
+.kad-side__tete { display: flex; align-items: center; height: auto; margin: 0; padding: 2px 10px 18px; }
+.kad-brand { gap: 10px; font-size: 19px; font-weight: 800; letter-spacing: -0.025em; line-height: 1.1; white-space: nowrap; }
+.kad-brand img { width: 30px; height: 30px; border-radius: 22.5%; object-fit: cover; -webkit-user-drag: none; }
+.kad-brand__nom { font-size: inherit; overflow: visible; text-overflow: clip; }
+.kad-brand__leger { opacity: 0.9; }
 .kad-nav__titre { font-size: 12px; letter-spacing: 0; text-transform: none; font-weight: 500; }
 .kad-side__pied { border-top-color: transparent; }
-html[data-barre="repliee"] .kad-side__tete { padding-left: 6px; }
+html[data-barre="repliee"] .kad-side { padding: 12px 12px 10px; }
+html[data-barre="repliee"] .kad-side__tete { position: absolute; inset-inline-start: calc(100% + var(--kg-gap) + 28px); top: 9px; z-index: 3; padding: 0; }
+html[data-barre="repliee"] .kad-brand__nom { display: inline; }
+html[data-barre="repliee"] .kad-top { padding-left: 270px; }
 .kad-top { background: transparent; border-bottom: 0; padding: 0 16px 0 24px; }
 html[data-os]:not([data-details="1"]) .kad-top { padding-right: calc(var(--kg-wc-w) + 8px); }
 .kad-nav__item[aria-selected="true"] { background: var(--kg-panel-2); }
@@ -68,7 +76,10 @@ html[data-os]:not([data-details="1"]) .kad-top { padding-right: calc(var(--kg-wc
 .kad-nav__item:focus-visible { outline-color: var(--kg-tint-line); }
 
 @media (max-width: 1100px) {
-  html:not([data-barre="ouverte"]) .kad-side__tete { padding-left: 6px; }
+  html:not([data-barre="ouverte"]) .kad-side { padding: 12px 12px 10px; }
+  html:not([data-barre="ouverte"]) .kad-side__tete { position: absolute; inset-inline-start: calc(100% + var(--kg-gap) + 28px); top: 9px; z-index: 3; padding: 0; }
+  html:not([data-barre="ouverte"]) .kad-brand__nom { display: inline; }
+  html:not([data-barre="ouverte"]) .kad-top { padding-left: 270px; }
 }
 
 /* Modales : du verre léger, le seul flou est celui de la fenêtre elle-même (aucun parent avec backdrop-filter). */

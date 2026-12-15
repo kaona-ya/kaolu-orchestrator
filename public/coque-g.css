@@ -161,3 +161,22 @@ html.kg-redim .kad-side, html.kg-redim .kg-details { transition: none; }
 html[data-barre="repliee"] .kg-grip--droite { display: none; }
 @media (max-width: 1100px) { html:not([data-barre="ouverte"]) .kg-grip--droite { display: none; } }
 @media (prefers-reduced-motion: reduce) { .kg-grip::after { transition: none; } }
+
+/* ---------------------------------------------------------------------------
+   Infobulle de verre (barre repliée) : fond translucide et flou limité à ce qu'elle recouvre. Elle est posée sur <body>,
+   aucun de ses parents n'a de backdrop-filter. */
+.kg-tip {
+  position: fixed;
+  z-index: 90;
+  pointer-events: none;
+  padding: 5px 11px;
+  border-radius: 8px;
+  background: var(--kg-tip);
+  -webkit-backdrop-filter: var(--kg-tip-blur);
+  backdrop-filter: var(--kg-tip-blur);
+  box-shadow: var(--kg-menu-edge);
+  color: var(--kg-fg);
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+}

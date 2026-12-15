@@ -120,7 +120,45 @@
     if (details) poignee(details, { cle: 'largeur-details', variable: '--kg-details-w', min: 240, max: 480, defaut: 300, cote: 'gauche' });
   }
 
+  // Infobulle de verre des entrées de la barre repliée en rail : le libellé, à droite de l'icône. Le verre floute ce
+  // qu'il recouvre ; aucun parent n'a de backdrop-filter. L'infobulle native est mise de côté le temps du survol.
+  function infobulleRail() {
+    const barre = document.getElementById('barre-laterale');
+    if (!barre) return;
+    const bulle = document.createElement('div');
+    bulle.className = 'kg-tip';
+    bulle.setAttribute('role', 'tooltip');
+    bulle.hidden = true;
+    document.body.append(bulle);
+    const repliee = () => getComputedStyle(barre).width === getComputedStyle(racine).getPropertyValue('--kg-rail-w').trim();
+    let actif = null;
+    const cacher = () => {
+      bulle.hidden = true;
+      if (actif && actif.dataset.titre !== undefined) { actif.title = actif.dataset.titre; delete actif.dataset.titre; }
+      actif = null;
+    };
+    const montrer = (el) => {
+      if (!repliee()) return;
+      const texte = (el.dataset.titre !== undefined ? '' : (el.firstChild && el.firstChild.nodeType === 3 ? el.firstChild.nodeValue : el.textContent)).trim() || el.getAttribute('aria-label') || '';
+      if (!texte) return;
+      if (el.title) { el.dataset.titre = el.title; el.removeAttribute('title'); }
+      actif = el;
+      bulle.textContent = texte;
+      bulle.hidden = false;
+      const r = el.getBoundingClientRect();
+      const rtl = document.documentElement.dir === 'rtl';
+      bulle.style.top = `${Math.round(r.top + r.height / 2 - bulle.offsetHeight / 2)}px`;
+      if (rtl) { bulle.style.right = `${Math.round(window.innerWidth - r.left + 10)}px`; bulle.style.left = 'auto'; } else { bulle.style.left = `${Math.round(r.right + 10)}px`; bulle.style.right = 'auto'; }
+    };
+    barre.addEventListener('pointerover', (e) => { const el = e.target.closest('.kad-nav__item'); if (el && el !== actif) { cacher(); montrer(el); } });
+    barre.addEventListener('pointerout', (e) => { if (!barre.contains(e.relatedTarget) || !e.relatedTarget.closest('.kad-nav__item')) cacher(); });
+    barre.addEventListener('focusin', (e) => { const el = e.target.closest('.kad-nav__item'); if (el && e.target.matches(':focus-visible')) montrer(el); });
+    barre.addEventListener('focusout', cacher);
+    barre.addEventListener('click', cacher);
+  }
+
   window.KaonaCoque = { };
+  infobulleRail();
   boutonsFenetre();
   panneauxRedimensionnables();
 })();

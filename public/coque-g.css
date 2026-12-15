@@ -146,3 +146,18 @@ html[data-os] .kg-details__fermer { display: none; }
 .kg-wc--mac:hover .kg-mac svg { visibility: visible; }
 html[data-os="mac"] { --kg-wc-w: 70px; }
 html[dir="rtl"] .kg-wc { right: auto; left: calc(var(--kg-gap) + var(--kg-wc-inset)); flex-direction: row-reverse; }
+
+/* ---------------------------------------------------------------------------
+   Poignées de redimensionnement : le bord de la barre de gauche et celui du panneau de détails */
+.kg-grip { position: absolute; top: 0; bottom: 0; width: 10px; cursor: ew-resize; z-index: 25; -webkit-app-region: no-drag; app-region: no-drag; }
+.kg-grip--droite { inset-inline-end: -9px; }
+.kg-grip--gauche { inset-inline-start: 0; width: 8px; }
+.kg-grip::after { content: ""; position: absolute; top: 50%; height: 36px; width: 3px; margin-top: -18px; border-radius: 3px; background: var(--kg-tint-line); opacity: 0; transition: opacity 0.12s ease; }
+.kg-grip--droite::after { inset-inline-start: 4px; }
+.kg-grip--gauche::after { inset-inline-start: 2px; }
+.kg-grip:hover::after, .kg-redim .kg-grip::after { opacity: 1; }
+html.kg-redim, html.kg-redim * { cursor: ew-resize !important; user-select: none; }
+html.kg-redim .kad-side, html.kg-redim .kg-details { transition: none; }
+html[data-barre="repliee"] .kg-grip--droite { display: none; }
+@media (max-width: 1100px) { html:not([data-barre="ouverte"]) .kg-grip--droite { display: none; } }
+@media (prefers-reduced-motion: reduce) { .kg-grip::after { transition: none; } }

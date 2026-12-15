@@ -69,6 +69,58 @@
     pont.surAgrandie(maj);
   }
 
+  // Barre de gauche et panneau de droite : largeur réglable par leur bord, gardée sur ce poste, double-clic pour revenir à
+  // la largeur d'origine ; en lecture de droite à gauche, le sens du glissement est inversé.
+  function poignee(parent, { cle, variable, min, max, defaut, cote }) {
+    const prise = document.createElement('div');
+    prise.className = `kg-grip kg-grip--${cote}`;
+    prise.setAttribute('role', 'separator');
+    prise.setAttribute('aria-orientation', 'vertical');
+    parent.append(prise);
+    const mesure = () => Math.min(max, Math.max(min, Number.parseInt(racine.style.getPropertyValue(variable), 10) || defaut));
+    const poser = (l, garder) => {
+      const largeur = Math.round(Math.min(max, Math.max(min, l)));
+      racine.style.setProperty(variable, `${largeur}px`);
+      if (garder) { try { window.localStorage.setItem(cle, String(largeur)); } catch { /* stockage refusé */ } }
+    };
+    try {
+      const garde = Number(window.localStorage.getItem(cle));
+      if (Number.isFinite(garde) && garde >= min && garde <= max) racine.style.setProperty(variable, `${garde}px`);
+    } catch { /* stockage refusé */ }
+    prise.addEventListener('pointerdown', (ev) => {
+      if (ev.button !== 0) return;
+      ev.preventDefault();
+      const depart = ev.clientX;
+      const base = prise.parentElement.getBoundingClientRect().width;
+      const sens = (document.documentElement.dir === 'rtl' ? -1 : 1) * (cote === 'droite' ? 1 : -1);
+      prise.setPointerCapture(ev.pointerId);
+      racine.classList.add('kg-redim');
+      const bouge = (e) => poser(base + sens * (e.clientX - depart), false);
+      const fin = () => {
+        prise.removeEventListener('pointermove', bouge);
+        prise.removeEventListener('pointerup', fin);
+        prise.removeEventListener('pointercancel', fin);
+        racine.classList.remove('kg-redim');
+        poser(mesure(), true);
+      };
+      prise.addEventListener('pointermove', bouge);
+      prise.addEventListener('pointerup', fin);
+      prise.addEventListener('pointercancel', fin);
+    });
+    prise.addEventListener('dblclick', () => {
+      racine.style.removeProperty(variable);
+      try { window.localStorage.removeItem(cle); } catch { /* stockage refusé */ }
+    });
+  }
+
+  function panneauxRedimensionnables() {
+    const barre = document.getElementById('barre-laterale');
+    const details = document.getElementById('panneau-details');
+    if (barre) poignee(barre, { cle: 'largeur-barre', variable: '--side-w', min: 200, max: 340, defaut: 232, cote: 'droite' });
+    if (details) poignee(details, { cle: 'largeur-details', variable: '--kg-details-w', min: 240, max: 480, defaut: 300, cote: 'gauche' });
+  }
+
   window.KaonaCoque = { };
   boutonsFenetre();
+  panneauxRedimensionnables();
 })();

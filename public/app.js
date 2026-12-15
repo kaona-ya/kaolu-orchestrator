@@ -1516,15 +1516,29 @@
     $('barre-replier').textContent = repliee ? tx('Déplier la barre') : tx('Replier la barre');
     $('barre-replier').setAttribute('aria-expanded', String(!repliee));
   }
+  // Le choix (repliée ou ouverte) est gardé d'une ouverture à l'autre, sur ce poste (localStorage) ; Ctrl B (Cmd B sur
+  // le Mac) bascule. Une fenêtre étroite replie d'office tant qu'on n'a pas choisi.
+  const CLE_BARRE = 'barre-laterale';
+  function basculerBarre() {
+    const etat = barreRepliee() ? 'ouverte' : 'repliee';
+    document.documentElement.dataset.barre = etat;
+    try { window.localStorage.setItem(CLE_BARRE, etat); } catch { /* stockage refusé */ }
+    majBoutonBarre();
+  }
   function brancherBarre() {
-    $('barre-replier').addEventListener('click', () => {
-      document.documentElement.dataset.barre = barreRepliee() ? 'ouverte' : 'repliee';
-      majBoutonBarre();
+    try {
+      const garde = window.localStorage.getItem(CLE_BARRE);
+      if (garde === 'repliee' || garde === 'ouverte') document.documentElement.dataset.barre = garde;
+    } catch { /* stockage refusé */ }
+    $('barre-replier').addEventListener('click', basculerBarre);
+    document.addEventListener('keydown', (ev) => {
+      if (ev.defaultPrevented || ev.altKey || ev.shiftKey || ev.key.toLowerCase() !== 'b') return;
+      if (!(ev.ctrlKey || ev.metaKey) || (ev.ctrlKey && ev.metaKey)) return;
+      if (document.querySelector('dialog[open]')) return;
+      ev.preventDefault();
+      basculerBarre();
     });
-    ETROITE.addEventListener('change', () => {
-      delete document.documentElement.dataset.barre;
-      majBoutonBarre();
-    });
+    ETROITE.addEventListener('change', majBoutonBarre);
     majBoutonBarre();
   }
 

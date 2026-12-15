@@ -225,14 +225,14 @@
   function etiquettes() {
     const tout = (racine) => {
       if (racine.nodeType !== 1) return;
-      if (racine.matches(".k-aura")) envelopper(racine);
-      for (const b of racine.querySelectorAll(".k-aura")) envelopper(b);
+      if (racine.matches(".k-aura, .k-liquid")) envelopper(racine);
+      for (const b of racine.querySelectorAll(".k-aura, .k-liquid")) envelopper(b);
     };
     tout(document.body);
     new MutationObserver((lots) => {
       for (const lot of lots) {
         if (lot.type === "childList" && lot.target.nodeType === 1) {
-          const cible = lot.target.closest(".k-aura");
+          const cible = lot.target.closest(".k-aura, .k-liquid");
           if (cible) envelopper(cible);
           for (const n of lot.addedNodes) tout(n);
         }

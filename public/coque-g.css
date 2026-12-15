@@ -273,7 +273,7 @@ kbd { font: inherit; font-size: 0.92em; font-weight: 500; }
 
 /* Contours jamais rognés : intérieurs, jamais en dehors de l'élément. */
 :focus-visible { outline-offset: -2px; outline-width: 1.5px; outline-color: var(--kg-tint-line); }
-.k-aura:focus-visible, .k-seg button:focus-visible, .term-onglet:focus-visible, .orch-tuile:focus-visible, .capture__retirer:focus-visible { outline: 1.5px solid var(--kg-tint-line); outline-offset: -2px; }
+.k-aura:focus-visible, .k-liquid:focus-visible, .k-seg button:focus-visible, .term-onglet:focus-visible, .orch-tuile:focus-visible, .capture__retirer:focus-visible { outline: 1.5px solid var(--kg-tint-line); outline-offset: -2px; }
 .consignes-zone--depot { outline: 1.5px dashed var(--kg-tint-line); outline-offset: -3px; }
 
 
@@ -343,3 +343,18 @@ html[data-theme="clair"] .k-liquid { box-shadow: inset 3px 3px .5px -3px rgba(25
 .raccourci-ligne__portee.ko { color: var(--kad-alert); }
 .raccourci-ligne__aucun { color: var(--kg-muted); }
 .raccourci-zone .kad-muted { margin: 0; }
+
+/* ---- Verre liquide « Goutte » (.k-liquid) : réglages de l'appli ---- */
+html[data-theme="clair"] .k-liquid { color: #1c1e24; background: rgba(255, 255, 255, .5);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .9), inset 0 -1px 0 rgba(20, 24, 34, .12), inset 0 0 0 1px rgba(20, 24, 34, .06), 0 1px 2px rgba(20, 24, 34, .12); }
+html[data-theme="clair"] .k-liquid:hover { background: rgba(255, 255, 255, .7); }
+html[data-theme="clair"] .k-liquid--accent { background: color-mix(in srgb, var(--kg-tint) 14%, rgba(255, 255, 255, .5)); }
+html[data-theme="clair"] .k-liquid--accent:hover { background: color-mix(in srgb, var(--kg-tint) 20%, rgba(255, 255, 255, .6)); }
+.k-liquid { font-family: inherit; }
+.k-liquid--danger { color: var(--kad-alert); }
+html[data-theme="clair"] .k-liquid--danger { color: var(--kad-alert); }
+.k-liquid--actif { color: var(--kg-tint-ink); }
+.k-liquid > .k-lab, .k-liquid--sm > .k-lab { transform: translateY(0.065em); overflow: visible; } /* Kaona Inter pose ses lettres un peu haut dans la ligne */
+label.k-liquid { margin: 0; }
+.k-liquid:focus-visible { outline: 1.5px solid var(--kg-tint-line); outline-offset: 2px; }
+.k-liquid:disabled { cursor: not-allowed; }

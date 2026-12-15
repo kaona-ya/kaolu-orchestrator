@@ -279,7 +279,7 @@
         for (const o of v.attente.options || []) {
           const b = document.createElement('button');
           b.type = 'button';
-          b.className = 'k-aura k-aura--sm orch-option';
+          b.className = 'k-liquid k-liquid--sm orch-option';
           b.textContent = `${o.n}. ${o.texte}`;
           b.title = tx("Envoie la touche {n} (sans Entrée : le menu de Claude Code choisit l'option à ce chiffre)", { n: o.n });
           b.addEventListener('click', () => envoyer(c, o.n, false));
@@ -355,7 +355,7 @@
     actions.className = 'kg-d-actions';
     const ouvrir = document.createElement('button');
     ouvrir.type = 'button';
-    ouvrir.className = 'k-aura k-aura--sm';
+    ouvrir.className = 'k-liquid k-liquid--sm';
     ouvrir.textContent = tx('Ouvrir le terminal');
     ouvrir.addEventListener('click', () => { rappels.choisirOnglet('terminaux'); T.montrer([v.id]); });
     actions.append(ouvrir);

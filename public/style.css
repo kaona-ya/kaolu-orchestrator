@@ -540,6 +540,7 @@ body.vue-large .kad-main { flex: 1; min-height: 0; width: 100%; max-width: none;
 .term-zone[data-dense="1"] .term-details { display: none; }
 .term-zone[data-dense="1"] .term-actions { margin-left: 0; flex-wrap: wrap; gap: 4px; }
 .term-zone[data-dense="1"] .term-actions .k-aura { --ka-h: 24px; padding: 0 8px; font-size: 11px; }
+.term-zone[data-dense="1"] .term-actions .k-liquid { height: 24px; padding: 0 8px; font-size: 11px; }
 .term-zone[data-dense="1"] .term-ecran { padding: 4px 2px 2px 6px; }
 @media (max-width: 980px) {
   .term-zone[data-mode="grille"][data-cols][data-rows] { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-auto-rows: minmax(260px, 1fr); height: auto; }
@@ -556,6 +557,7 @@ body.vue-large .kad-main { flex: 1; min-height: 0; width: 100%; max-width: none;
 .term-chrono { font-family: var(--mono); font-size: 12px; color: var(--kad-ink-soft); font-variant-numeric: tabular-nums; }
 .term-actions { display: inline-flex; gap: 6px; margin-left: auto; flex: none; }
 .term-actions .k-aura { --ka-h: 28px; padding: 0 11px; font-size: 12px; }
+.term-actions .k-liquid { height: 28px; padding: 0 11px; font-size: 12px; }
 .term-ecran { flex: 1; min-height: 0; padding: 6px 4px 4px 8px; }
 .term-ecran .xterm { height: 100%; }
 .term-ecran .xterm-viewport { background-color: var(--kad-term-bg) !important; }
@@ -613,6 +615,7 @@ body.vue-large .kad-main { flex: 1; min-height: 0; width: 100%; max-width: none;
 .orch-reponse { flex-wrap: nowrap; }
 .orch-reponse__champ { flex: 1 1 auto; min-width: 0; margin: 0; }
 .orch-boutons .k-aura, .orch-reponse .k-aura, .orch-option { --ka-h: 30px; padding: 0 12px; font-size: 13px; white-space: nowrap; }
+.orch-boutons .k-liquid, .orch-reponse .k-liquid, .orch-option.k-liquid { height: 30px; padding: 0 12px; font-size: 13px; white-space: nowrap; }
 @media (max-width: 760px) { .orch-reponse { flex-wrap: wrap; } }
 
 /* Jauge d'étape (Analyse → Code → Tests / Build → PR / Merge → Terminé), déduite de la sortie par suivi.js */
@@ -640,6 +643,7 @@ body.vue-large .kad-main { flex: 1; min-height: 0; width: 100%; max-width: none;
 .autorisation { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 8px; }
 .autorisation[hidden] { display: none; }
 .autorisation .k-aura { --ka-h: 26px; padding: 0 11px; font-size: 12px; }
+.autorisation .k-liquid { height: 26px; padding: 0 11px; font-size: 12px; }
 /* (06/12) Compte pour toutes les cartes prêtes, en un clic */
 .compte-lot { margin-top: 6px; }
 .compte-lot[hidden] { display: none; }
@@ -713,7 +717,7 @@ body.vue-large .kad-main { flex: 1; min-height: 0; width: 100%; max-width: none;
 :focus-visible { outline: 2px solid var(--kad-accent); outline-offset: 2px; }
 .kad-input:focus-visible { outline: none; }
 @media (prefers-reduced-motion: reduce) {
-  .orch-tuile, .k-aura, .kad-nav__item, .kad-side, .apercu-etat > summary::before { transition: none; }
+  .orch-tuile, .k-aura, .k-liquid, .kad-nav__item, .kad-side, .apercu-etat > summary::before { transition: none; }
   .orch-tuile:hover { transform: none; }
 }
 @media (max-width: 1100px) { .kad-main { padding: 20px 18px 56px; } }

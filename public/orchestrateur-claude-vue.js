@@ -82,7 +82,7 @@
   function basculer(ouvrir = $('orch-claude').hidden) {
     $('orch-claude').hidden = !ouvrir;
     $('orch-claude-ouvrir').setAttribute('aria-expanded', String(ouvrir));
-    $('orch-claude-ouvrir').classList.toggle('k-aura--actif', ouvrir);
+    $('orch-claude-ouvrir').classList.toggle('k-liquid--actif', ouvrir);
     try { sessionStorage.setItem(CLE_OUVERT, ouvrir ? '1' : '0'); } catch { /* stockage refusé */ }
     if (ouvrir) remplir();
   }

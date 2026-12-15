@@ -66,21 +66,21 @@
       <div class="kad-hero kad-hero--compact">
         <p class="kad-meta" id="orch-meta">Les sessions lancées dans le cockpit, en direct.</p>
         <div class="ligne orch-actions">
-          <button type="button" class="k-aura k-aura--sm" id="orch-bilan" title="Copie l'état de toutes les sessions et leurs dernières lignes, prêt à coller dans Gemini"><span class="k-lab">Copier le bilan complet</span></button>
+          <button type="button" class="k-liquid k-liquid--sm" id="orch-bilan" title="Copie l'état de toutes les sessions et leurs dernières lignes, prêt à coller dans Gemini"><span class="k-lab">Copier le bilan complet</span></button>
           <span class="bouton-groupe">
-            <button type="button" class="k-aura k-aura--sm" id="orch-gemini" title="Ouvre Gemini Web dans ton navigateur par défaut (connecté à ton abonnement)"><span class="k-lab">Ouvrir Gemini Web ↗</span></button>
+            <button type="button" class="k-liquid k-liquid--sm" id="orch-gemini" title="Ouvre Gemini Web dans ton navigateur par défaut (connecté à ton abonnement)"><span class="k-lab">Ouvrir Gemini Web ↗</span></button>
             <button type="button" class="k-aura k-aura--sm k-aura--icon" id="orch-gemini-modifier" aria-expanded="false" aria-controls="gemini-edition" title="Changer l'adresse ouverte par « Ouvrir Gemini Web » (gardée sur ce poste seulement)" aria-label="Changer l'adresse de Gemini Web"><span class="k-lab">✎</span></button>
             <button type="button" class="k-aura k-aura--sm k-aura--icon" id="orch-guide" aria-haspopup="dialog" aria-controls="guide" title="Guide Gemini Web : les trois étapes et le prompt d'amorçage à copier" aria-label="Guide Gemini Web"><span class="k-lab">?</span></button>
           </span>
-          <button type="button" class="k-aura k-aura--sm" id="orch-claude-ouvrir" aria-expanded="false" aria-controls="orch-claude" title="Une session Claude Code en lecture seule qui lit le document de coordination et les bilans des terminaux, et propose un lot de chantiers"><span class="k-lab">Orchestrateur Claude</span></button>
-          <button type="button" class="k-aura k-aura--sm k-aura--accent" id="orch-importer" title="Lit le lot JSON copié depuis Gemini et crée les cartes, plus bas dans cet onglet (Ctrl+Maj+I)"><span class="k-lab">Importer le lot (presse-papiers)</span></button>
+          <button type="button" class="k-liquid k-liquid--sm" id="orch-claude-ouvrir" aria-expanded="false" aria-controls="orch-claude" title="Une session Claude Code en lecture seule qui lit le document de coordination et les bilans des terminaux, et propose un lot de chantiers"><span class="k-lab">Orchestrateur Claude</span></button>
+          <button type="button" class="k-liquid k-liquid--sm k-liquid--accent" id="orch-importer" title="Lit le lot JSON copié depuis Gemini et crée les cartes, plus bas dans cet onglet (Ctrl+Maj+I)"><span class="k-lab">Importer le lot (presse-papiers)</span></button>
         </div>
       </div>
       <div id="gemini-edition" class="kad-card gemini-edition" hidden>
         <label class="kad-label" for="gemini-url">Adresse ouverte par « Ouvrir Gemini Web »</label>
         <input type="url" id="gemini-url" class="kad-input" maxlength="500" spellcheck="false" autocomplete="off">
         <div class="ligne">
-          <button type="button" id="gemini-enregistrer" class="k-aura k-aura--sm k-aura--accent"><span class="k-lab">Enregistrer</span></button>
+          <button type="button" id="gemini-enregistrer" class="k-liquid k-liquid--sm k-liquid--accent"><span class="k-lab">Enregistrer</span></button>
           <button type="button" id="gemini-defaut" class="k-aura k-aura--sm k-aura--ghost"><span class="k-lab">Adresse par défaut</span></button>
           <button type="button" id="gemini-annuler" class="k-aura k-aura--sm k-aura--ghost"><span class="k-lab">Annuler</span></button>
         </div>
@@ -105,10 +105,10 @@
         <textarea id="oc-demande" class="kad-input" rows="3" spellcheck="false" placeholder="Par exemple : prépare les chantiers de ce soir. Ctrl+V d'une capture : l'image est jointe."></textarea>
         <div id="oc-captures" class="captures" aria-live="polite"></div>
         <div class="ligne">
-          <button type="button" class="k-aura k-aura--sm k-aura--accent" id="oc-lancer" title="Ouvre la session dans un terminal intégré (onglet Terminaux) avec le document de coordination, les bilans des terminaux et les captures"><span class="k-lab">Lancer l'orchestrateur</span></button>
-          <button type="button" class="k-aura k-aura--sm" id="oc-console" title="La même session, dans une console externe"><span class="k-lab">En console externe</span></button>
-          <button type="button" class="k-aura k-aura--sm" id="oc-apercu" title="Montre le contexte et les arguments exacts, sans rien lancer"><span class="k-lab">Voir ce qui part</span></button>
-          <button type="button" class="k-aura k-aura--sm" id="oc-charger" disabled title="Lit le dernier lot JSON de l'orchestrateur dans le journal de sa session et crée les cartes, à valider"><span class="k-lab">Charger son lot dans « Cartes à lancer »</span></button>
+          <button type="button" class="k-liquid k-liquid--sm k-liquid--accent" id="oc-lancer" title="Ouvre la session dans un terminal intégré (onglet Terminaux) avec le document de coordination, les bilans des terminaux et les captures"><span class="k-lab">Lancer l'orchestrateur</span></button>
+          <button type="button" class="k-liquid k-liquid--sm" id="oc-console" title="La même session, dans une console externe"><span class="k-lab">En console externe</span></button>
+          <button type="button" class="k-liquid k-liquid--sm" id="oc-apercu" title="Montre le contexte et les arguments exacts, sans rien lancer"><span class="k-lab">Voir ce qui part</span></button>
+          <button type="button" class="k-liquid k-liquid--sm" id="oc-charger" disabled title="Lit le dernier lot JSON de l'orchestrateur dans le journal de sa session et crée les cartes, à valider"><span class="k-lab">Charger son lot dans « Cartes à lancer »</span></button>
           <label class="k-aura k-aura--sm k-aura--ghost fichier"><span class="k-lab">Joindre une image</span><input id="oc-fichier" type="file" accept="image/png,image/jpeg,image/webp" multiple></label>
         </div>
         <details id="oc-details" class="apercu" hidden>
@@ -173,9 +173,9 @@
           <span class="kad-chip kad-chip--subtle">JSON copié depuis Gemini <span class="kg-touches" data-touches="Ctrl+Maj+I"></span></span>
         </div>
         <div class="ligne">
-          <button id="importer-presse-papiers" type="button" class="k-aura k-aura--sm k-aura--accent" title="Ctrl+Maj+I"><span class="k-lab">Importer depuis le presse-papiers</span></button>
-          <button id="copier-contexte" type="button" class="k-aura k-aura--sm" title="Dépôts valides et résumé expurgé du document de coordination, à coller dans Gemini avant ta demande"><span class="k-lab">Copier le contexte propre</span></button>
-          <label class="k-aura k-aura--sm fichier"><span class="k-lab">Ouvrir un fichier .json</span><input id="fichier-lot" type="file" accept=".json,application/json"></label>
+          <button id="importer-presse-papiers" type="button" class="k-liquid k-liquid--sm k-liquid--accent" title="Ctrl+Maj+I"><span class="k-lab">Importer depuis le presse-papiers</span></button>
+          <button id="copier-contexte" type="button" class="k-liquid k-liquid--sm" title="Dépôts valides et résumé expurgé du document de coordination, à coller dans Gemini avant ta demande"><span class="k-lab">Copier le contexte propre</span></button>
+          <label class="k-liquid k-liquid--sm fichier"><span class="k-lab">Ouvrir un fichier .json</span><input id="fichier-lot" type="file" accept=".json,application/json"></label>
         </div>
         <details id="apercu-contexte" class="apercu" hidden>
           <summary>Texte copié (exactement ce qui part vers Gemini)</summary>
@@ -183,7 +183,7 @@
         </details>
         <textarea id="lot" class="kad-input" rows="4" spellcheck="false" placeholder="…ou colle le lot ici : [{ &quot;profil&quot;: &quot;mon-application&quot;, &quot;titre&quot;: &quot;…&quot;, &quot;prompt&quot;: &quot;Objectif : …&quot; }]"></textarea>
         <div class="ligne">
-          <button id="charger-lot" type="button" class="k-aura k-aura--sm"><span class="k-lab">Charger le lot</span></button>
+          <button id="charger-lot" type="button" class="k-liquid k-liquid--sm"><span class="k-lab">Charger le lot</span></button>
         </div>
         <p class="aide">En option dans chaque entrée : <code>"titre"</code> (80 caractères au plus ; absent, la phrase « Objectif : … » du prompt), <code>"compte"</code> (un id de compte de Paramètres), <code>"modele"</code> (<code>opus</code>, <code>sonnet</code>, <code>haiku</code> ou un modèle ajouté dans Paramètres), <code>"effort"</code> (<code>low</code>, <code>medium</code>, <code>high</code>, <code>max</code>) et <code>"worktree"</code> (<code>true</code> ou <code>false</code>). Le lot peut être entouré de texte ou d'un bloc <code>```json</code>. « Copier le contexte propre » écarte audits, P0/P1/P2, jetons, clés, <code>.env</code> et transcriptions.</p>
         <p id="message" class="message" role="status"></p>
@@ -199,7 +199,7 @@
               <button type="button" role="radio" data-cible="cockpit" aria-checked="true" title="Un terminal intégré par carte, dans l'onglet Terminaux">Cockpit</button>
               <button type="button" role="radio" data-cible="console" aria-checked="false" tabindex="-1" title="Une console par carte">Consoles</button>
             </div>
-            <button id="tout-lancer" type="button" class="k-aura k-aura--sm k-aura--accent" disabled title="Lance toutes les cartes prêtes, dans le cockpit ou chacune dans sa console"><span class="k-lab">Tout lancer</span></button>
+            <button id="tout-lancer" type="button" class="k-liquid k-liquid--sm k-liquid--accent" disabled title="Lance toutes les cartes prêtes, dans le cockpit ou chacune dans sa console"><span class="k-lab">Tout lancer</span></button>
           </div>
         </div>
         <div class="ligne compte-lot" id="ligne-compte-lot" hidden>
@@ -238,7 +238,7 @@
           <p class="aide"><span id="compte">0</span> caractères · images PNG, JPEG ou WebP, 5 Mo au plus, gardées sur ce poste (<code>captures/</code>, dans le dossier de données de l'application) ; leurs chemins sont ajoutés aux consignes pour que Claude Code les lise.</p>
         </div>
         <p id="message-captures" class="message" role="status"></p>
-        <button id="preparer" type="button" class="k-aura k-aura--sm k-aura--accent"><span class="k-lab">Préparer la carte</span></button>
+        <button id="preparer" type="button" class="k-liquid k-liquid--sm k-liquid--accent"><span class="k-lab">Préparer la carte</span></button>
         <p id="message-carte" class="message" role="status"></p>
       </section>
     </section>
@@ -279,7 +279,7 @@
             <label class="kad-label" for="ordre-local-note">Consigne (prompt de départ, facultatif)</label>
             <textarea id="ordre-local-note" class="kad-input" rows="5" maxlength="8000" spellcheck="false" placeholder="Objectif : …"></textarea>
             <div class="ligne">
-              <button type="button" id="ordre-local-enregistrer" class="k-aura k-aura--sm k-aura--accent"><span class="k-lab">Créer l'ordre</span></button>
+              <button type="button" id="ordre-local-enregistrer" class="k-liquid k-liquid--sm k-liquid--accent"><span class="k-lab">Créer l'ordre</span></button>
               <button type="button" id="ordre-local-annuler" class="k-aura k-aura--sm k-aura--ghost" hidden><span class="k-lab">Annuler la modification</span></button>
             </div>
             <p class="aide">Rien ne part dans git ni dans Gemini : le fichier reste sur ce poste. « Clore » retire l'ordre de la liste (il reste dans le fichier, « Rouvrir » le ramène).</p>
@@ -391,8 +391,8 @@
       <pre class="texte-args"></pre>
       <p class="kad-error erreur"></p>
       <div class="ligne">
-        <button type="button" class="k-aura k-aura--sm k-aura--accent lancer-cockpit"><span class="k-lab">Lancer dans le cockpit</span></button>
-        <button type="button" class="k-aura k-aura--sm lancer" title="Roue de secours : une console à part, comme avant"><span class="k-lab">Ouvrir en console externe</span></button>
+        <button type="button" class="k-liquid k-liquid--sm k-liquid--accent lancer-cockpit"><span class="k-lab">Lancer dans le cockpit</span></button>
+        <button type="button" class="k-liquid k-liquid--sm lancer" title="Roue de secours : une console à part, comme avant"><span class="k-lab">Ouvrir en console externe</span></button>
         <button type="button" class="k-aura k-aura--sm k-aura--ghost retirer"><span class="k-lab">Retirer</span></button>
       </div>
     </article>
@@ -437,10 +437,10 @@
       </div>
       <div class="ligne orch-reponse" hidden>
         <input type="text" class="kad-input orch-reponse__champ" maxlength="4000" spellcheck="false" placeholder="1, oui, ou une phrase : envoyé puis Entrée (FERMER ferme la session)" aria-label="Réponse rapide">
-        <button type="button" class="k-aura k-aura--sm k-aura--accent orch-envoyer"><span class="k-lab">Envoyer + Entrée</span></button>
+        <button type="button" class="k-liquid k-liquid--sm k-liquid--accent orch-envoyer"><span class="k-lab">Envoyer + Entrée</span></button>
       </div>
       <div class="ligne orch-boutons">
-        <button type="button" class="k-aura k-aura--sm orch-copier-question" title="Copie la question (ou le bilan) et les dernières lignes du terminal, prêtes à coller dans Gemini, qui peut répondre FERMER"><span class="k-lab">Copier la question pour Gemini</span></button>
+        <button type="button" class="k-liquid k-liquid--sm orch-copier-question" title="Copie la question (ou le bilan) et les dernières lignes du terminal, prêtes à coller dans Gemini, qui peut répondre FERMER"><span class="k-lab">Copier la question pour Gemini</span></button>
         <button type="button" class="k-aura k-aura--sm k-aura--ghost orch-ouvrir"><span class="k-lab">Ouvrir le terminal</span></button>
         <button type="button" class="k-aura k-aura--sm k-aura--ghost orch-arreter-fermer"><span class="k-lab">Arrêter &amp; fermer</span></button>
       </div>
@@ -463,7 +463,7 @@
       <h3>config.json hors règle</h3>
       <p id="parametres-panne-texte" class="kad-error"></p>
       <p class="aide">Corrige le fichier à la main, ou mets-le de côté (il est renommé en .bak, jamais effacé) pour repartir d'une configuration vide.</p>
-      <button type="button" id="parametres-mettre-de-cote" class="k-aura k-aura--sm"><span class="k-lab">Mettre config.json de côté</span></button>
+      <button type="button" id="parametres-mettre-de-cote" class="k-liquid k-liquid--sm"><span class="k-lab">Mettre config.json de côté</span></button>
     </div>
     <p class="aide">Configuration : <code id="parametres-fichier"></code> · Claude Code : <span id="parametres-claude"></span></p>
 
@@ -495,7 +495,7 @@
             <label class="parametres-module" for="depot-worktree"><input type="checkbox" id="depot-worktree" checked> <span>Worktree par défaut</span></label>
           </div>
           <div class="ligne">
-            <button type="button" id="depot-enregistrer" class="k-aura k-aura--sm k-aura--accent"><span class="k-lab">Ajouter le dépôt</span></button>
+            <button type="button" id="depot-enregistrer" class="k-liquid k-liquid--sm k-liquid--accent"><span class="k-lab">Ajouter le dépôt</span></button>
             <button type="button" id="depot-annuler" class="k-aura k-aura--sm k-aura--ghost" hidden><span class="k-lab">Annuler la modification</span></button>
           </div>
           <p class="aide">Le dossier doit exister et contenir un dépôt Git (<code>.git</code>) ; un lien symbolique ou une jonction est refusé. Il est revérifié à chaque lancement. Retirer un dépôt ne touche jamais au disque.</p>
@@ -520,7 +520,7 @@
           <label class="parametres-module" for="compte-fichier-cle"><input type="checkbox" id="compte-fichier-cle"> <span>Compte par clé API (facturé à l'usage), clé gardée dans un fichier local</span></label>
           <p class="aide" id="compte-fichier-cle-aide" hidden>Le nom du dossier se termine par -api (par exemple mon-compte-api). La clé ne se tape jamais ici : crée ensuite le fichier affiché sous le compte, une ligne, la clé seule.</p>
           <div class="ligne">
-            <button type="button" id="compte-enregistrer" class="k-aura k-aura--sm k-aura--accent"><span class="k-lab">Ajouter le compte</span></button>
+            <button type="button" id="compte-enregistrer" class="k-liquid k-liquid--sm k-liquid--accent"><span class="k-lab">Ajouter le compte</span></button>
             <button type="button" id="compte-annuler" class="k-aura k-aura--sm k-aura--ghost" hidden><span class="k-lab">Annuler la modification</span></button>
           </div>
         </div>
@@ -532,7 +532,7 @@
       <p class="aide">Toujours proposés : <code id="parametres-modeles-standard"></code>. En plus (alias acceptés par <code>claude --model</code>, séparés par des virgules) :</p>
       <div class="ligne">
         <input type="text" id="parametres-modeles" class="kad-input" maxlength="400" spellcheck="false" autocomplete="off" placeholder="opusplan, sonnet[1m]">
-        <button type="button" id="parametres-modeles-enregistrer" class="k-aura k-aura--sm"><span class="k-lab">Enregistrer les modèles</span></button>
+        <button type="button" id="parametres-modeles-enregistrer" class="k-liquid k-liquid--sm"><span class="k-lab">Enregistrer les modèles</span></button>
       </div>
     </section>
 
@@ -595,7 +595,7 @@
       <p class="parametres-adresse" id="mobile-adresse-ligne" hidden><code id="mobile-adresse" data-i18n-non></code> <span class="kad-chip kad-chip--accent">Tailscale seulement</span></p>
       <p class="aide" id="mobile-raison" hidden></p>
       <div class="ligne">
-        <button type="button" id="mobile-appairer" class="k-aura k-aura--sm k-aura--accent"><span class="k-lab">Appairer un appareil</span></button>
+        <button type="button" id="mobile-appairer" class="k-liquid k-liquid--sm k-liquid--accent"><span class="k-lab">Appairer un appareil</span></button>
         <button type="button" id="mobile-revoquer" class="k-aura k-aura--sm k-aura--ghost"><span class="k-lab">Révoquer tous les appareils</span></button>
       </div>
       <div id="mobile-appairage" class="mobile-appairage" hidden>
@@ -619,7 +619,7 @@
       <label class="kad-label" for="parametres-gemini-url">Adresse ouverte par « Ouvrir Gemini Web »</label>
       <input type="url" id="parametres-gemini-url" class="kad-input" maxlength="500" spellcheck="false" autocomplete="off">
       <div class="ligne">
-        <button type="button" id="parametres-gemini-enregistrer" class="k-aura k-aura--sm k-aura--accent"><span class="k-lab">Enregistrer l'adresse</span></button>
+        <button type="button" id="parametres-gemini-enregistrer" class="k-liquid k-liquid--sm k-liquid--accent"><span class="k-lab">Enregistrer l'adresse</span></button>
         <button type="button" id="parametres-gemini-defaut" class="k-aura k-aura--sm k-aura--ghost"><span class="k-lab">Adresse par défaut</span></button>
       </div>
       <p class="aide">En https, sur un site public (une conversation ou un Skill précis, anciennement « Gem », par exemple). Le serveur la revérifie avant chaque ouverture.</p>
@@ -633,13 +633,13 @@
       <label class="kad-label" for="parametres-docs-fichier">Fichier (.md, .markdown ou .txt, chemin complet ou ~/…)</label>
       <div class="ligne">
         <input type="text" id="parametres-docs-fichier" class="kad-input" maxlength="400" spellcheck="false" autocomplete="off" placeholder="~/projets/mon-application/docs/STATE.md">
-        <button type="button" id="parametres-docs-enregistrer" class="k-aura k-aura--sm"><span class="k-lab">Enregistrer le fichier</span></button>
+        <button type="button" id="parametres-docs-enregistrer" class="k-liquid k-liquid--sm"><span class="k-lab">Enregistrer le fichier</span></button>
       </div>
       <p class="aide">Les ordres perso, les dépôts et les sessions restent toujours. Les lignes qui ressemblent à un secret sont masquées avant toute copie.</p>
     </section>
     <section class="parametres-section">
       <h3>Gemini Web</h3>
-      <button type="button" id="parametres-guide" class="k-aura k-aura--sm"><span class="k-lab">Guide Gemini Web</span></button>
+      <button type="button" id="parametres-guide" class="k-liquid k-liquid--sm"><span class="k-lab">Guide Gemini Web</span></button>
     </section>
     <!-- Mises à jour (09/12) : tout passe par le serveur local (git fetch / git pull --ff-only vers origin, mises-a-jour.js) ;
          la page ne joint jamais le réseau. Vérifier et installer seulement sur un clic. -->
@@ -650,9 +650,9 @@
       </div>
       <p class="aide" id="maj-etat"></p>
       <div class="ligne">
-        <button type="button" id="maj-verifier" class="k-aura k-aura--sm"><span class="k-lab">Vérifier les mises à jour</span></button>
-        <button type="button" id="maj-installer" class="k-aura k-aura--sm k-aura--accent" disabled><span class="k-lab">Installer la mise à jour</span></button>
-        <button type="button" id="maj-redemarrer" class="k-aura k-aura--sm" hidden><span class="k-lab">Redémarrer</span></button>
+        <button type="button" id="maj-verifier" class="k-liquid k-liquid--sm"><span class="k-lab">Vérifier les mises à jour</span></button>
+        <button type="button" id="maj-installer" class="k-liquid k-liquid--sm k-liquid--accent" disabled><span class="k-lab">Installer la mise à jour</span></button>
+        <button type="button" id="maj-redemarrer" class="k-liquid k-liquid--sm" hidden><span class="k-lab">Redémarrer</span></button>
       </div>
       <ul id="maj-nouveautes" class="maj-nouveautes" hidden></ul>
       <p id="maj-message" class="message" role="status"></p>
@@ -675,8 +675,8 @@
           <h3>Créer un Skill (ou démarrer une conversation fraîche)</h3>
           <p>Dans Gemini Web, les « Gems » s'appellent désormais « Skills ». Crée un Skill et colle le prompt d'amorçage dans ses instructions, ou colle-le au début d'une nouvelle conversation : il y apprend son rôle, ses règles de prudence, les profils valides et le format du lot.</p>
           <div class="ligne">
-            <button type="button" id="guide-copier-amorcage" class="k-aura k-aura--sm k-aura--accent"><span class="k-lab">Copier le prompt d'amorçage Gemini</span></button>
-            <button type="button" id="guide-ouvrir-gemini" class="k-aura k-aura--sm"><span class="k-lab">Ouvrir Gemini Web ↗</span></button>
+            <button type="button" id="guide-copier-amorcage" class="k-liquid k-liquid--sm k-liquid--accent"><span class="k-lab">Copier le prompt d'amorçage Gemini</span></button>
+            <button type="button" id="guide-ouvrir-gemini" class="k-liquid k-liquid--sm"><span class="k-lab">Ouvrir Gemini Web ↗</span></button>
           </div>
         </div>
       </li>
@@ -686,7 +686,7 @@
           <h3>Décrire l'objectif, importer le lot</h3>
           <p>Décris ton objectif à Gemini et colle les contextes utiles. Copie le bloc JSON qu'il renvoie, puis importe-le : les cartes apparaissent dans l'Accueil, à relire avant de les lancer.</p>
           <div class="ligne">
-            <button type="button" id="guide-importer" class="k-aura k-aura--sm"><span class="k-lab">Importer le lot (presse-papiers)</span></button>
+            <button type="button" id="guide-importer" class="k-liquid k-liquid--sm"><span class="k-lab">Importer le lot (presse-papiers)</span></button>
           </div>
         </div>
       </li>
@@ -696,7 +696,7 @@
           <h3>Suivre avec le bilan complet</h3>
           <p>Copie le bilan complet et colle-le dans Gemini. Il répond par session : le texte à taper, FERMER, ou FERMER avec des actions locales hors Claude, que tu lances toi-même.</p>
           <div class="ligne">
-            <button type="button" id="guide-bilan" class="k-aura k-aura--sm"><span class="k-lab">Copier le bilan complet</span></button>
+            <button type="button" id="guide-bilan" class="k-liquid k-liquid--sm"><span class="k-lab">Copier le bilan complet</span></button>
           </div>
         </div>
       </li>
@@ -730,8 +730,8 @@
     </label>
     <p id="raccourci-message" class="message" role="alert"></p>
     <div class="ligne">
-      <button type="button" id="raccourci-enregistrer" class="k-aura k-aura--sm k-aura--accent" disabled><span class="k-lab">Enregistrer</span></button>
-      <button type="button" id="raccourci-retirer" class="k-aura k-aura--sm k-aura--danger" hidden><span class="k-lab">Retirer le raccourci</span></button>
+      <button type="button" id="raccourci-enregistrer" class="k-liquid k-liquid--sm k-liquid--accent" disabled><span class="k-lab">Enregistrer</span></button>
+      <button type="button" id="raccourci-retirer" class="k-liquid k-liquid--sm k-liquid--danger" hidden><span class="k-lab">Retirer le raccourci</span></button>
       <button type="button" id="raccourci-annuler" class="k-aura k-aura--sm k-aura--ghost"><span class="k-lab">Annuler</span></button>
     </div>
   </dialog>

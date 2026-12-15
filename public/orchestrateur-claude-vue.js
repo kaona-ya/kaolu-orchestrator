@@ -106,7 +106,7 @@
       const retirer = document.createElement('button');
       retirer.type = 'button';
       retirer.className = 'capture__retirer';
-      retirer.textContent = '×';
+      { const x = document.createElement('span'); x.className = 'k-ico k-ico--x'; x.setAttribute('aria-hidden', 'true'); retirer.append(x); }
       retirer.title = tx('Retirer cette image (effacée de ce poste)');
       retirer.setAttribute('aria-label', tx('Retirer {nom}', { nom: j.nom }));
       retirer.addEventListener('click', () => retirerImage(j));

@@ -614,7 +614,7 @@ test('Electron : essai réel (isolation, une seule page sans pont, session limit
     assert.equal(r.prefsCockpit.webSecurity, true);
     // La page s'initialise sans erreur ; « Ouvrir Gemini Web ↗ » est là, le panneau Gemini n'existe plus.
     assert.deepEqual(r.erreursChargement, []);
-    assert.equal(r.boutonGemini, 'Ouvrir Gemini Web ↗');
+    assert.equal(r.boutonGemini, 'Ouvrir Gemini Web');
     assert.equal(r.panneauGemini, false);
     // (09/12) Le code QR d'appairage (SVG en data:) s'affiche dans la fenêtre Electron.
     assert.ok(Number(r.qrMobile) > 0, `code QR : ${r.qrMobile}`);

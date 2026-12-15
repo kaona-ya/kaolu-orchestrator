@@ -272,7 +272,6 @@
     ["#a99bff", "Violet"], ["#7db4ff", "Bleu"], ["#5fd0c4", "Turquoise"], ["#7fd88f", "Vert"],
     ["#f0c76c", "Ambre"], ["#ff9f70", "Orange"], ["#ff7f9f", "Rose"], ["#c9ccd8", "Gris"],
   ];
-  const CLE_TEINTE = "kaona-orchestrator-accent";
   function poserTeinte(hex) {
     const racine = document.documentElement.style;
     if (!hex || hex === TEINTES[0][0]) {
@@ -284,8 +283,11 @@
     racine.setProperty("--kad-accent-soft", "color-mix(in srgb, " + hex + " 16%, transparent)");
   }
   function teintes() {
+    // Posée par le serveur dans <meta name="accent"> (config.json) : le port change à chaque lancement, le stockage de la page ne survit pas.
     let courante = TEINTES[0][0];
-    try { const v = localStorage.getItem(CLE_TEINTE); if (TEINTES.some((t) => t[0] === v)) courante = v; } catch (e) { /* stockage indisponible */ }
+    const meta = document.querySelector('meta[name="accent"]');
+    const posee = meta && meta.content;
+    if (TEINTES.some((t) => t[0] === posee)) courante = posee;
     poserTeinte(courante);
     const groupe = document.getElementById("parametres-accent");
     if (!groupe) return;
@@ -297,10 +299,11 @@
       b.dataset.teinte = hex;
       b.style.setProperty("--pastille", hex);
       b.addEventListener("click", () => {
+        const avant = courante;
         courante = hex;
-        try { localStorage.setItem(CLE_TEINTE, hex); } catch (e) { /* stockage indisponible */ }
         poserTeinte(hex);
         marquer();
+        if (window.KaonaApi) window.KaonaApi("/api/preferences/accent", { accent: hex }).catch(() => { courante = avant; poserTeinte(avant); marquer(); });
       });
       groupe.append(b);
       return [b, nom];

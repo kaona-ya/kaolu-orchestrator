@@ -6,6 +6,7 @@
   <meta name="style-nonce" content="__NONCE__">
   <!-- Thème (Sombre / Clair) et sa couleur : posés par le serveur avant le premier rendu (config.json). -->
   <meta name="theme-color" content="#0b0c10">
+  <meta name="accent" content="#a99bff">
   <title>Kaona Orchestrator</title>
   <link rel="icon" type="image/png" href="/icone.png">
   <link rel="stylesheet" href="/vendor/xterm/xterm.css">
@@ -68,9 +69,9 @@
         <div class="ligne orch-actions">
           <button type="button" class="k-liquid k-liquid--sm" id="orch-bilan" title="Copie l'état de toutes les sessions et leurs dernières lignes, prêt à coller dans Gemini"><span class="k-lab">Copier le bilan complet</span></button>
           <span class="bouton-groupe">
-            <button type="button" class="k-liquid k-liquid--sm" id="orch-gemini" title="Ouvre Gemini Web dans ton navigateur par défaut (connecté à ton abonnement)"><span class="k-lab">Ouvrir Gemini Web ↗</span></button>
-            <button type="button" class="k-aura k-aura--sm k-aura--icon" id="orch-gemini-modifier" aria-expanded="false" aria-controls="gemini-edition" title="Changer l'adresse ouverte par « Ouvrir Gemini Web » (gardée sur ce poste seulement)" aria-label="Changer l'adresse de Gemini Web"><span class="k-lab">✎</span></button>
-            <button type="button" class="k-aura k-aura--sm k-aura--icon" id="orch-guide" aria-haspopup="dialog" aria-controls="guide" title="Guide Gemini Web : les trois étapes et le prompt d'amorçage à copier" aria-label="Guide Gemini Web"><span class="k-lab">?</span></button>
+            <button type="button" class="k-liquid k-liquid--sm" id="orch-gemini" title="Ouvre Gemini Web dans ton navigateur par défaut (connecté à ton abonnement)"><span class="k-lab">Ouvrir Gemini Web</span><span class="k-ico k-ico--fleche" aria-hidden="true"></span></button>
+            <button type="button" class="k-aura k-aura--sm k-aura--icon" id="orch-gemini-modifier" aria-expanded="false" aria-controls="gemini-edition" title="Changer l'adresse ouverte par « Ouvrir Gemini Web » (gardée sur ce poste seulement)" aria-label="Changer l'adresse de Gemini Web"><span class="k-ico k-ico--crayon" aria-hidden="true"></span></button>
+            <button type="button" class="k-aura k-aura--sm k-aura--icon" id="orch-guide" aria-haspopup="dialog" aria-controls="guide" title="Guide Gemini Web : les trois étapes et le prompt d'amorçage à copier" aria-label="Guide Gemini Web"><span class="k-ico k-ico--aide" aria-hidden="true"></span></button>
           </span>
           <button type="button" class="k-liquid k-liquid--sm" id="orch-claude-ouvrir" aria-expanded="false" aria-controls="orch-claude" title="Une session Claude Code en lecture seule qui lit le document de coordination et les bilans des terminaux, et propose un lot de chantiers"><span class="k-lab">Orchestrateur Claude</span></button>
           <button type="button" class="k-liquid k-liquid--sm k-liquid--accent" id="orch-importer" title="Lit le lot JSON copié depuis Gemini et crée les cartes, plus bas dans cet onglet (Ctrl+Maj+I)"><span class="k-lab">Importer le lot (presse-papiers)</span></button>
@@ -453,7 +454,7 @@
   <dialog id="parametres-dialogue" class="kad-modale kad-modale--large" aria-labelledby="parametres-titre">
     <div class="kad-modale__tete">
       <h2 id="parametres-titre">Paramètres</h2>
-      <button type="button" class="k-aura k-aura--sm k-aura--ghost k-aura--icon" id="parametres-fermer" title="Fermer (Échap)" aria-label="Fermer"><span class="k-lab">✕</span></button>
+      <button type="button" class="k-aura k-aura--sm k-aura--ghost k-aura--icon" id="parametres-fermer" title="Fermer (Échap)" aria-label="Fermer"><span class="k-ico k-ico--x" aria-hidden="true"></span></button>
     </div>
     <div id="parametres-accueil" class="kad-card parametres-accueil" hidden>
       <h3>Bienvenue dans Kaona Orchestrator</h3>
@@ -668,7 +669,7 @@
   <dialog id="guide" class="kad-modale kad-modale--large" aria-labelledby="guide-titre">
     <div class="kad-modale__tete">
       <h2 id="guide-titre">Guide Gemini Web</h2>
-      <button type="button" class="k-aura k-aura--sm k-aura--ghost k-aura--icon" id="guide-fermer" title="Fermer (Échap)" aria-label="Fermer"><span class="k-lab">✕</span></button>
+      <button type="button" class="k-aura k-aura--sm k-aura--ghost k-aura--icon" id="guide-fermer" title="Fermer (Échap)" aria-label="Fermer"><span class="k-ico k-ico--x" aria-hidden="true"></span></button>
     </div>
     <p class="kad-muted">Gemini Web joue l'orchestrateur : il découpe ton objectif en chantiers, lit les bilans et te dit quoi répondre. Rien ne part sans ton clic, et ce qui se fait en local reste hors de Claude.</p>
     <ol class="guide-etapes">
@@ -679,7 +680,7 @@
           <p>Dans Gemini Web, les « Gems » s'appellent désormais « Skills ». Crée un Skill et colle le prompt d'amorçage dans ses instructions, ou colle-le au début d'une nouvelle conversation : il y apprend son rôle, ses règles de prudence, les profils valides et le format du lot.</p>
           <div class="ligne">
             <button type="button" id="guide-copier-amorcage" class="k-liquid k-liquid--sm k-liquid--accent"><span class="k-lab">Copier le prompt d'amorçage Gemini</span></button>
-            <button type="button" id="guide-ouvrir-gemini" class="k-liquid k-liquid--sm"><span class="k-lab">Ouvrir Gemini Web ↗</span></button>
+            <button type="button" id="guide-ouvrir-gemini" class="k-liquid k-liquid--sm"><span class="k-lab">Ouvrir Gemini Web</span><span class="k-ico k-ico--fleche" aria-hidden="true"></span></button>
           </div>
         </div>
       </li>
@@ -722,7 +723,7 @@
   <dialog id="raccourci-dialogue" class="kad-modale" aria-labelledby="raccourci-titre">
     <div class="kad-modale__tete">
       <h2 id="raccourci-titre">Ajouter un raccourci</h2>
-      <button type="button" class="k-aura k-aura--sm k-aura--ghost k-aura--icon" id="raccourci-fermer" title="Fermer (Échap)" aria-label="Fermer"><span class="k-lab">✕</span></button>
+      <button type="button" class="k-aura k-aura--sm k-aura--ghost k-aura--icon" id="raccourci-fermer" title="Fermer (Échap)" aria-label="Fermer"><span class="k-ico k-ico--x" aria-hidden="true"></span></button>
     </div>
     <p class="kad-muted" id="raccourci-action"></p>
     <div id="raccourci-zone" class="raccourci-zone" tabindex="0" role="textbox" aria-readonly="true" aria-label="Combinaison de touches" aria-describedby="raccourci-aide"><span id="raccourci-touches" class="kg-touches"></span><span id="raccourci-vide" class="kad-muted">Appuie sur la combinaison…</span></div>

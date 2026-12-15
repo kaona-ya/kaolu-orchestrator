@@ -1274,7 +1274,7 @@ test('cloisonnement : 127.0.0.1, jeton et garde-fous sur chaque route d\'exécut
       // Orchestrateur Claude (lecture seule) : aperçu, lancement et lecture de son lot, mêmes contrôles.
       '/api/orchestrateur-claude/apercu', '/api/orchestrateur-claude/lancer', '/api/orchestrateur-claude/lot', '/api/preferences/langue',
       // (09/12) Thème Sombre / Clair (Paramètres) : mêmes contrôles.
-      '/api/preferences/theme',
+      '/api/preferences/theme', '/api/preferences/accent', '/api/preferences/raccourcis',
       // Modules du cockpit (Paramètres) : mêmes contrôles.
       '/api/preferences/modules',
       // (09/12) Mises à jour (Paramètres) : vérifier, installer, redémarrer, mêmes contrôles.
@@ -2820,6 +2820,41 @@ test('langue : POST /api/preferences/langue (jeton, Origin, Host, liste fermée)
   assert.equal(noyau.lireConfig().langue, 'fr');
 });
 
+test('accent et raccourcis : gardés dans config.json, listes fermées, page servie avec l\'accent gardé', async () => {
+  const s = await demarrer({ essai: true, ouvrirNavigateur: false, journal: () => {}, quitter: () => {} });
+  const page = async () => (await requete(s.port, { entetes: { Host: `127.0.0.1:${s.port}` } })).texte;
+  const brut = () => JSON.parse(fs.readFileSync(noyau.FICHIER_CONFIG, 'utf8'));
+  try {
+    assert.match(await page(), /<meta name="accent" content="#a99bff">/);
+    for (const corps of [{ accent: '#ff0000' }, { accent: '" onload="x' }, { accent: '#5fd0c4', x: 1 }, {}]) {
+      assert.equal((await poster(s, '/api/preferences/accent', corps)).statut, 400, JSON.stringify(corps));
+    }
+    let r = await poster(s, '/api/preferences/accent', { accent: '#5fd0c4' }, { ...bonsEntetes(s), 'X-Lanceur-Jeton': 'x'.repeat(43) });
+    assert.equal(r.statut, 403, 'jeton exigé');
+    r = await poster(s, '/api/preferences/accent', { accent: '#5fd0c4' });
+    assert.equal(r.statut, 200, r.texte);
+    assert.match(await page(), /<meta name="accent" content="#5fd0c4">/);
+    assert.equal(brut().accent, '#5fd0c4');
+    const bons = { actualiser: { combo: 'Ctrl+Maj+K', partout: false } };
+    for (const corps of [{ raccourcis: { 'A B': bons.actualiser } }, { raccourcis: { actualiser: { combo: 'Ctrl+Maj+K' } } }, { raccourcis: { actualiser: { combo: 'x', partout: 'oui' } } }, { raccourcis: [] }, { raccourcis: bons, autre: 1 }]) {
+      assert.equal((await poster(s, '/api/preferences/raccourcis', corps)).statut, 400, JSON.stringify(corps));
+    }
+    r = await poster(s, '/api/preferences/raccourcis', { raccourcis: bons });
+    assert.equal(r.statut, 200, r.texte);
+    assert.deepEqual(JSON.parse(r.texte).raccourcis, bons);
+    assert.deepEqual(brut().raccourcis, bons);
+    // Les valeurs par défaut ne sont pas écrites.
+    await poster(s, '/api/preferences/accent', { accent: '#a99bff' });
+    await poster(s, '/api/preferences/raccourcis', { raccourcis: {} });
+    assert.equal(Object.hasOwn(brut(), 'accent'), false);
+    assert.equal(Object.hasOwn(brut(), 'raccourcis'), false);
+  } finally {
+    await poster(s, '/api/preferences/accent', { accent: '#a99bff' });
+    await poster(s, '/api/preferences/raccourcis', { raccourcis: {} });
+    await s.arreter('fin du test');
+  }
+});
+
 test('thème : POST /api/preferences/theme (jeton, Origin, Host, liste fermée), page servie dans le thème gardé, sans clé écrite pour Sombre', async () => {
   const s = await demarrer({ essai: true, ouvrirNavigateur: false, journal: () => {}, quitter: () => {} });
   const page = async () => (await requete(s.port, { entetes: { Host: `127.0.0.1:${s.port}` } })).texte;
@@ -3476,13 +3511,13 @@ test('interface : plus de panneau Gemini intégré (07/12), « Ouvrir Gemini Web
   // La barre d'Accueil : « Copier le bilan complet », « Ouvrir Gemini Web ↗ » (et son ✎), « Orchestrateur Claude »,
   // « Importer le lot (presse-papiers) », dans cet ordre.
   const barre = /<div class="ligne orch-actions">([\s\S]*?)<\/div>/.exec(html)[1];
-  const libelles = [...barre.matchAll(/<button [^>]*id="([^"]+)"[^>]*>(?:<span class="k-lab">)?([^<]+)(?:<\/span>)?<\/button>/g)].map((m) => [m[1], m[2]]);
+  const libelles = [...barre.matchAll(/<button [^>]*id="([^"]+)"[^>]*>(?:<span class="k-lab">)?([^<]*)(?:<\/span>)?(?:<span class="k-ico[^>]*><\/span>)?<\/button>/g)].map((m) => [m[1], m[2]]);
   assert.deepEqual(libelles, [
     ['orch-bilan', 'Copier le bilan complet'],
-    ['orch-gemini', 'Ouvrir Gemini Web ↗'],
-    ['orch-gemini-modifier', '✎'],
+    ['orch-gemini', 'Ouvrir Gemini Web'],
+    ['orch-gemini-modifier', ''],
     // (09/12) Guide Gemini Web : bouton discret du groupe Gemini.
-    ['orch-guide', '?'],
+    ['orch-guide', ''],
     ['orch-claude-ouvrir', 'Orchestrateur Claude'],
     ['orch-importer', 'Importer le lot (presse-papiers)'],
   ]);

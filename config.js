@@ -70,8 +70,11 @@ function creerConfig({
     const temp = `${fichier}.${crypto.randomBytes(6).toString('hex')}.tmp`;
     // (09/12) Thème par défaut (Sombre) : la clé n'est pas écrite, pour qu'une version d'avant le choix du thème relise
     // toujours ce fichier. Seul le thème Clair l'ajoute.
-    const { theme, ...sansTheme } = net;
-    const aEcrire = theme === noyau.THEME_DEFAUT ? sansTheme : net;
+    const { theme, accent, raccourcis, ...reste } = net;
+    const aEcrire = { ...reste };
+    if (theme !== noyau.THEME_DEFAUT) aEcrire.theme = theme;
+    if (accent !== noyau.ACCENT_DEFAUT) aEcrire.accent = accent;
+    if (Object.keys(raccourcis).length) aEcrire.raccourcis = raccourcis;
     try {
       fs.writeFileSync(temp, `${JSON.stringify(aEcrire, null, 2)}\n`, { mode: 0o600, flag: 'wx' });
       fs.renameSync(temp, fichier);
@@ -166,6 +169,8 @@ function creerConfig({
       plateforme,
       langue: config.langue,
       theme: config.theme,
+      accent: config.accent,
+      raccourcis: config.raccourcis,
       urlOrchestrateur: config.urlOrchestrateur,
       urlDefaut: noyau.URL_ORCHESTRATEUR_DEFAUT,
       urlPersonnalisee: config.urlOrchestrateur !== noyau.URL_ORCHESTRATEUR_DEFAUT,
@@ -201,6 +206,9 @@ function creerConfig({
     },
     theme() {
       return lire().config.theme;
+    },
+    accent() {
+      return lire().config.accent;
     },
     modules() {
       return lire().config.modules;
@@ -246,6 +254,18 @@ function creerConfig({
       noyau.clesExactes(donnees, ['theme'], 'requête');
       if (!noyau.THEMES.includes(donnees.theme)) throw erreur(`thème : ${noyau.THEMES.join(' ou ')} attendu`);
       return changer((c) => { c.theme = donnees.theme; });
+    },
+    // { accent } : une couleur de la liste fermée.
+    changerAccent(donnees) {
+      noyau.clesExactes(donnees, ['accent'], 'requête');
+      if (!noyau.ACCENTS.includes(donnees.accent)) throw erreur('accent : couleur de la liste attendue');
+      return changer((c) => { c.accent = donnees.accent; });
+    },
+    // { raccourcis } : les raccourcis clavier de l'interface.
+    changerRaccourcis(donnees) {
+      noyau.clesExactes(donnees, ['raccourcis'], 'requête');
+      try { noyau.validerRaccourcis(donnees.raccourcis); } catch (e) { throw erreur(e.message); }
+      return changer((c) => { c.raccourcis = donnees.raccourcis; });
     },
     // { docs } : booléen (au moins une clé de la liste fermée).
     changerModules(donnees) {

@@ -216,7 +216,7 @@ function cheminLocal(brut, ou, { plateforme = process.platform, maison = os.home
 // jamais réécrit en silence : la lecture le dit, et Paramètres propose de le mettre de côté.
 const CONFIG_VERSION = 1;
 const CONFIG_MAX = 256 * 1024;
-const CLES_CONFIG = ['langue', 'theme', 'urlOrchestrateur', 'modules', 'fichierDocs', 'modelesPerso', 'depots', 'comptes', 'compteDefaut', 'depotOrchestrateur', 'mobile'];
+const CLES_CONFIG = ['langue', 'theme', 'accent', 'raccourcis', 'urlOrchestrateur', 'modules', 'fichierDocs', 'modelesPerso', 'depots', 'comptes', 'compteDefaut', 'depotOrchestrateur', 'mobile'];
 const DEPOTS_MAX = 50;
 const COMPTES_MAX = 10;
 const ID_COMPTE_DEFAUT = 'default';
@@ -224,6 +224,21 @@ const LANGUES = ['fr', 'en'];
 // (09/12) Thème de l'interface (design de la suite Kaona) : Sombre par défaut, Clair au choix dans Paramètres.
 const THEMES = ['sombre', 'clair'];
 const THEME_DEFAUT = 'sombre';
+// Couleur d'accent de l'interface (liste fermée ; la première est celle par défaut).
+const ACCENTS = ['#a99bff', '#7db4ff', '#5fd0c4', '#7fd88f', '#f0c76c', '#ff9f70', '#ff7f9f', '#c9ccd8'];
+const ACCENT_DEFAUT = ACCENTS[0];
+// Raccourcis clavier : { identifiant d'action: { combo, partout } }, 40 au plus.
+function validerRaccourcis(r) {
+  if (!r || typeof r !== 'object' || Array.isArray(r)) throw new ErreurLanceur('raccourcis : objet attendu');
+  const entrees = Object.entries(r);
+  if (entrees.length > 40) throw new ErreurLanceur('raccourcis : 40 au plus');
+  for (const [id, v] of entrees) {
+    if (!/^[a-z0-9-]{1,40}$/.test(id)) throw new ErreurLanceur('raccourcis : identifiant invalide');
+    if (!v || typeof v !== 'object' || Array.isArray(v)) throw new ErreurLanceur('raccourcis : entrée invalide');
+    clesExactes(v, ['combo', 'partout'], 'raccourci');
+    if (typeof v.combo !== 'string' || !/^[^\s+][^\s]{0,30}$/.test(v.combo) || typeof v.partout !== 'boolean') throw new ErreurLanceur('raccourcis : combinaison invalide');
+  }
+}
 // Fond de chaque thème (--k-bg de style.css) : <meta name="theme-color"> de la page, et fond des contrôles natifs de la
 // fenêtre de bureau (electron/politique.js, mêmes valeurs, vérifiées par test-bureau.js).
 const COULEURS_THEME = Object.freeze({ sombre: '#0b0c10', clair: '#f3f4f8' });
@@ -255,6 +270,8 @@ function configParDefaut() {
     version: CONFIG_VERSION,
     langue,
     theme: THEME_DEFAUT,
+    accent: ACCENT_DEFAUT,
+    raccourcis: {},
     urlOrchestrateur: URL_ORCHESTRATEUR_DEFAUT,
     modules: { ...MODULES_DEFAUT },
     fichierDocs: null,
@@ -440,6 +457,8 @@ function validerConfig(donnees, { plateforme = process.platform } = {}) {
     if (!LANGUES.includes(c.langue)) throw new ErreurLanceur(`config.json : langue ${LANGUES.join(' ou ')} attendue`);
     if (!THEMES.includes(c.theme)) throw new ErreurLanceur(`config.json : thème ${THEMES.join(' ou ')} attendu`);
     if (validerUrlOrchestrateur(c.urlOrchestrateur) !== c.urlOrchestrateur) throw new ErreurLanceur('config.json : adresse de l\'orchestrateur Web non normalisée');
+    if (!ACCENTS.includes(c.accent)) throw new ErreurLanceur('config.json : accent hors liste');
+    validerRaccourcis(c.raccourcis);
     validerModules(c.modules);
     c.modules = { ...MODULES_DEFAUT, ...c.modules };
     validerMobile(c.mobile);
@@ -1960,6 +1979,9 @@ module.exports = {
   LANGUES,
   THEMES,
   THEME_DEFAUT,
+  ACCENTS,
+  ACCENT_DEFAUT,
+  validerRaccourcis,
   COULEURS_THEME,
   URL_ORCHESTRATEUR_DEFAUT,
   MODULES,

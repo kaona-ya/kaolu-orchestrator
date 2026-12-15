@@ -23,7 +23,7 @@ window.KaonaLangue.ajouter({
   'Les sessions lancées dans le cockpit, en direct.': 'Sessions launched in the cockpit, live.',
   'Copier le bilan complet': 'Copy full summary',
   "Copie l'état de toutes les sessions et leurs dernières lignes, prêt à coller dans Gemini": 'Copies the state of every session and their last lines, ready to paste into Gemini',
-  'Ouvrir Gemini Web ↗': 'Open Gemini Web ↗',
+  'Ouvrir Gemini Web': 'Open Gemini Web',
   'Ouvre Gemini Web dans ton navigateur par défaut (connecté à ton abonnement)': 'Opens Gemini Web in your default browser (signed in to your subscription)',
   "Changer l'adresse de Gemini Web": 'Change the Gemini Web address',
   'Importer le lot (presse-papiers)': 'Import batch (clipboard)',

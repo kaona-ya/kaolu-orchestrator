@@ -10,7 +10,6 @@
   const $ = (id) => document.getElementById(id);
   const pont = window.kaonaFenetre && typeof window.kaonaFenetre.raccourcisGlobaux === 'function' ? window.kaonaFenetre : null;
   const plateforme = (pont && pont.plateforme) || (/Mac/i.test(navigator.platform || '') ? 'darwin' : 'win32');
-  const CLE = 'raccourcis';
 
   // Les fonctions qu'un raccourci peut lancer : un bouton de la page, cliqué comme le ferait l'utilisateur.
   const ACTIONS = [
@@ -34,22 +33,31 @@
     { combo: 'Ctrl+Maj+I', libelle: 'Importer le lot (presse-papiers)' },
   ];
 
-  let liaisons = lire();
+  let liaisons = {};
   const etatGlobal = new Map(); // id → { ok, raison }
 
-  function lire() {
+  // Les raccourcis sont gardés par le serveur (config.json) : le port change à chaque lancement, le stockage de la page
+  // ne survit pas à un redémarrage.
+  function filtrer(brut) {
     const sortie = {};
-    try {
-      const brut = JSON.parse(window.localStorage.getItem(CLE) || '{}');
-      for (const [id, v] of Object.entries(brut || {})) {
-        const combo = v && R.normaliser(v.combo);
-        if (parId.has(id) && combo && R.valider(combo, { plateforme }).ok) sortie[id] = { combo, partout: v.partout === true && Boolean(pont) };
-      }
-    } catch { /* stockage vide ou refusé */ }
+    for (const [id, v] of Object.entries(brut || {})) {
+      const combo = v && R.normaliser(v.combo);
+      if (parId.has(id) && combo && R.valider(combo, { plateforme }).ok) sortie[id] = { combo, partout: v.partout === true && Boolean(pont) };
+    }
     return sortie;
   }
+  async function charger() {
+    try {
+      const vue = await window.KaonaApi('/api/config');
+      liaisons = filtrer(vue.raccourcis);
+      afficherListe();
+      synchroniserGlobaux();
+    } catch { /* serveur injoignable : aucun raccourci */ }
+  }
   function ecrire() {
-    try { window.localStorage.setItem(CLE, JSON.stringify(liaisons)); } catch { /* stockage refusé */ }
+    const pose = {};
+    for (const [id, l] of Object.entries(liaisons)) pose[id] = { combo: l.combo, partout: l.partout === true };
+    window.KaonaApi('/api/preferences/raccourcis', { raccourcis: pose }).catch(() => { /* signalé par KaonaApi */ });
   }
 
   // ---------------------------------------------------------------------------
@@ -338,5 +346,6 @@
   }
   window.KaonaLangue.surChangement(afficherListe);
   afficherListe();
-  synchroniserGlobaux();
+  // app.js (qui pose window.KaonaApi) se charge après ce fichier : on attend la fin de l'analyse de la page.
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', charger); else charger();
 })();

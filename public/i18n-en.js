@@ -84,7 +84,7 @@ window.KaonaLangue.ajouter({
   // ---------------------------------------------------------------------------
   // Accueil : import, cartes, nouvelle carte
   'Importer un lot': 'Import a batch',
-  'JSON copié depuis Gemini · Ctrl+Maj+I': 'JSON copied from Gemini · Ctrl+Shift+I',
+  'JSON copié depuis Gemini {0}': 'JSON copied from Gemini {0}',
   'Importer depuis le presse-papiers': 'Import from clipboard',
   'Ctrl+Maj+I': 'Ctrl+Shift+I',
   'Copier le contexte propre': 'Copy clean context',

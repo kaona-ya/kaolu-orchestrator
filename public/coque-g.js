@@ -187,7 +187,32 @@
     }
   }
 
+  // Raccourcis : chaque touche dans sa petite touche (« Ctrl », « Maj », « I »), fond discret, sans cadre épais.
+  function touches() {
+    const maj = tr('Maj');
+    for (const zone of document.querySelectorAll('[data-touches]')) {
+      zone.replaceChildren(...zone.dataset.touches.split('+').map((t) => {
+        const k = document.createElement('kbd');
+        k.textContent = t === 'Maj' ? maj : t;
+        return k;
+      }));
+    }
+  }
+
+  // Barres de défilement intelligentes : jamais visibles en permanence, seulement pendant que la zone défile (et sous
+  // le pointeur). L'événement scroll ne remonte pas : on l'écoute en phase de capture.
+  const MINUTEURS = new WeakMap();
+  document.addEventListener('scroll', (ev) => {
+    const el = ev.target === document ? document.documentElement : ev.target;
+    if (!el || !el.classList) return;
+    el.classList.add('kg-defile');
+    clearTimeout(MINUTEURS.get(el));
+    MINUTEURS.set(el, setTimeout(() => el.classList.remove('kg-defile'), 900));
+  }, true);
+
   window.KaonaCoque = { };
+  touches();
+  if (window.KaonaLangue) window.KaonaLangue.surChangement(touches);
   poignees();
   infobulleRail();
   boutonsFenetre();

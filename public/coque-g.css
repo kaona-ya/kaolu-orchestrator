@@ -239,9 +239,10 @@ html:not([data-round="1"]) .kg-rz { display: none; }
 /* ---------------------------------------------------------------------------
    Finitions */
 
-/* Barres de défilement : visibles seulement pendant que la zone défile, ou sous le pointeur. */
+/* Barres de défilement : visibles seulement pendant que la zone défile, et à distance des coins arrondis. */
 ::-webkit-scrollbar-thumb { background-color: transparent; transition: background-color 0.2s ease; }
-.kg-defile::-webkit-scrollbar-thumb, :hover::-webkit-scrollbar-thumb { background-color: var(--kad-scroll); }
+.kg-defile::-webkit-scrollbar-thumb { background-color: var(--kad-scroll); }
+::-webkit-scrollbar-track { margin: 18px 0; }
 ::-webkit-scrollbar-thumb:hover { background-color: var(--kad-scroll-hover); }
 
 /* Raccourcis en touches : une petite touche par touche, dans la police de l'appli. */

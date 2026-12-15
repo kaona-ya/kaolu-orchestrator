@@ -1,7 +1,7 @@
 /* Kaona — boutons « Aura » (direction G).
    À copier tel quel dans chaque appli, avec aura-g.js. Nécessite theme-g.css (--kg-tint, --kg-tint-ink).
    Principe : verre presque invisible au repos ; au survol, la lumière de la teinte suit le curseur
-   sur tout le bouton (liseré du contour et voile intérieur). Le bouton d'accent garde un liseré discret. */
+   sur tout le bouton (liseré de contour d'épaisseur égale sur les quatre côtés, plus un voile intérieur). Le bouton d'accent garde un liseré discret. */
 
 .k-aura {
   --ka-r: 12px;
@@ -32,12 +32,14 @@
 .k-aura::before, .k-aura::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: -1; opacity: 0; transition: opacity .3s; }
 .k-aura::before { /* liseré */
   padding: 1.5px;
-  background: radial-gradient(90px circle at var(--mx, 50%) var(--my, 50%), color-mix(in srgb, var(--kg-tint) 90%, white), transparent 70%);
+  background:
+    radial-gradient(130px circle at var(--mx, 50%) var(--my, 50%), color-mix(in srgb, var(--kg-tint) 92%, white), transparent 75%),
+    linear-gradient(color-mix(in srgb, var(--kg-tint) 42%, transparent), color-mix(in srgb, var(--kg-tint) 42%, transparent));
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
 }
 .k-aura::after { /* voile de teinte sous le curseur */
-  background: radial-gradient(120px circle at var(--mx, 50%) var(--my, 50%), color-mix(in srgb, var(--kg-tint) 16%, transparent), transparent 70%);
+  background: radial-gradient(160px circle at var(--mx, 50%) var(--my, 50%), color-mix(in srgb, var(--kg-tint) 16%, transparent), transparent 75%);
 }
 .k-aura:hover::before, .k-aura:hover::after, .k-aura:focus-visible::before, .k-aura:focus-visible::after { opacity: 1; }
 
@@ -55,6 +57,8 @@ html[data-theme="light"] .k-aura {
   --kg-aura-bg-hover: rgba(255, 255, 255, 0.7);
   --kg-aura-line: rgba(28, 32, 42, 0.1);
 }
-html[data-theme="light"] .k-aura::before { background: radial-gradient(90px circle at var(--mx, 50%) var(--my, 50%), color-mix(in srgb, var(--kg-tint) 90%, black), transparent 70%); }
+html[data-theme="light"] .k-aura::before { background:
+    radial-gradient(130px circle at var(--mx, 50%) var(--my, 50%), color-mix(in srgb, var(--kg-tint) 90%, black), transparent 75%),
+    linear-gradient(color-mix(in srgb, var(--kg-tint) 42%, transparent), color-mix(in srgb, var(--kg-tint) 42%, transparent)); }
 
 @media (prefers-reduced-motion: reduce) { .k-aura, .k-aura::before, .k-aura::after { transition: none; } }

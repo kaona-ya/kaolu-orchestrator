@@ -240,29 +240,31 @@
     }).observe(document.body, { childList: true, subtree: true });
   }
 
-  // Sélecteurs segmentés : la pastille de verre (::before) glisse jusqu'au choix coché.
+  // Sélecteurs à bulle : chaque groupe porte sa bulle (.k-seg__th) et ses libellés (.k-lab),
+  // y compris quand l'appli le reconstruit (replaceChildren).
   function segments() {
-    let prevu = false;
-    const placer = () => {
-      prevu = false;
-      for (const seg of document.querySelectorAll(".kad-seg")) {
-        const actif = seg.querySelector("[aria-checked=\"true\"]");
-        if (!actif || !seg.offsetWidth) { seg.removeAttribute("data-pret"); continue; }
-        const dejaPret = seg.hasAttribute("data-pret");
-        const rs = seg.getBoundingClientRect();
-        const ra = actif.getBoundingClientRect();
-        seg.style.setProperty("--sx", (ra.left - rs.left - seg.clientLeft).toFixed(2) + "px");
-        seg.style.setProperty("--sy", (ra.top - rs.top - seg.clientTop).toFixed(2) + "px");
-        seg.style.setProperty("--sw", ra.width.toFixed(2) + "px");
-        seg.style.setProperty("--sh", ra.height.toFixed(2) + "px");
-        if (!dejaPret) requestAnimationFrame(() => seg.setAttribute("data-pret", ""));
+    const ajuster = (seg) => {
+      if (!seg.querySelector(":scope > .k-seg__th")) {
+        const th = document.createElement("span");
+        th.className = "k-seg__th";
+        seg.prepend(th);
       }
+      for (const b of seg.querySelectorAll(":scope > button")) envelopper(b);
     };
-    const planifier = () => { if (!prevu) { prevu = true; requestAnimationFrame(placer); } };
-    new MutationObserver(planifier).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["aria-checked", "hidden", "class", "data-barre"] });
-    window.addEventListener("resize", planifier);
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(planifier);
-    planifier();
+    const tout = (racine) => {
+      if (racine.nodeType !== 1) return;
+      if (racine.matches(".k-seg")) ajuster(racine);
+      for (const s of racine.querySelectorAll(".k-seg")) ajuster(s);
+    };
+    tout(document.body);
+    new MutationObserver((lots) => {
+      for (const lot of lots) {
+        if (lot.type !== "childList" || lot.target.nodeType !== 1) continue;
+        const seg = lot.target.closest(".k-seg");
+        if (seg) ajuster(seg);
+        for (const n of lot.addedNodes) tout(n);
+      }
+    }).observe(document.body, { childList: true, subtree: true });
   }
 
   window.KaonaCoque = { };

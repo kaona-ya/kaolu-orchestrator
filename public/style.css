@@ -297,7 +297,7 @@ html[data-barre="repliee"] #barre-replier::before { transform: scaleX(-1); }
   -webkit-app-region: drag;
   app-region: drag;
 }
-.kad-top button, .kad-top input, .kad-top a, .kad-top .kad-seg, .kad-top .kad-tabs, .kad-top .kad-chip { -webkit-app-region: no-drag; app-region: no-drag; }
+.kad-top button, .kad-top input, .kad-top a, .kad-top .k-seg, .kad-top .kad-tabs, .kad-top .kad-chip { -webkit-app-region: no-drag; app-region: no-drag; }
 .kad-top__titre { margin: 0; min-width: 0; font-size: 14.5px; font-weight: 650; letter-spacing: -0.015em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .kad-top__actions { display: flex; align-items: center; gap: 8px; flex: none; }
 
@@ -403,25 +403,11 @@ textarea.kad-input { font-family: var(--mono); font-size: 12.5px; line-height: 1
 .reglages { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; }
 .reglages--carte { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 0 18px; }
 .reglages--carte .kad-label { margin: 8px 0 4px; font-size: 11.5px; }
-.kad-seg { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; background: var(--kad-bg-deep); border: 1px solid var(--kad-border); border-radius: 10px; }
-.kad-seg button {
-  padding: 4px 11px;
-  border: 0;
-  border-radius: 7px;
-  background: transparent;
-  color: var(--kad-ink-soft);
-  font: inherit;
-  font-size: 12.5px;
-  cursor: pointer;
-  white-space: nowrap;
-}
-.kad-seg button:hover:not(:disabled) { color: var(--kad-ink); background: var(--kad-hover); }
-.kad-seg button[aria-checked="true"] { color: var(--kad-accent); background: var(--kad-accent-soft); font-weight: 600; }
+.k-seg > button.defaut::after { content: " ·"; opacity: 0.6; }
+.k-seg > button:disabled { cursor: default; opacity: 0.55; }
+.k-seg > button[aria-checked="true"]:disabled { opacity: 0.9; }
 /* Compte autre que celui par défaut : bleu ciel. */
-.kad-seg button[aria-checked="true"].secondaire { color: var(--kad-secondaire); background: var(--kad-secondaire-bg); }
-.kad-seg button.defaut::after { content: " ·"; opacity: 0.6; }
-.kad-seg button:disabled { cursor: default; opacity: 0.55; }
-.kad-seg button[aria-checked="true"]:disabled { opacity: 0.9; }
+.k-seg > button[aria-checked="true"].secondaire { color: var(--kad-secondaire); }
 
 .ligne { display: flex; gap: 8px 10px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
 .aide { margin: 8px 0; color: var(--kad-ink-soft); font-size: 12.5px; line-height: 1.6; max-width: 120ch; }

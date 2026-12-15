@@ -273,7 +273,7 @@ kbd { font: inherit; font-size: 0.92em; font-weight: 500; }
 
 /* Contours jamais rognés : intérieurs, jamais en dehors de l'élément. */
 :focus-visible { outline-offset: -2px; outline-width: 1.5px; outline-color: var(--kg-tint-line); }
-.k-aura:focus-visible, .kad-seg button:focus-visible, .term-onglet:focus-visible, .orch-tuile:focus-visible, .capture__retirer:focus-visible { outline: 1.5px solid var(--kg-tint-line); outline-offset: -2px; }
+.k-aura:focus-visible, .k-seg button:focus-visible, .term-onglet:focus-visible, .orch-tuile:focus-visible, .capture__retirer:focus-visible { outline: 1.5px solid var(--kg-tint-line); outline-offset: -2px; }
 .consignes-zone--depot { outline: 1.5px dashed var(--kg-tint-line); outline-offset: -3px; }
 
 
@@ -315,16 +315,31 @@ label.k-aura { margin: 0; }
 .kad-compteur, .kad-compteur--attente { min-width: 0; height: auto; padding: 0; border-radius: 0; background: none; color: var(--kg-muted); font-size: 11.5px; font-weight: 500; }
 .kad-compteur--attente { color: var(--kad-warn); }
 
-/* Sélecteurs segmentés : une pastille de verre qui glisse, avec un filet bas teinté. */
-.kad-seg { position: relative; isolation: isolate; gap: 2px; padding: 3px; background: var(--kg-hover); border: 0; border-radius: 12px; box-shadow: none; }
-.kad-seg button { position: relative; z-index: 1; background: none; color: var(--kg-muted); border-radius: 9px; font-weight: 500; }
-.kad-seg button:hover:not(:disabled) { background: none; color: var(--kg-fg); }
-.kad-seg button[aria-checked="true"], .kad-seg button[aria-checked="true"].secondaire { background: none; color: var(--kg-fg); font-weight: 600; }
-.kad-seg::before {
-  content: ""; position: absolute; z-index: 0; left: 0; top: 0; width: var(--sw, 0px); height: var(--sh, 0px);
-  border-radius: 9px; background: rgba(255, 255, 255, 0.1); box-shadow: inset 0 -1.5px 0 var(--kg-tint);
-  transform: translate(var(--sx, 0px), var(--sy, 0px)); opacity: 0; pointer-events: none;
-}
-.kad-seg[data-pret]::before { opacity: 1; transition: transform .3s cubic-bezier(.22, 1, .36, 1), width .3s cubic-bezier(.22, 1, .36, 1), opacity .2s; }
-html[data-theme="clair"] .kad-seg::before { background: rgba(255, 255, 255, 0.7); box-shadow: inset 0 -1.5px 0 var(--kg-tint-ink); }
-@media (prefers-reduced-motion: reduce) { .kad-seg[data-pret]::before { transition: none; } }
+/* Sélecteur à bulle (aura-g.css) : réglages de l'appli. */
+.k-seg[hidden] { display: none; }
+.k-seg { max-width: 100%; }
+.k-seg > button > .k-lab { transform: translateY(0.065em); }
+.k-seg > button:disabled { cursor: default; }
+html[data-theme="clair"] .k-seg { background: rgba(255, 255, 255, .35); box-shadow: inset 0 0 0 1px rgba(20, 24, 34, .08); }
+html[data-theme="clair"] .k-seg__th { background: rgba(255, 255, 255, .85); box-shadow: inset 0 0 0 1px rgba(20, 24, 34, .08), 0 2px 6px -3px rgba(20, 24, 34, .25); }
+html[data-theme="clair"] .k-liquid { box-shadow: inset 3px 3px .5px -3px rgba(255,255,255,.7), inset -3px -3px .5px -3px rgba(0,0,0,.1), inset 1px 1px 1px -.5px rgba(255,255,255,.6), inset -1px -1px 1px -.5px rgba(0,0,0,.08), inset 0 0 0 1px rgba(20,24,34,.06), 0 4px 12px -8px rgba(30,35,55,.25); }
+
+/* ---- Raccourcis : menu du clic droit, fenêtre d'enregistrement, liste des réglages ---- */
+.raccourci-menu { position: fixed; z-index: 60; left: var(--menu-x, 0); top: var(--menu-y, 0); min-width: 200px; padding: 6px; border-radius: 14px; background: var(--kg-menu); -webkit-backdrop-filter: var(--kg-menu-blur); backdrop-filter: var(--kg-menu-blur); box-shadow: var(--kg-menu-edge); }
+.raccourci-menu__item { display: block; width: 100%; padding: 8px 12px; border: 0; border-radius: 9px; background: none; color: var(--kg-fg); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.raccourci-menu__item:hover, .raccourci-menu__item:focus-visible { background: var(--kg-hover); outline: 0; }
+.raccourci-zone { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 64px; margin: 12px 0 6px; padding: 12px; border-radius: 14px; background: var(--kg-hover); cursor: text; }
+.raccourci-zone:focus-visible { outline: 1.5px solid var(--kg-tint-line); outline-offset: -2px; }
+.raccourci-zone .kg-touches { display: inline-flex; gap: 6px; }
+.raccourci-zone .kg-touches kbd { font-size: 14px; padding: 2px 10px; }
+
+.raccourcis-liste { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 2px; }
+.raccourci-ligne { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1.2fr) minmax(0, 1fr) 84px 112px; align-items: center; gap: 10px; min-height: 36px; padding: 2px 4px; border-radius: 10px; }
+.raccourci-ligne--integre { opacity: .7; }
+.raccourci-ligne__nom { font-size: 13px; }
+.raccourci-ligne > * { align-self: center; }
+.raccourci-ligne__touches { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; min-height: 24px; font-size: 12px; line-height: 1.5; }
+.raccourci-ligne__portee { font-size: 12px; color: var(--kg-muted); }
+.raccourci-ligne__portee.ko { color: var(--kad-alert); }
+.raccourci-ligne__aucun { color: var(--kg-muted); }
+.raccourci-zone .kad-muted { margin: 0; }

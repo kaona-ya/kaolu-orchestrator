@@ -65,6 +65,8 @@ const FICHIERS = {
   '/aura-g.js': { fichier: 'aura-g.js', type: 'text/javascript; charset=utf-8' },
   '/coque-g.css': { fichier: 'coque-g.css', type: 'text/css; charset=utf-8' },
   '/coque-g.js': { fichier: 'coque-g.js', type: 'text/javascript; charset=utf-8' },
+  '/raccourcis-regles.js': { fichier: 'raccourcis-regles.js', type: 'text/javascript; charset=utf-8' },
+  '/raccourcis.js': { fichier: 'raccourcis.js', type: 'text/javascript; charset=utf-8' },
   '/icone.png': { fichier: 'icone.png', type: 'image/png', binaire: true },
   '/terminaux-vue.js': { fichier: 'terminaux-vue.js', type: 'text/javascript; charset=utf-8' },
   '/orchestrateur-vue.js': { fichier: 'orchestrateur-vue.js', type: 'text/javascript; charset=utf-8' },

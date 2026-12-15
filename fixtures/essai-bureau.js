@@ -175,7 +175,7 @@ app.whenReady().then(async () => {
     // « medium », jamais « moyen ».
     await wc.executeJavaScript("document.getElementById('prompt').value = 'Objectif : carte d\\'essai de la langue.'; document.getElementById('preparer').click()");
     await pause(1500);
-    const effortsCarte = () => wc.executeJavaScript("[...document.querySelectorAll('#cartes .carte .kad-seg[data-reglage=\"effort\"] button')].map((b) => b.textContent)");
+    const effortsCarte = () => wc.executeJavaScript("[...document.querySelectorAll('#cartes .carte .k-seg[data-reglage=\"effort\"] button')].map((b) => b.textContent)");
     r.effortsAvant = await effortsCarte();
     // Retour au français.
     await wc.executeJavaScript("document.querySelector('#parametres-langue button[data-langue=\"fr\"]').click()");

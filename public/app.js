@@ -198,7 +198,7 @@
   }
 
   function brancherReglages(conteneur, etat, profil, surChange) {
-    for (const seg of conteneur.querySelectorAll('.kad-seg')) {
+    for (const seg of conteneur.querySelectorAll('.k-seg')) {
       const cle = seg.dataset.reglage;
       remplirSeg(seg, optionsReglage(cle, profil), etat[cle], (v) => {
         etat[cle] = v;
@@ -457,7 +457,7 @@
         if (!profil || lancee || enVol || !comptes.some((c) => c.id === id)) return false;
         if (etat.compte === id) return true;
         etat.compte = id;
-        marquerSeg(reglagesCarte.querySelector('.kad-seg[data-reglage="compte"]'), id);
+        marquerSeg(reglagesCarte.querySelector('.k-seg[data-reglage="compte"]'), id);
         verifier();
         return true;
       },

@@ -606,7 +606,7 @@ test('Electron : essai réel (isolation, une seule page sans pont, session limit
     assert.equal(r.apiSansCoquille, 403);
     // Page du cockpit : rien de Node ; sandbox et isolation effectives, seul pont : kaonaFenetre.
     assert.equal(r.cockpit, 'undefined/undefined/undefined/undefined');
-    assert.equal(r.pont, 'agrandir,estAgrandie,fermer,plateforme,redimDebut,redimFin,redimMouvement,reduire,surAgrandie');
+    assert.equal(r.pont, 'agrandir,estAgrandie,fermer,plateforme,raccourcisGlobaux,redimDebut,redimFin,redimMouvement,reduire,surAgrandie,surRaccourci');
     assert.equal(r.prefsCockpit.contextIsolation, true);
     assert.equal(r.prefsCockpit.sandbox, true);
     assert.equal(r.prefsCockpit.nodeIntegration, false);

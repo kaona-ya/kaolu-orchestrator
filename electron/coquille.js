@@ -7,7 +7,8 @@
 // la page, en liste fermée (politique.langueDuTitre). « Ouvrir Gemini Web ↗ » passe par le serveur (POST /api/gemini), qui
 // ouvre l'adresse choisie dans le navigateur par défaut. La fenêtre part sur le fond du thème gardé dans config.json.
 
-const { BrowserWindow, Menu, shell, ipcMain, session: sessions } = require('electron');
+const { BrowserWindow, Menu, shell, ipcMain, globalShortcut, session: sessions } = require('electron');
+const regles = require('../public/raccourcis-regles.js');
 const politique = require('./politique');
 
 // Langue de chaque fenêtre du cockpit, lue dans le titre de sa page.
@@ -99,11 +100,45 @@ function brancherFenetre(fenetre) {
   });
   sur('redim-fin', () => { tire = null; });
 
+  // Raccourcis « partout » : la page donne la liste complète ; elle remplace la précédente. Chaque combinaison est
+  // revalidée ici, et le résultat par id dit si le système a accepté l'enregistrement.
+  const canalRaccourcis = CANAL + 'raccourcis';
+  const enregistres = new Set();
+  const liberer = () => { for (const a of enregistres) globalShortcut.unregister(a); enregistres.clear(); };
+  const gererRaccourcis = (e, liste) => {
+    if (e.sender !== wc || fenetre.isDestroyed()) return [];
+    liberer();
+    const resultats = [];
+    for (const r of Array.isArray(liste) ? liste.slice(0, 40) : []) {
+      const id = r && typeof r.id === 'string' && /^[a-z0-9-]{1,40}$/.test(r.id) ? r.id : null;
+      if (!id) continue;
+      const verdict = regles.valider(r.combo, { plateforme: process.platform });
+      const accelerateur = verdict.ok && !regles.conflitSuite(r.combo) ? regles.versElectron(r.combo) : null;
+      if (!accelerateur) { resultats.push({ id, ok: false, raison: verdict.ok ? 'suite' : 'refuse' }); continue; }
+      let ok = false;
+      try {
+        ok = globalShortcut.register(accelerateur, () => {
+          if (fenetre.isDestroyed()) return;
+          if (fenetre.isMinimized()) fenetre.restore();
+          fenetre.show();
+          fenetre.focus();
+          if (!wc.isDestroyed()) wc.send(CANAL + 'raccourci', id);
+        });
+      } catch { ok = false; }
+      if (ok) enregistres.add(accelerateur);
+      resultats.push({ id, ok, raison: ok ? '' : 'pris' });
+    }
+    return resultats;
+  };
+  ipcMain.handle(canalRaccourcis, gererRaccourcis);
+
   const prevenir = () => { if (!wc.isDestroyed()) wc.send(CANAL + 'etat', fenetre.isMaximized()); };
   for (const ev of ['maximize', 'unmaximize']) fenetre.on(ev, prevenir);
   fenetre.once('closed', () => {
     for (const [canal, ecoute] of ecoutes) ipcMain.removeListener(canal, ecoute);
     ipcMain.removeHandler(canalEtat);
+    ipcMain.removeHandler(canalRaccourcis);
+    liberer();
   });
 }
 

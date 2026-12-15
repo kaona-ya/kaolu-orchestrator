@@ -96,9 +96,9 @@
           <span class="kad-chip kad-chip--subtle">lecture seule : mode plan, outils Read, Grep, Glob · un clic par lancement</span>
         </div>
         <div class="reglages" id="oc-reglages">
-          <div class="reglage"><span class="kad-label">Compte</span><div class="kad-seg" id="oc-compte" role="radiogroup" aria-label="Compte de l'orchestrateur"></div></div>
-          <div class="reglage"><span class="kad-label">Modèle</span><div class="kad-seg" id="oc-modele" role="radiogroup" aria-label="Modèle de l'orchestrateur"></div></div>
-          <div class="reglage"><span class="kad-label">Effort</span><div class="kad-seg" id="oc-effort" role="radiogroup" aria-label="Effort de l'orchestrateur"></div></div>
+          <div class="reglage"><span class="kad-label">Compte</span><div class="k-seg" id="oc-compte" role="radiogroup" aria-label="Compte de l'orchestrateur"></div></div>
+          <div class="reglage"><span class="kad-label">Modèle</span><div class="k-seg" id="oc-modele" role="radiogroup" aria-label="Modèle de l'orchestrateur"></div></div>
+          <div class="reglage"><span class="kad-label">Effort</span><div class="k-seg" id="oc-effort" role="radiogroup" aria-label="Effort de l'orchestrateur"></div></div>
         </div>
         <p id="oc-note" class="orch-claude__note" role="status"></p>
         <label class="kad-label" for="oc-demande">Ta demande (facultative)</label>
@@ -125,7 +125,7 @@
       <!-- Affichage des sessions : détaillé (trois groupes) ou « Mur compact » (une carte par session, pour en suivre 8 à
            12 d'un coup d'œil ; les questions en attente gardent leur bloc de réponse). -->
       <div class="ligne orch-affichage">
-        <div class="kad-seg" id="orch-vue" role="radiogroup" aria-label="Affichage des sessions">
+        <div class="k-seg" id="orch-vue" role="radiogroup" aria-label="Affichage des sessions">
           <button type="button" role="radio" data-affichage="detaille" aria-checked="true">Détaillé</button>
           <button type="button" role="radio" data-affichage="mur" aria-checked="false" tabindex="-1">Mur compact</button>
         </div>
@@ -195,7 +195,7 @@
           <h2>Cartes à lancer</h2>
           <span id="nb-cartes" class="kad-chip kad-chip--subtle" hidden></span>
           <div class="tout-lancer">
-            <div class="kad-seg" id="destination" role="radiogroup" aria-label="Où lancer">
+            <div class="k-seg" id="destination" role="radiogroup" aria-label="Où lancer">
               <button type="button" role="radio" data-cible="cockpit" aria-checked="true" title="Un terminal intégré par carte, dans l'onglet Terminaux">Cockpit</button>
               <button type="button" role="radio" data-cible="console" aria-checked="false" tabindex="-1" title="Une console par carte">Consoles</button>
             </div>
@@ -204,7 +204,7 @@
         </div>
         <div class="ligne compte-lot" id="ligne-compte-lot" hidden>
           <span class="kad-label">Compte pour toutes les cartes prêtes</span>
-          <div class="kad-seg" id="compte-lot" role="radiogroup" aria-label="Compte pour toutes les cartes prêtes"></div>
+          <div class="k-seg" id="compte-lot" role="radiogroup" aria-label="Compte pour toutes les cartes prêtes"></div>
         </div>
         <div class="ligne vider">
           <button id="vider-lancees" type="button" class="k-aura k-aura--sm k-aura--ghost" disabled title="Retire les cartes déjà lancées ; les cartes à valider restent"><span class="k-lab">Vider les lancées</span></button>
@@ -222,10 +222,10 @@
         <label class="kad-label" for="profil">Profil</label>
         <select id="profil" class="kad-input"></select>
         <div class="reglages" id="reglages-formulaire">
-          <div class="reglage"><span class="kad-label">Compte</span><div class="kad-seg" data-reglage="compte" role="radiogroup" aria-label="Compte Claude Code"></div></div>
-          <div class="reglage"><span class="kad-label">Modèle</span><div class="kad-seg" data-reglage="modele" role="radiogroup" aria-label="Modèle"></div></div>
-          <div class="reglage"><span class="kad-label">Effort</span><div class="kad-seg" data-reglage="effort" role="radiogroup" aria-label="Effort"></div></div>
-          <div class="reglage"><span class="kad-label">Worktree</span><div class="kad-seg" data-reglage="worktree" role="radiogroup" aria-label="Worktree"></div></div>
+          <div class="reglage"><span class="kad-label">Compte</span><div class="k-seg" data-reglage="compte" role="radiogroup" aria-label="Compte Claude Code"></div></div>
+          <div class="reglage"><span class="kad-label">Modèle</span><div class="k-seg" data-reglage="modele" role="radiogroup" aria-label="Modèle"></div></div>
+          <div class="reglage"><span class="kad-label">Effort</span><div class="k-seg" data-reglage="effort" role="radiogroup" aria-label="Effort"></div></div>
+          <div class="reglage"><span class="kad-label">Worktree</span><div class="k-seg" data-reglage="worktree" role="radiogroup" aria-label="Worktree"></div></div>
         </div>
         <dl id="detail-profil" class="detail"></dl>
         <label class="kad-label" for="prompt">Consignes (prompt du chantier)</label>
@@ -323,11 +323,11 @@
     <!-- Vue « Terminaux » : sessions Claude Code intégrées (pseudo-terminal, xterm.js) -->
     <section id="vue-terminaux" role="tabpanel" aria-labelledby="onglet-terminaux" hidden>
       <div class="term-barre">
-        <div class="kad-seg" id="term-mode" role="radiogroup" aria-label="Affichage des terminaux">
+        <div class="k-seg" id="term-mode" role="radiogroup" aria-label="Affichage des terminaux">
           <button type="button" role="radio" data-mode="onglets" aria-checked="true">Onglets</button>
           <button type="button" role="radio" data-mode="grille" aria-checked="false" tabindex="-1">Grille</button>
         </div>
-        <div class="kad-seg" id="term-disposition" role="radiogroup" aria-label="Disposition de la grille" hidden>
+        <div class="k-seg" id="term-disposition" role="radiogroup" aria-label="Disposition de la grille" hidden>
           <button type="button" role="radio" data-disposition="2x2" aria-checked="true">2×2</button>
           <button type="button" role="radio" data-disposition="3x2" aria-checked="false" tabindex="-1">3×2</button>
           <button type="button" role="radio" data-disposition="4x2" aria-checked="false" tabindex="-1">4×2</button>
@@ -379,10 +379,10 @@
         <button type="button" class="k-aura k-aura--sm k-aura--ghost copier-autorisation" title="Copie la commande à coller dans un terminal : Claude Code s'ouvre dans le dépôt avec ce compte ; répondre oui à sa question d'autorisation, puis /exit"><span class="k-lab">Copier la commande d'autorisation</span></button>
       </div>
       <div class="reglages reglages--carte">
-        <div class="reglage"><span class="kad-label">Compte</span><div class="kad-seg" data-reglage="compte" role="radiogroup" aria-label="Compte Claude Code"></div></div>
-        <div class="reglage"><span class="kad-label">Modèle</span><div class="kad-seg" data-reglage="modele" role="radiogroup" aria-label="Modèle"></div></div>
-        <div class="reglage"><span class="kad-label">Effort</span><div class="kad-seg" data-reglage="effort" role="radiogroup" aria-label="Effort"></div></div>
-        <div class="reglage"><span class="kad-label">Worktree</span><div class="kad-seg" data-reglage="worktree" role="radiogroup" aria-label="Worktree"></div></div>
+        <div class="reglage"><span class="kad-label">Compte</span><div class="k-seg" data-reglage="compte" role="radiogroup" aria-label="Compte Claude Code"></div></div>
+        <div class="reglage"><span class="kad-label">Modèle</span><div class="k-seg" data-reglage="modele" role="radiogroup" aria-label="Modèle"></div></div>
+        <div class="reglage"><span class="kad-label">Effort</span><div class="k-seg" data-reglage="effort" role="radiogroup" aria-label="Effort"></div></div>
+        <div class="reglage"><span class="kad-label">Worktree</span><div class="k-seg" data-reglage="worktree" role="radiogroup" aria-label="Worktree"></div></div>
       </div>
       <dl class="detail"></dl>
       <p class="etiquette">Prompt entier</p>
@@ -544,7 +544,7 @@
 
     <section class="parametres-section">
       <h3>Langue</h3>
-      <div class="kad-seg" id="parametres-langue" role="radiogroup" aria-label="Langue de l'interface">
+      <div class="k-seg" id="parametres-langue" role="radiogroup" aria-label="Langue de l'interface">
         <button type="button" role="radio" data-langue="fr" lang="fr" aria-checked="true" data-i18n-non>Français</button>
         <button type="button" role="radio" data-langue="en" lang="en" aria-checked="false" tabindex="-1" data-i18n-non>English</button>
       </div>
@@ -554,11 +554,17 @@
          le premier rendu (aucun éclair au chargement). -->
     <section class="parametres-section">
       <h3>Thème</h3>
-      <div class="kad-seg" id="parametres-theme" role="radiogroup" aria-label="Thème de l'interface">
+      <div class="k-seg" id="parametres-theme" role="radiogroup" aria-label="Thème de l'interface">
         <button type="button" role="radio" data-theme-choix="sombre" aria-checked="true">Sombre</button>
         <button type="button" role="radio" data-theme-choix="clair" aria-checked="false" tabindex="-1">Clair</button>
       </div>
       <p class="aide">Appliqué tout de suite à tout le cockpit (cartes, tableaux, fenêtres, terminaux) et gardé sur ce poste.</p>
+    </section>
+    <section class="parametres-section" id="parametres-raccourcis-section">
+      <h3>Raccourcis</h3>
+      <p class="aide">Aucun raccourci global par défaut. Clic droit sur un onglet ou un bouton de la barre, puis « Ajouter un raccourci… ». Un raccourci vaut dans l'application, ou partout si tu coches « Partout ».</p>
+      <ul id="parametres-raccourcis" class="raccourcis-liste"></ul>
+      <p id="parametres-raccourcis-etat" class="message" role="status"></p>
     </section>
     <section class="parametres-section">
       <h3>Adresse locale</h3>
@@ -710,6 +716,26 @@
     <p id="guide-message" class="message" role="status"></p>
   </dialog>
 
+  <dialog id="raccourci-dialogue" class="kad-modale" aria-labelledby="raccourci-titre">
+    <div class="kad-modale__tete">
+      <h2 id="raccourci-titre">Ajouter un raccourci</h2>
+      <button type="button" class="k-aura k-aura--sm k-aura--ghost k-aura--icon" id="raccourci-fermer" title="Fermer (Échap)" aria-label="Fermer"><span class="k-lab">✕</span></button>
+    </div>
+    <p class="kad-muted" id="raccourci-action"></p>
+    <div id="raccourci-zone" class="raccourci-zone" tabindex="0" role="textbox" aria-readonly="true" aria-label="Combinaison de touches" aria-describedby="raccourci-aide"><span id="raccourci-touches" class="kg-touches"></span><span id="raccourci-vide" class="kad-muted">Appuie sur la combinaison…</span></div>
+    <p id="raccourci-aide" class="aide">Clique dans le cadre, puis tape la combinaison. Échap ferme la fenêtre.</p>
+    <label class="parametres-module" for="raccourci-partout">
+      <input type="checkbox" id="raccourci-partout">
+      <span><strong>Partout (raccourci global)</strong> <span class="kad-muted" id="raccourci-partout-aide">Marche même quand une autre fenêtre est active.</span></span>
+    </label>
+    <p id="raccourci-message" class="message" role="alert"></p>
+    <div class="ligne">
+      <button type="button" id="raccourci-enregistrer" class="k-aura k-aura--sm k-aura--accent" disabled><span class="k-lab">Enregistrer</span></button>
+      <button type="button" id="raccourci-retirer" class="k-aura k-aura--sm k-aura--danger" hidden><span class="k-lab">Retirer le raccourci</span></button>
+      <button type="button" id="raccourci-annuler" class="k-aura k-aura--sm k-aura--ghost"><span class="k-lab">Annuler</span></button>
+    </div>
+  </dialog>
+
   <script src="/vendor/xterm/xterm.js"></script>
   <script src="/vendor/xterm/addon-fit.js"></script>
   <script src="/terminaux-vue.js"></script>
@@ -718,6 +744,8 @@
   <script src="/parametres-vue.js"></script>
   <script src="/aura-g.js"></script>
   <script src="/coque-g.js"></script>
+  <script src="/raccourcis-regles.js"></script>
+  <script src="/raccourcis.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>

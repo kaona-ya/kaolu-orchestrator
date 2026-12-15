@@ -1884,7 +1884,7 @@ test('CSP : nonce de style tiré à chaque page, WebSocket nommé, xterm.js serv
   // son FitAddon, la vue des terminaux, celles de l'Orchestrateur, les Paramètres, puis l'application.
   const html = fs.readFileSync(path.join(__dirname, 'public', 'index.html'), 'utf8');
   const scripts = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map((m) => m[1]);
-  assert.deepEqual(scripts, ['/i18n.js', '/i18n-en.js', '/vendor/xterm/xterm.js', '/vendor/xterm/addon-fit.js', '/terminaux-vue.js', '/orchestrateur-vue.js', '/orchestrateur-claude-vue.js', '/parametres-vue.js', '/aura-g.js', '/coque-g.js', '/app.js']);
+  assert.deepEqual(scripts, ['/i18n.js', '/i18n-en.js', '/vendor/xterm/xterm.js', '/vendor/xterm/addon-fit.js', '/terminaux-vue.js', '/orchestrateur-vue.js', '/orchestrateur-claude-vue.js', '/parametres-vue.js', '/aura-g.js', '/coque-g.js', '/raccourcis-regles.js', '/raccourcis.js', '/app.js']);
   assert.ok(html.indexOf('<script src="/i18n-en.js">') < html.indexOf('</head>'), 'langue chargée avant le corps');
 });
 
@@ -3459,7 +3459,7 @@ test('interface : panneau Orchestrateur Claude à côté de Gemini, un clic par 
   // Tout compte autre que celui par défaut : la classe violette « secondaire ».
   assert.match(app, /classe: c\.id !== compteDefaut \? 'secondaire' : null/);
   const css = fs.readFileSync(path.join(__dirname, 'public', 'style.css'), 'utf8');
-  assert.match(css, /\.kad-seg button\[aria-checked="true"\]\.secondaire \{ color: var\(--kad-secondaire\)/);
+  assert.match(css, /\.k-seg > button\[aria-checked="true"\]\.secondaire \{ color: var\(--kad-secondaire\)/);
 });
 
 test('interface : plus de panneau Gemini intégré (07/12), « Ouvrir Gemini Web ↗ » ouvre le navigateur par défaut, barre d\'actions pleine largeur', () => {
@@ -3644,7 +3644,7 @@ test('langue : sélecteur Français / English dans Paramètres (plus dans la bar
   const barre = html.slice(html.indexOf('<header class="kad-top">'), html.indexOf('</header>'));
   assert.doesNotMatch(barre, /data-langue|id="langue"|127\.0\.0\.1/);
   assert.match(barre, /<span id="mode" class="kad-chip kad-chip--alert" hidden><\/span>/);
-  assert.match(html, /<div class="kad-seg" id="parametres-langue" role="radiogroup" aria-label="Langue de l'interface">/);
+  assert.match(html, /<div class="k-seg" id="parametres-langue" role="radiogroup" aria-label="Langue de l'interface">/);
   assert.match(html, /data-langue="fr" lang="fr" aria-checked="true"[^>]*>Français</);
   assert.match(html, /data-langue="en" lang="en" aria-checked="false"[^>]*>English</);
   // Adresse locale dans Paramètres : l'hôte de la page (127.0.0.1:<port>), jamais une donnée du serveur.
@@ -3673,7 +3673,7 @@ test('barre de titre intégrée : la barre du haut sert de barre de titre (gliss
   assert.match(top, /env\(titlebar-area-x, 0px\)/, 'feux du Mac réservés à gauche');
   assert.match(top, /env\(titlebar-area-width, 100vw\)/, 'contrôles de Windows réservés à droite');
   assert.doesNotMatch(top, /position: sticky|backdrop-filter/, 'barre pleine, hors du défilement');
-  assert.match(css, /\.kad-top button, \.kad-top input, \.kad-top a, \.kad-top \.kad-seg, \.kad-top \.kad-tabs, \.kad-top \.kad-chip \{ -webkit-app-region: no-drag;/);
+  assert.match(css, /\.kad-top button, \.kad-top input, \.kad-top a, \.kad-top \.k-seg, \.kad-top \.kad-tabs, \.kad-top \.kad-chip \{ -webkit-app-region: no-drag;/);
   assert.match(regle('body'), /overflow: hidden/);
   assert.match(regle('.kad-defilement'), /overflow-y: auto/);
   assert.match(regle('.kad-main'), /width: 100%/);
@@ -5048,4 +5048,40 @@ test('comptes par clé API : Paramètres crée un compte « fichier » (nom en -
   } finally {
     fs.rmSync(maison, { recursive: true, force: true });
   }
+});
+
+test('raccourcis : règles de validation, conflits et conversion Electron', () => {
+  const R = require('./public/raccourcis-regles.js');
+  assert.equal(R.normaliser('Ctrl+Maj+K'), 'Ctrl+Maj+K');
+  assert.equal(R.normaliser('Maj+Ctrl+K'), null, 'ordre des modificateurs imposé');
+  assert.equal(R.valider('Ctrl+Maj+K').ok, true);
+  assert.equal(R.valider('K').ok, false, 'une lettre seule est refusée');
+  assert.equal(R.valider('F8').ok, true);
+  assert.equal(R.valider('Ctrl+Alt+K').ok, false, 'Ctrl+Alt+lettre = AltGr sur AZERTY');
+  assert.equal(R.valider('Alt+K', { plateforme: 'darwin' }).ok, false, 'Option+lettre tape un caractère sur Mac');
+  assert.equal(R.valider('Alt+K', { plateforme: 'win32' }).ok, true);
+  assert.equal(R.valider('Ctrl+C').ok, false);
+  assert.equal(R.valider('Alt+F4').ok, false);
+  assert.match(R.conflitSuite('Ctrl+Meta+Espace'), /Flow/);
+  assert.match(R.conflitSuite('ImprÉcran'), /Capture/);
+  assert.equal(R.conflitSuite('Ctrl+Maj+K'), null);
+  assert.equal(R.versElectron('Ctrl+Maj+Espace'), 'Ctrl+Shift+Space');
+  assert.equal(R.versElectron('Alt+Meta+K'), 'Alt+Super+K');
+  const ev = (o) => ({ ctrlKey: false, altKey: false, shiftKey: false, metaKey: false, code: '', key: '', ...o });
+  assert.equal(R.depuisEvenement(ev({ ctrlKey: true, shiftKey: true, code: 'KeyQ', key: 'a' })).combo, 'Ctrl+Maj+A', 'la lettre suit la disposition');
+  assert.equal(R.depuisEvenement(ev({ altKey: true, code: 'Digit1', key: '&' })).combo, 'Alt+1');
+  assert.equal(R.depuisEvenement(ev({ ctrlKey: true, code: 'ControlLeft', key: 'Control' })).combo, null, 'modificateur seul : pas de combinaison');
+});
+
+test('raccourcis : aucun défaut global, clic droit, section Réglages, pont natif validé', () => {
+  const html = fs.readFileSync(path.join(__dirname, 'public', 'index.html'), 'utf8');
+  const js = fs.readFileSync(path.join(__dirname, 'public', 'raccourcis.js'), 'utf8');
+  const coquille = fs.readFileSync(path.join(__dirname, 'electron', 'coquille.js'), 'utf8');
+  assert.match(html, /id="parametres-raccourcis"/);
+  assert.match(html, /id="raccourci-partout"/);
+  assert.match(js, /addEventListener\('contextmenu'/);
+  assert.doesNotMatch(js, /partout: true/, 'aucun raccourci global par défaut');
+  assert.match(coquille, /regles\.valider\(r\.combo/, 'le processus principal revalide chaque combinaison');
+  assert.match(coquille, /e\.sender !== wc/, 'seule la page de la fenêtre peut enregistrer');
+  assert.doesNotMatch(js, /innerHTML/);
 });

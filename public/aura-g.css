@@ -1,8 +1,7 @@
 /* Kaona — boutons « Aura » (direction G).
    À copier tel quel dans chaque appli, avec aura-g.js. Nécessite theme-g.css (--kg-tint, --kg-tint-ink).
    Principe : verre presque invisible au repos ; au survol, la lumière de la teinte suit le curseur
-   le long du bord BAS uniquement (jamais en haut), avec une teinte douce qui monte du bas.
-   Le bouton d'accent garde un filet bas fixe. */
+   sur tout le bouton (liseré du contour et voile intérieur). Le bouton d'accent garde un liseré discret. */
 
 .k-aura {
   --ka-r: 12px;
@@ -29,20 +28,20 @@
 /* Libellé : la police Helvetica Neue pose ses lettres ~2 px trop haut dans la ligne. */
 .k-aura > .k-lab, .k-aura-lab { display: block; line-height: 1; transform: translateY(2px); }
 
-/* Lumière du bord bas, qui suit le curseur */
+/* Lumière qui suit le curseur */
 .k-aura::before, .k-aura::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: -1; opacity: 0; transition: opacity .3s; }
 .k-aura::before { /* liseré */
   padding: 1.5px;
-  background: radial-gradient(100px 30px at var(--mx, 50%) 100%, color-mix(in srgb, var(--kg-tint) 90%, white), transparent 72%);
+  background: radial-gradient(90px circle at var(--mx, 50%) var(--my, 50%), color-mix(in srgb, var(--kg-tint) 90%, white), transparent 70%);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
 }
-.k-aura::after { /* teinte qui monte du bas */
-  background: radial-gradient(140px 38px at var(--mx, 50%) 100%, color-mix(in srgb, var(--kg-tint) 22%, transparent), transparent 75%);
+.k-aura::after { /* voile de teinte sous le curseur */
+  background: radial-gradient(120px circle at var(--mx, 50%) var(--my, 50%), color-mix(in srgb, var(--kg-tint) 16%, transparent), transparent 70%);
 }
 .k-aura:hover::before, .k-aura:hover::after, .k-aura:focus-visible::before, .k-aura:focus-visible::after { opacity: 1; }
 
-/* Accent : même chose, avec un filet bas qui reste */
+/* Accent : même chose, avec un liseré qui reste */
 .k-aura--accent {
   background: color-mix(in srgb, var(--kg-tint) 14%, rgba(255, 255, 255, 0.04));
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--kg-tint) 30%, transparent);
@@ -56,6 +55,6 @@ html[data-theme="light"] .k-aura {
   --kg-aura-bg-hover: rgba(255, 255, 255, 0.7);
   --kg-aura-line: rgba(28, 32, 42, 0.1);
 }
-html[data-theme="light"] .k-aura::before { background: radial-gradient(100px 30px at var(--mx, 50%) 100%, color-mix(in srgb, var(--kg-tint) 90%, black), transparent 72%); }
+html[data-theme="light"] .k-aura::before { background: radial-gradient(90px circle at var(--mx, 50%) var(--my, 50%), color-mix(in srgb, var(--kg-tint) 90%, black), transparent 70%); }
 
 @media (prefers-reduced-motion: reduce) { .k-aura, .k-aura::before, .k-aura::after { transition: none; } }

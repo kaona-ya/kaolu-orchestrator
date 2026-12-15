@@ -59,9 +59,9 @@ html, body { background: var(--kg-base); }
 .kad-side { padding: 0 12px 12px; }
 .kad-side__tete { height: var(--barre-h); padding: 0 6px 0 18px; margin: 0 -12px 4px; }
 .kad-nav__titre { font-size: 12px; letter-spacing: 0; text-transform: none; font-weight: 500; }
-.kad-side__pied { border-top-color: var(--kg-line); }
+.kad-side__pied { border-top-color: transparent; }
 html[data-barre="repliee"] .kad-side__tete { padding-left: 6px; }
-.kad-top { background: transparent; border-bottom: 1px solid var(--kg-line); padding: 0 16px 0 24px; }
+.kad-top { background: transparent; border-bottom: 0; padding: 0 16px 0 24px; }
 html[data-os]:not([data-details="1"]) .kad-top { padding-right: calc(var(--kg-wc-w) + 8px); }
 .kad-nav__item[aria-selected="true"] { background: var(--kg-panel-2); }
 .kad-nav__item[aria-selected="true"]::before { background-color: var(--kg-tint-ink); }
@@ -86,7 +86,7 @@ html[data-os]:not([data-details="1"]) .kad-top { padding-right: calc(var(--kg-wc
   min-height: 0;
   overflow: hidden;
 }
-.kg-details__tete { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: var(--barre-h); padding: 0 16px 0 18px; flex: none; border-bottom: 1px solid var(--kg-line); }
+.kg-details__tete { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: var(--barre-h); padding: 0 16px 0 18px; flex: none; border-bottom: 0; }
 html[data-os] .kg-details__tete { padding-right: calc(var(--kg-wc-w) - 4px); }
 .kg-details__tete h2 { margin: 0; font-size: 14.5px; font-weight: 650; letter-spacing: -0.015em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .kg-details__corps { flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; padding: 14px 18px 18px; display: flex; flex-direction: column; gap: 12px; }
@@ -219,8 +219,8 @@ html[data-theme="clair"] .kad-modale::backdrop { background: rgba(28, 32, 42, 0.
    plus le rayon des îlots (12 px), pour que les coins restent concentriques. Agrandie, la fenêtre redevient carrée. */
 html[data-round="1"] { --kg-win-radius: 20px; }
 html[data-round="1"], html[data-round="1"] body { background: transparent; }
-html[data-round="1"] .kg-shell { border-radius: var(--kg-win-radius); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1); }
-html[data-round="1"][data-theme="clair"] .kg-shell { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.55), 0 0 0 1px rgba(28, 32, 42, 0.12); }
+html[data-round="1"] .kg-shell { border-radius: var(--kg-win-radius); box-shadow: inset 0 0 20px rgba(255, 255, 255, 0.03); }
+html[data-round="1"][data-theme="clair"] .kg-shell { box-shadow: inset 0 0 20px rgba(255, 255, 255, 0.35); }
 html[data-round="1"] .kad-modale::backdrop { border-radius: var(--kg-win-radius); }
 .kg-rz { position: fixed; z-index: 70; -webkit-app-region: no-drag; app-region: no-drag; }
 .kg-rz--n, .kg-rz--s { left: 14px; right: 14px; height: 6px; cursor: ns-resize; }

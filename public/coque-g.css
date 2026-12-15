@@ -66,7 +66,6 @@ html[data-os]:not([data-details="1"]) .kad-top { padding-right: calc(var(--kg-wc
 .kad-nav__item[aria-selected="true"] { background: var(--kg-panel-2); }
 .kad-nav__item[aria-selected="true"]::before { background-color: var(--kg-tint-ink); }
 .kad-nav__item:focus-visible { outline-color: var(--kg-tint-line); }
-.kad-btn:focus-visible, .kad-seg button:focus-visible { outline-color: var(--kg-tint-line); }
 
 @media (max-width: 1100px) {
   html:not([data-barre="ouverte"]) .kad-side__tete { padding-left: 6px; }
@@ -262,11 +261,58 @@ kbd { font: inherit; font-size: 0.92em; font-weight: 500; }
 
 /* Contours jamais rognés : intérieurs, jamais en dehors de l'élément. */
 :focus-visible { outline-offset: -2px; outline-width: 1.5px; outline-color: var(--kg-tint-line); }
-.kad-btn:focus-visible, .kad-seg button:focus-visible, .term-onglet:focus-visible, .orch-tuile:focus-visible, .capture__retirer:focus-visible { outline: 1.5px solid var(--kg-tint-line); outline-offset: -2px; }
+.k-aura:focus-visible, .kad-seg button:focus-visible, .term-onglet:focus-visible, .orch-tuile:focus-visible, .capture__retirer:focus-visible { outline: 1.5px solid var(--kg-tint-line); outline-offset: -2px; }
 .consignes-zone--depot { outline: 1.5px dashed var(--kg-tint-line); outline-offset: -3px; }
 
-/* Boutons calmes : une ligne discrète ; la teinte ne va que sur l'icône ou sur un petit détail. */
-.kad-btn--primary { font-weight: 600; box-shadow: none; }
 
-/* Boutons des cartes de session : même corps (13 px) et même hauteur que les autres boutons, texte centré. */
-.orch-option, .orch-boutons .kad-btn, .orch-reponse .kad-btn { font-size: 13px; min-height: 30px; padding: 0 12px; }
+/* ---- Boutons Aura (aura-g.css) : réglages de l'appli ---- */
+html[data-theme="clair"] .k-aura {
+  --kg-aura-bg: rgba(255, 255, 255, 0.45);
+  --kg-aura-bg-hover: rgba(255, 255, 255, 0.7);
+  --kg-aura-line: rgba(28, 32, 42, 0.1);
+}
+html[data-theme="clair"] .k-aura::before { background: radial-gradient(100px 30px at var(--mx, 50%) 100%, color-mix(in srgb, var(--kg-tint) 90%, black), transparent 72%); }
+html[data-theme="clair"] .k-aura--ghost { --kg-aura-bg: transparent; --kg-aura-line: transparent; }
+.k-aura { font-family: inherit; }
+.k-aura--accent { font-weight: 600; }
+.k-aura--ghost { box-shadow: none; }
+.k-aura--danger { color: var(--kad-alert); }
+.k-aura--actif { color: var(--kg-tint-ink); box-shadow: inset 0 -1.5px 0 var(--kg-tint-line); }
+.k-aura--icon { padding: 0; }
+.k-aura > .k-lab { transform: translateY(0.065em); } /* Kaona Inter pose ses lettres un peu haut dans la ligne */
+.k-aura > .k-lab { overflow: visible; }
+label.k-aura { margin: 0; }
+.k-aura:focus-visible { outline: 0; }
+.k-aura:disabled { cursor: not-allowed; }
+.k-aura--ghost:focus-visible { box-shadow: inset 0 -1.5px 0 var(--kg-tint-line); }
+
+/* États : un point de 6 px et un mot, sans fond. */
+.kad-pill, .kad-pill--ok, .kad-pill--warn, .kad-pill--alert, .kad-pill--na, .kad-pill--accent, .kad-pill--perso {
+  padding: 0; border: 0; border-radius: 0; background: none; gap: 6px; font-size: 12px; font-weight: 500; color: var(--kg-muted);
+}
+.kad-pill::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--pt, var(--kg-muted)); }
+.kad-pill > .kad-dot { display: none; }
+.kad-pill--ok { --pt: var(--kad-ok); }
+.kad-pill--warn { --pt: var(--kad-warn); color: var(--kad-warn); }
+.kad-pill--alert { --pt: var(--kad-alert); color: var(--kad-alert); }
+.kad-pill--na { --pt: var(--kad-na); }
+.kad-pill--accent, .kad-pill--perso { --pt: var(--kg-tint); }
+.kad-chip, .kad-chip--accent, .kad-chip--alert, .kad-chip--subtle { padding: 0; border: 0; border-radius: 0; background: none; font-size: 12px; font-weight: 500; color: var(--kg-muted); }
+.kad-chip--accent { color: var(--kg-tint-ink); }
+.kad-chip--alert { color: var(--kad-alert); }
+.kad-compteur, .kad-compteur--attente { min-width: 0; height: auto; padding: 0; border-radius: 0; background: none; color: var(--kg-muted); font-size: 11.5px; font-weight: 500; }
+.kad-compteur--attente { color: var(--kad-warn); }
+
+/* Sélecteurs segmentés : une pastille de verre qui glisse, avec un filet bas teinté. */
+.kad-seg { position: relative; isolation: isolate; gap: 2px; padding: 3px; background: var(--kg-hover); border: 0; border-radius: 12px; box-shadow: none; }
+.kad-seg button { position: relative; z-index: 1; background: none; color: var(--kg-muted); border-radius: 9px; font-weight: 500; }
+.kad-seg button:hover:not(:disabled) { background: none; color: var(--kg-fg); }
+.kad-seg button[aria-checked="true"], .kad-seg button[aria-checked="true"].secondaire { background: none; color: var(--kg-fg); font-weight: 600; }
+.kad-seg::before {
+  content: ""; position: absolute; z-index: 0; left: 0; top: 0; width: var(--sw, 0px); height: var(--sh, 0px);
+  border-radius: 9px; background: rgba(255, 255, 255, 0.1); box-shadow: inset 0 -1.5px 0 var(--kg-tint);
+  transform: translate(var(--sx, 0px), var(--sy, 0px)); opacity: 0; pointer-events: none;
+}
+.kad-seg[data-pret]::before { opacity: 1; transition: transform .3s cubic-bezier(.22, 1, .36, 1), width .3s cubic-bezier(.22, 1, .36, 1), opacity .2s; }
+html[data-theme="clair"] .kad-seg::before { background: rgba(255, 255, 255, 0.7); box-shadow: inset 0 -1.5px 0 var(--kg-tint-ink); }
+@media (prefers-reduced-motion: reduce) { .kad-seg[data-pret]::before { transition: none; } }

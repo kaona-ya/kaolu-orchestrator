@@ -210,7 +210,64 @@
     MINUTEURS.set(el, setTimeout(() => el.classList.remove('kg-defile'), 900));
   }, true);
 
+
+  // Boutons Aura : le libellé vit dans un <span class="k-lab">. Les boutons dont le texte est réécrit par les vues
+  // (textContent) ou créés par elles retrouvent leur enveloppe ici.
+  function envelopper(b) {
+    for (const n of Array.from(b.childNodes)) {
+      if (n.nodeType !== 3 || !n.nodeValue.trim()) continue;
+      const lab = document.createElement("span");
+      lab.className = "k-lab";
+      b.replaceChild(lab, n);
+      lab.append(n);
+    }
+  }
+  function etiquettes() {
+    const tout = (racine) => {
+      if (racine.nodeType !== 1) return;
+      if (racine.matches(".k-aura")) envelopper(racine);
+      for (const b of racine.querySelectorAll(".k-aura")) envelopper(b);
+    };
+    tout(document.body);
+    new MutationObserver((lots) => {
+      for (const lot of lots) {
+        if (lot.type === "childList" && lot.target.nodeType === 1) {
+          const cible = lot.target.closest(".k-aura");
+          if (cible) envelopper(cible);
+          for (const n of lot.addedNodes) tout(n);
+        }
+      }
+    }).observe(document.body, { childList: true, subtree: true });
+  }
+
+  // Sélecteurs segmentés : la pastille de verre (::before) glisse jusqu'au choix coché.
+  function segments() {
+    let prevu = false;
+    const placer = () => {
+      prevu = false;
+      for (const seg of document.querySelectorAll(".kad-seg")) {
+        const actif = seg.querySelector("[aria-checked=\"true\"]");
+        if (!actif || !seg.offsetWidth) { seg.removeAttribute("data-pret"); continue; }
+        const dejaPret = seg.hasAttribute("data-pret");
+        const rs = seg.getBoundingClientRect();
+        const ra = actif.getBoundingClientRect();
+        seg.style.setProperty("--sx", (ra.left - rs.left - seg.clientLeft).toFixed(2) + "px");
+        seg.style.setProperty("--sy", (ra.top - rs.top - seg.clientTop).toFixed(2) + "px");
+        seg.style.setProperty("--sw", ra.width.toFixed(2) + "px");
+        seg.style.setProperty("--sh", ra.height.toFixed(2) + "px");
+        if (!dejaPret) requestAnimationFrame(() => seg.setAttribute("data-pret", ""));
+      }
+    };
+    const planifier = () => { if (!prevu) { prevu = true; requestAnimationFrame(placer); } };
+    new MutationObserver(planifier).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["aria-checked", "hidden", "class", "data-barre"] });
+    window.addEventListener("resize", planifier);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(planifier);
+    planifier();
+  }
+
   window.KaonaCoque = { };
+  etiquettes();
+  segments();
   touches();
   if (window.KaonaLangue) window.KaonaLangue.surChangement(touches);
   poignees();

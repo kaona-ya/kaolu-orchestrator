@@ -32,7 +32,7 @@
     return e;
   }
 
-  function bouton(texte, surClic, classe = 'kad-btn kad-btn--ghost') {
+  function bouton(texte, surClic, classe = 'k-aura k-aura--sm k-aura--ghost') {
     const b = el('button', classe, texte);
     b.type = 'button';
     b.addEventListener('click', surClic);
@@ -287,7 +287,7 @@
       const actions = el('td', 'parametres-actions');
       actions.append(
         bouton(tx('Modifier'), () => editerDepot(d)),
-        bouton(tx('Retirer'), () => retirerDepot(d), 'kad-btn kad-btn--ghost kad-btn--danger'),
+        bouton(tx('Retirer'), () => retirerDepot(d), 'k-aura k-aura--sm k-aura--ghost k-aura--danger'),
       );
       tr.append(actions);
       corps.append(tr);
@@ -378,7 +378,7 @@
       const actions = el('div', 'parametres-actions');
       if (!c.defaut && !c.cleApi) actions.append(bouton(tx('Choisir par défaut'), () => envoyer('/api/config/compte/defaut', { id: c.id }, tx('Compte par défaut : {label}.', { label: c.label }))));
       actions.append(bouton(tx('Renommer'), () => editerCompte(c)));
-      if (!c.principal) actions.append(bouton(tx('Retirer'), () => retirerCompte(c), 'kad-btn kad-btn--ghost kad-btn--danger'));
+      if (!c.principal) actions.append(bouton(tx('Retirer'), () => retirerCompte(c), 'k-aura k-aura--sm k-aura--ghost k-aura--danger'));
       const connexion = el('div', 'parametres-connexion');
       if (c.cleApi) {
         // Compte par clé API : où poser le fichier de clé, jamais la clé (le serveur ne la lit pas).

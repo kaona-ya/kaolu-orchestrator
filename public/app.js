@@ -680,7 +680,7 @@
   function boutonPreparer(profilId, prompt) {
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'kad-btn preparer-chantier';
+    b.className = 'k-aura k-aura--sm preparer-chantier';
     b.textContent = tx('Préparer un chantier');
     if (!profilId || !profils.some((p) => p.id === profilId)) {
       b.disabled = true;
@@ -755,7 +755,7 @@
     }
   }
 
-  function boutonOrdre(texte, surClic, classe = 'kad-btn kad-btn--ghost') {
+  function boutonOrdre(texte, surClic, classe = 'k-aura k-aura--sm k-aura--ghost') {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = classe;
@@ -782,7 +782,7 @@
     cellule(tr, o.profil);
     const actions = document.createElement('div');
     actions.className = 'actions-ordre';
-    const preparer = boutonOrdre(tx('Préparer un chantier'), () => preparerOrdreLocal(o), 'kad-btn preparer-chantier');
+    const preparer = boutonOrdre(tx('Préparer un chantier'), () => preparerOrdreLocal(o), 'k-aura k-aura--sm preparer-chantier');
     if (!profils.some((p) => p.id === o.profil)) { preparer.disabled = true; preparer.title = tx("Ce dépôt n'est plus dans Paramètres"); }
     actions.append(preparer, boutonOrdre(tx('Modifier'), () => remplirFormulaireOrdre(o)), boutonOrdre(tx('Clore'), () => changerStatutOrdre(o, 'clore')));
     cellule(tr, actions);

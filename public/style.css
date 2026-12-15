@@ -326,32 +326,6 @@ html[data-barre="repliee"] #barre-replier::before { transform: scaleX(-1); }
 .kad-muted { margin: 0 0 14px; color: var(--kad-ink-soft); font-size: 13px; line-height: 1.6; max-width: 110ch; }
 
 /* Boutons */
-.kad-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 32px;
-  border-radius: 9px;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 1.3;
-  cursor: pointer;
-  border: 1px solid var(--kad-border-strong);
-  background: var(--kad-surface-2);
-  color: var(--kad-ink);
-  padding: 6px 13px;
-  transition: border-color 0.15s, background 0.15s, color 0.15s, box-shadow 0.15s;
-}
-.kad-btn:hover { border-color: var(--kad-border-hover); background: var(--kad-surface-3); }
-.kad-btn:active:not(:disabled) { transform: translateY(0.5px); }
-.kad-btn:disabled { opacity: 0.45; cursor: not-allowed; }
-.kad-btn--primary { background: var(--kad-primaire-bg); border-color: var(--kad-primaire-bord); color: var(--kad-primaire-ink); font-weight: 600; padding: 6px 16px; box-shadow: var(--kad-ombre-legere); }
-.kad-btn--primary:hover { background: var(--kad-primaire-bg-hover); border-color: var(--kad-primaire-bord); }
-.kad-btn--ghost { background: transparent; border-color: var(--kad-border); }
-.kad-btn--ghost:hover { background: var(--kad-hover); }
-.kad-btn:focus-visible, .kad-seg button:focus-visible { outline: 2px solid var(--kad-accent); outline-offset: 1px; }
 .fichier { margin: 0; }
 .fichier input { display: none; }
 
@@ -579,13 +553,13 @@ body.vue-large .kad-main { flex: 1; min-height: 0; width: 100%; max-width: none;
 .term-zone[data-dense="1"] .term-ident { max-width: none; flex: 1 1 60%; }
 .term-zone[data-dense="1"] .term-details { display: none; }
 .term-zone[data-dense="1"] .term-actions { margin-left: 0; flex-wrap: wrap; gap: 4px; }
-.term-zone[data-dense="1"] .term-actions .kad-btn { padding: 2px 7px; font-size: 11px; }
+.term-zone[data-dense="1"] .term-actions .k-aura { --ka-h: 24px; padding: 0 8px; font-size: 11px; }
 .term-zone[data-dense="1"] .term-ecran { padding: 4px 2px 2px 6px; }
 @media (max-width: 980px) {
   .term-zone[data-mode="grille"][data-cols][data-rows] { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-auto-rows: minmax(260px, 1fr); height: auto; }
 }
 .term-police { display: inline-flex; align-items: center; gap: 4px; }
-.term-police .kad-btn { padding: 3px 8px; font-size: 12px; }
+.term-police .k-aura { --ka-h: 28px; padding: 0 9px; font-size: 12px; }
 .term-police__valeur { font-family: var(--mono); font-size: 11.5px; color: var(--kad-ink-soft); min-width: 4.5ch; text-align: center; font-variant-numeric: tabular-nums; }
 
 /* Cadre d'un terminal : même fond que xterm.js (terminaux-vue.js, THEMES), selon le thème. */
@@ -595,7 +569,7 @@ body.vue-large .kad-main { flex: 1; min-height: 0; width: 100%; max-width: none;
 .term-details { flex: 1 1 auto; font-family: var(--mono); font-size: 11.5px; color: var(--kad-ink-soft); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .term-chrono { font-family: var(--mono); font-size: 12px; color: var(--kad-ink-soft); font-variant-numeric: tabular-nums; }
 .term-actions { display: inline-flex; gap: 6px; margin-left: auto; flex: none; }
-.term-actions .kad-btn { padding: 4px 9px; font-size: 12px; }
+.term-actions .k-aura { --ka-h: 28px; padding: 0 11px; font-size: 12px; }
 .term-ecran { flex: 1; min-height: 0; padding: 6px 4px 4px 8px; }
 .term-ecran .xterm { height: 100%; }
 .term-ecran .xterm-viewport { background-color: var(--kad-term-bg) !important; }
@@ -648,11 +622,11 @@ body.vue-large .kad-main { flex: 1; min-height: 0; width: 100%; max-width: none;
 .orch-question__texte { margin: 0; font-weight: 500; overflow-wrap: anywhere; }
 .orch-options { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
 .orch-options:empty { display: none; }
-.orch-option { padding: 4px 10px; font-size: 12.5px; }
+.orch-option { --ka-h: 30px; padding: 0 12px; font-size: 13px; }
 .orch-note { margin: 8px 0 0; font-size: 12.5px; color: var(--kad-warn); overflow-wrap: anywhere; }
 .orch-reponse { flex-wrap: nowrap; }
 .orch-reponse__champ { flex: 1 1 auto; min-width: 0; margin: 0; }
-.orch-boutons .kad-btn, .orch-reponse .kad-btn { padding: 5px 10px; font-size: 12.5px; white-space: nowrap; }
+.orch-boutons .k-aura, .orch-reponse .k-aura, .orch-option { --ka-h: 30px; padding: 0 12px; font-size: 13px; white-space: nowrap; }
 @media (max-width: 760px) { .orch-reponse { flex-wrap: wrap; } }
 
 /* Jauge d'étape (Analyse → Code → Tests / Build → PR / Merge → Terminé), déduite de la sortie par suivi.js */
@@ -679,7 +653,7 @@ body.vue-large .kad-main { flex: 1; min-height: 0; width: 100%; max-width: none;
 /* (06/12) Carte avec worktree dont le dépôt n'est pas encore autorisé pour son compte : badge discret + copie de la commande */
 .autorisation { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 8px; }
 .autorisation[hidden] { display: none; }
-.autorisation .kad-btn { padding-top: 3px; padding-bottom: 3px; font-size: 12px; }
+.autorisation .k-aura { --ka-h: 26px; padding: 0 11px; font-size: 12px; }
 /* (06/12) Compte pour toutes les cartes prêtes, en un clic */
 .compte-lot { margin-top: 6px; }
 .compte-lot[hidden] { display: none; }
@@ -706,11 +680,8 @@ body.vue-large .kad-main { flex: 1; min-height: 0; width: 100%; max-width: none;
 /* Accueil : en-tête compact (la barre de titre dit déjà « Accueil ») */
 .kad-hero--compact { align-items: center; margin-bottom: 12px; padding: 2px 0 4px; }
 .kad-hero--compact .kad-meta { margin: 0; font-size: 13px; }
-.bouton-groupe { display: inline-flex; }
-.bouton-groupe > .kad-btn:not(:last-child) { border-top-right-radius: 0; border-bottom-right-radius: 0; }
-.bouton-groupe > .kad-btn + .kad-btn { margin-left: -1px; border-top-left-radius: 0; border-bottom-left-radius: 0; }
-.kad-btn--icone { padding-left: 10px; padding-right: 10px; }
-.kad-btn--actif { color: var(--kad-accent); border-color: var(--kad-accent); }
+.bouton-groupe { display: inline-flex; gap: 6px; }
+.k-aura--actif { color: var(--kg-tint-ink); }
 .gemini-edition { margin: 0 0 12px; max-width: 760px; border-color: var(--kad-border-strong); box-shadow: var(--kad-shadow); }
 .gemini-edition .kad-label { margin-top: 0; }
 #gemini-message:empty, #message-captures:empty, #parametres-message:empty { display: none; }
@@ -746,8 +717,6 @@ body.vue-large .kad-main { flex: 1; min-height: 0; width: 100%; max-width: none;
 .carte .ligne { margin-top: 12px; }
 
 /* Boutons compacts (terminaux, tableaux, options) */
-.term-actions .kad-btn, .term-police .kad-btn, .kad-tbl .kad-btn, .autorisation .kad-btn,
-.orch-option, .kad-pc-copy, .orch-boutons .kad-btn, .orch-reponse .kad-btn, .kad-btn--icone { min-height: 0; }
 
 /* Sous-onglets alignés sur ceux de la barre */
 .kad-sous-onglets { gap: 2px; padding: 3px; border-radius: 10px; }
@@ -758,7 +727,7 @@ body.vue-large .kad-main { flex: 1; min-height: 0; width: 100%; max-width: none;
 :focus-visible { outline: 2px solid var(--kad-accent); outline-offset: 2px; }
 .kad-input:focus-visible { outline: none; }
 @media (prefers-reduced-motion: reduce) {
-  .orch-tuile, .kad-btn, .kad-nav__item, .kad-side, .apercu-etat > summary::before { transition: none; }
+  .orch-tuile, .k-aura, .kad-nav__item, .kad-side, .apercu-etat > summary::before { transition: none; }
   .orch-tuile:hover { transform: none; }
 }
 @media (max-width: 1100px) { .kad-main { padding: 20px 18px 56px; } }
@@ -844,7 +813,7 @@ html[data-theme="clair"] .kad-modale::backdrop { background: rgba(20, 22, 30, 0.
 .parametres-champs { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
 .parametres-ligne { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
 .parametres-ligne select { width: auto; min-width: 120px; }
-.kad-btn--danger { color: var(--kad-alert); }
+.k-aura--danger { color: var(--kad-alert); }
 
 /* Paramètres > Accès mobile (09/12) : code QR d'appairage, code court et lien, appareils appairés. */
 .mobile-appairage { display: flex; gap: 16px; align-items: flex-start; margin: 12px 0; padding: 12px; border: 1px solid var(--kad-border-strong); border-radius: 12px; background: var(--kad-surface-2); }

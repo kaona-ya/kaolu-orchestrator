@@ -1884,7 +1884,7 @@ test('CSP : nonce de style tiré à chaque page, WebSocket nommé, xterm.js serv
   // son FitAddon, la vue des terminaux, celles de l'Orchestrateur, les Paramètres, puis l'application.
   const html = fs.readFileSync(path.join(__dirname, 'public', 'index.html'), 'utf8');
   const scripts = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map((m) => m[1]);
-  assert.deepEqual(scripts, ['/i18n.js', '/i18n-en.js', '/vendor/xterm/xterm.js', '/vendor/xterm/addon-fit.js', '/terminaux-vue.js', '/orchestrateur-vue.js', '/orchestrateur-claude-vue.js', '/parametres-vue.js', '/coque-g.js', '/app.js']);
+  assert.deepEqual(scripts, ['/i18n.js', '/i18n-en.js', '/vendor/xterm/xterm.js', '/vendor/xterm/addon-fit.js', '/terminaux-vue.js', '/orchestrateur-vue.js', '/orchestrateur-claude-vue.js', '/parametres-vue.js', '/aura-g.js', '/coque-g.js', '/app.js']);
   assert.ok(html.indexOf('<script src="/i18n-en.js">') < html.indexOf('</head>'), 'langue chargée avant le corps');
 });
 
@@ -2290,7 +2290,7 @@ test('interface Kaona Orchestrator : trois onglets dans l\'ordre, marque et icô
     'term-fermer-termines', 'vider-lancees', 'vider-auto', 'parametres']) {
     assert.match(html, new RegExp(`id="${id}"`), id);
   }
-  assert.match(html, /class="kad-btn kad-btn--ghost term-arreter-fermer"/);
+  assert.match(html, /class="k-aura k-aura--sm k-aura--ghost term-arreter-fermer"/);
   assert.match(html, /class="kad-input orch-reponse__champ" maxlength="4000"/);
   // Aucune adresse extérieure dans les scripts de la page (l'orchestrateur Web est ouvert par le serveur).
   for (const f of ['orchestrateur-vue.js', 'parametres-vue.js']) {
@@ -3476,7 +3476,7 @@ test('interface : plus de panneau Gemini intégré (07/12), « Ouvrir Gemini Web
   // La barre d'Accueil : « Copier le bilan complet », « Ouvrir Gemini Web ↗ » (et son ✎), « Orchestrateur Claude »,
   // « Importer le lot (presse-papiers) », dans cet ordre.
   const barre = /<div class="ligne orch-actions">([\s\S]*?)<\/div>/.exec(html)[1];
-  const libelles = [...barre.matchAll(/<button [^>]*id="([^"]+)"[^>]*>([^<]+)<\/button>/g)].map((m) => [m[1], m[2]]);
+  const libelles = [...barre.matchAll(/<button [^>]*id="([^"]+)"[^>]*>(?:<span class="k-lab">)?([^<]+)(?:<\/span>)?<\/button>/g)].map((m) => [m[1], m[2]]);
   assert.deepEqual(libelles, [
     ['orch-bilan', 'Copier le bilan complet'],
     ['orch-gemini', 'Ouvrir Gemini Web ↗'],

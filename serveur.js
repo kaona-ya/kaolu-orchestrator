@@ -61,6 +61,8 @@ const FICHIERS = {
   '/i18n-en.js': { fichier: 'i18n-en.js', type: 'text/javascript; charset=utf-8' },
   '/style.css': { fichier: 'style.css', type: 'text/css; charset=utf-8' },
   '/theme-g.css': { fichier: 'theme-g.css', type: 'text/css; charset=utf-8' },
+  '/aura-g.css': { fichier: 'aura-g.css', type: 'text/css; charset=utf-8' },
+  '/aura-g.js': { fichier: 'aura-g.js', type: 'text/javascript; charset=utf-8' },
   '/coque-g.css': { fichier: 'coque-g.css', type: 'text/css; charset=utf-8' },
   '/coque-g.js': { fichier: 'coque-g.js', type: 'text/javascript; charset=utf-8' },
   '/icone.png': { fichier: 'icone.png', type: 'image/png', binaire: true },

@@ -279,7 +279,7 @@
         for (const o of v.attente.options || []) {
           const b = document.createElement('button');
           b.type = 'button';
-          b.className = 'kad-btn orch-option';
+          b.className = 'k-aura k-aura--sm orch-option';
           b.textContent = `${o.n}. ${o.texte}`;
           b.title = tx("Envoie la touche {n} (sans Entrée : le menu de Claude Code choisit l'option à ce chiffre)", { n: o.n });
           b.addEventListener('click', () => envoyer(c, o.n, false));
@@ -355,7 +355,7 @@
     actions.className = 'kg-d-actions';
     const ouvrir = document.createElement('button');
     ouvrir.type = 'button';
-    ouvrir.className = 'kad-btn';
+    ouvrir.className = 'k-aura k-aura--sm';
     ouvrir.textContent = tx('Ouvrir le terminal');
     ouvrir.addEventListener('click', () => { rappels.choisirOnglet('terminaux'); T.montrer([v.id]); });
     actions.append(ouvrir);
@@ -594,7 +594,7 @@
     $('orch-gemini').title = preferences.urlPersonnalisee
       ? tx('Ouvre {adresse} dans ton navigateur par défaut (connecté à ton abonnement) · adresse choisie sur ce poste', { adresse: preferences.urlOrchestrateur })
       : tx('Ouvre {adresse} dans ton navigateur par défaut (connecté à ton abonnement)', { adresse: preferences.urlOrchestrateur });
-    $('orch-gemini-modifier').classList.toggle('kad-btn--actif', Boolean(preferences.urlPersonnalisee));
+    $('orch-gemini-modifier').classList.toggle('k-aura--actif', Boolean(preferences.urlPersonnalisee));
     $('gemini-url').placeholder = preferences.urlDefaut;
     if (preferences.erreur) messageGemini(preferences.erreur, true);
   }

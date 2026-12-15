@@ -2,7 +2,7 @@
 // Essai réel de l'application de bureau, lancé par test-bureau.js : `electron fixtures/essai-bureau.js <données> <essai>`.
 // Il monte les vraies briques (coquille.js, serveur-local.js, preload) autour d'un serveur d'essai (essai-serveur.js :
 // faux relais, aucun Claude Code), puis vérifie, sans jamais joindre Google ni Internet :
-// - la page du cockpit : aucune API Node ni pont de l'application (ni preload, ni window.kaonaBureau), réglages sandbox /
+// - la page du cockpit : aucune API Node ni pont de l'application (seul pont : window.kaonaFenetre, les boutons de la fenêtre), réglages sandbox /
 //   isolation, aucune erreur au chargement, le bouton « Ouvrir Gemini Web ↗ » et plus de panneau Gemini ;
 // - une seule page dans l'application (plus de vue Gemini, 07/12) ; window.open refusé ;
 // - la session du cockpit : son serveur joignable, mais ni localhost, ni [::1], ni un site extérieur ;
@@ -107,6 +107,7 @@ app.whenReady().then(async () => {
 
     // Page du cockpit : rien de Node, aucun pont de l'application ; le bouton « Ouvrir Gemini Web ↗ », plus de panneau.
     r.cockpit = await wc.executeJavaScript("[typeof require, typeof process, typeof window.kaonaBureau, typeof window.electron].join('/')");
+    r.pont = await wc.executeJavaScript("Object.keys(window.kaonaFenetre || {}).sort().join(',')");
     r.prefsCockpit = choisir(wc.getLastWebPreferences(), CLES_PREFS);
     r.boutonGemini = await wc.executeJavaScript("document.getElementById('orch-gemini').textContent");
     r.panneauGemini = await wc.executeJavaScript("Boolean(document.getElementById('panneau-gemini') || document.getElementById('bureau-gemini'))");
@@ -122,14 +123,14 @@ app.whenReady().then(async () => {
     })`);
     await wc.executeJavaScript("document.getElementById('mobile-qr').removeAttribute('src')");
 
-    // Barre intégrée : la zone des contrôles natifs (Window Controls Overlay) existe, la barre du haut lui laisse la place.
+    // Fenêtre sans cadre : la page dessine trois boutons en haut à droite, la barre du haut leur laisse la place.
     r.titreFenetre = fenetre.getTitle();
     r.barre = await wc.executeJavaScript(`(() => {
-      const o = navigator.windowControlsOverlay;
       const top = document.querySelector('.kad-top');
+      const boutons = document.getElementById('boutons-fenetre');
+      const bb = boutons.getBoundingClientRect();
       const cs = getComputedStyle(top);
-      const r = o && o.visible ? o.getTitlebarAreaRect() : null;
-      return { visible: Boolean(o && o.visible), zone: r ? [r.x, r.width] : null, hauteur: top.getBoundingClientRect().height,
+      return { boutons: boutons.hidden ? 0 : boutons.querySelectorAll('button').length, boutonsGauche: bb.left, hauteur: top.getBoundingClientRect().height,
         gauche: parseFloat(cs.paddingLeft), droite: parseFloat(cs.paddingRight), largeur: innerWidth,
         glisser: cs.webkitAppRegion || cs.getPropertyValue('-webkit-app-region'),
         defile: getComputedStyle(document.body).overflowY + '/' + getComputedStyle(document.getElementById('defilement')).overflowY };

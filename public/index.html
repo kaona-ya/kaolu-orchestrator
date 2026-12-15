@@ -10,6 +10,8 @@
   <link rel="icon" type="image/png" href="/icone.png">
   <link rel="stylesheet" href="/vendor/xterm/xterm.css">
   <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/theme-g.css">
+  <link rel="stylesheet" href="/coque-g.css">
   <!-- Langue (Français / English) : chargée avant le corps, pour que les vues dessinent tout de suite dans la bonne langue -->
   <script src="/i18n.js"></script>
   <script src="/i18n-en.js"></script>
@@ -18,6 +20,7 @@
   <!-- (09/12) Barre latérale, design de la suite Kaona : la marque en haut (zone de glisser de la fenêtre de bureau, feux
        du Mac au-dessus), les trois modes au milieu, les actions utilitaires en bas. Repliée en rail d'icônes sur une
        fenêtre étroite, ou sur un clic. -->
+  <div class="kg-shell" id="coque">
   <aside class="kad-side" id="barre-laterale">
     <div class="kad-side__tete">
       <span class="kad-brand">
@@ -348,6 +351,19 @@
 
   </main>
   </div>
+  </div>
+
+  <!-- Panneau de détails (direction G) : la session choisie sur l'Accueil, avec ce que le cockpit sait déjà d'elle. -->
+  <aside class="kg-details" id="panneau-details" aria-label="Détails de la session" hidden>
+    <div class="kg-details__prise" id="prise-details" aria-hidden="true"></div>
+    <header class="kg-details__tete">
+      <h2 id="details-titre">Session</h2>
+      <button type="button" class="kg-details__fermer" id="details-fermer" aria-label="Fermer le panneau" title="Fermer le panneau (Échap)"></button>
+    </header>
+    <div class="kg-details__corps" id="details-corps"></div>
+  </aside>
+  <!-- Boutons de la fenêtre : remplis par coque-g.js dans l'application de bureau seulement. -->
+  <div class="kg-wc" id="boutons-fenetre" hidden></div>
   </div>
 
   <template id="modele-carte">
@@ -699,6 +715,7 @@
   <script src="/orchestrateur-vue.js"></script>
   <script src="/orchestrateur-claude-vue.js"></script>
   <script src="/parametres-vue.js"></script>
+  <script src="/coque-g.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>

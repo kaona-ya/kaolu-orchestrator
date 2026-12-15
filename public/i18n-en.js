@@ -690,4 +690,14 @@ window.KaonaLangue.ajouter({
   'Installation (git pull --ff-only)…': 'Installing (git pull --ff-only)…',
   "Mode essai : rien n'est installé.": 'Test mode: nothing is installed.',
   "Mise à jour installée. Redémarre pour l'appliquer.": 'Update installed. Restart to apply it.',
+  // Coque de la suite (direction G) : boutons de la fenêtre, panneau de détails, barre repliable
+  'Réduire': 'Minimize',
+  'Durée': 'Duration',
+  'Détails de la session': 'Session details',
+  'Session': 'Session',
+  'Fermer le panneau': 'Close the panel',
+  'Fermer le panneau (Échap)': 'Close the panel (Esc)',
+  'Replier ou déplier la barre latérale (Ctrl B)': 'Collapse or expand the sidebar (Ctrl B)',
+  'Ctrl': 'Ctrl',
+  'Maj': 'Shift',
 });

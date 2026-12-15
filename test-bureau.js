@@ -46,7 +46,7 @@ const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
 // ---------------------------------------------------------------------------
 // Politique de sécurité de l'application
 
-test('bureau : page du cockpit en sandbox, isolée, sans API Node, sans preload ni pont ; plus de vue Gemini (07/12)', () => {
+test('bureau : page du cockpit en sandbox, isolée, sans API Node, un seul pont minimal (boutons de la fenêtre) ; plus de vue Gemini (07/12)', () => {
   const p = politique.preferencesCockpit();
   assert.equal(p.contextIsolation, true);
   assert.equal(p.sandbox, true);
@@ -56,14 +56,18 @@ test('bureau : page du cockpit en sandbox, isolée, sans API Node, sans preload 
   assert.equal(p.webSecurity, true);
   assert.equal(p.allowRunningInsecureContent, false);
   assert.equal(p.webviewTag, false);
-  assert.equal(p.preload, undefined, 'aucun preload : la page ne reçoit rien de l\'application');
+  assert.equal(p.preload, path.join(__dirname, 'electron', 'preload-cockpit.js'), 'un seul préchargement : les boutons de la fenêtre');
   assert.equal(p.partition, 'persist:cockpit');
   assert.ok(Object.isFrozen(p));
   // Plus rien de la vue Gemini intégrée (Google refuse la connexion dans une vue embarquée).
   for (const nom of ['PARTITION_GEMINI', 'preferencesGemini', 'decisionRequeteGemini', 'decisionNavigationGemini', 'permissionGemini', 'validerBornes', 'nettoyerUserAgent']) {
     assert.equal(politique[nom], undefined, nom);
   }
-  assert.equal(fs.existsSync(path.join(__dirname, 'electron', 'preload-cockpit.js')), false, 'preload retiré');
+  // Le préchargement n'expose que la fenêtre : aucun module Node de plus, aucune API de fichiers ou de processus.
+  const preload = fs.readFileSync(path.join(__dirname, 'electron', 'preload-cockpit.js'), 'utf8');
+  assert.deepEqual([...preload.matchAll(/require\('([^']+)'\)/g)].map((m) => m[1]), ['electron']);
+  assert.deepEqual([...preload.matchAll(/exposeInMainWorld\('([^']+)'/g)].map((m) => m[1]), ['kaonaFenetre']);
+  assert.doesNotMatch(preload, /child_process|\bfs\b|shell\.|process\.env|eval\(/);
 });
 
 // La plage privée de classe C (RFC 1918), écrite en deux nombres : aucune adresse d'un réseau réel dans les sources.
@@ -149,18 +153,10 @@ test('bureau : jeton posé par la session sur le serveur du cockpit seulement (p
   for (const nom of ['main.js', 'serveur-local.js', 'coquille.js']) assert.doesNotMatch(fs.readFileSync(path.join(__dirname, 'electron', nom), 'utf8'), /journal\([^)]*jeton/, nom);
 });
 
-test('bureau : barre de titre intégrée (Windows : contrôles sur le fond du thème, #0b0c10 ou #f3f4f8 ; Mac : feux incrustés), titre et textes natifs en FR / EN', () => {
-  // Windows (et tout autre système) : barre système masquée, contrôles natifs dessinés sur le fond du cockpit, 47 px pour
-  // laisser voir le filet du bas de la barre du haut (48 px).
-  assert.deepEqual(JSON.parse(JSON.stringify(politique.optionsBarre('win32'))), {
-    titleBarStyle: 'hidden', titleBarOverlay: { color: '#0b0c10', symbolColor: '#c9cdd9', height: 47 },
-  });
-  // (09/12) Thème Clair (Paramètres) : mêmes contrôles sur le fond clair ; un thème inconnu retombe sur Sombre.
-  assert.deepEqual(JSON.parse(JSON.stringify(politique.optionsBarre('win32', 'clair'))), {
-    titleBarStyle: 'hidden', titleBarOverlay: { color: '#f3f4f8', symbolColor: '#3a3d48', height: 47 },
-  });
-  assert.deepEqual(politique.optionsBarre('win32', 'rose'), politique.optionsBarre('win32', 'sombre'));
-  assert.deepEqual(politique.optionsBarre('darwin', 'clair'), politique.optionsBarre('darwin'));
+test('bureau : fenêtre sans cadre (boutons dessinés par la page), fond du thème #0b0c10 ou #f3f4f8, titre et textes natifs en FR / EN', () => {
+  // Fenêtre sans cadre sur tous les systèmes : la page dessine ses boutons (Windows : traits fins ; macOS : pastilles).
+  assert.deepEqual(JSON.parse(JSON.stringify(politique.optionsBarre('win32'))), { frame: false });
+  assert.deepEqual(politique.optionsBarre('darwin', 'clair'), politique.optionsBarre('win32'));
   assert.equal(politique.fondDuTheme('sombre'), '#0b0c10');
   assert.equal(politique.fondDuTheme('clair'), '#f3f4f8');
   assert.equal(politique.fondDuTheme(undefined), '#0b0c10');
@@ -170,12 +166,9 @@ test('bureau : barre de titre intégrée (Windows : contrôles sur le fond du th
   for (const c of ['#ff0000', 'red', '', null, 42, {}, 'url(x)']) assert.equal(politique.themeDeCouleur(c), null, String(c));
   // Mêmes couleurs que la page et le serveur.
   assert.deepEqual({ ...require('./noyau').COULEURS_THEME }, { sombre: politique.fondDuTheme('sombre'), clair: politique.fondDuTheme('clair') });
-  assert.deepEqual(JSON.parse(JSON.stringify(politique.optionsBarre('darwin'))), {
-    titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 16, y: 16 }, titleBarOverlay: { height: 47 },
-  });
   assert.equal(politique.BARRE_HAUTEUR, 48);
   assert.match(fs.readFileSync(path.join(__dirname, 'public', 'style.css'), 'utf8'), /--barre-h: 48px;/, 'même hauteur que la barre du haut');
-  assert.ok(Object.isFrozen(politique.optionsBarre('win32')) && Object.isFrozen(politique.optionsBarre('win32').titleBarOverlay));
+  assert.ok(Object.isFrozen(politique.optionsBarre('win32')));
   // Le titre de la fenêtre : les deux noms de l'application seulement ; la page n'en impose aucun autre.
   assert.equal(politique.titreDe('fr'), 'Kaona Orchestrateur');
   assert.equal(politique.titreDe('en'), 'Kaona Orchestrator');
@@ -197,9 +190,9 @@ test('bureau : barre de titre intégrée (Windows : contrôles sur le fond du th
   assert.deepEqual(c.boutons, ['Cancel', 'Stop 2 terminals and quit']);
   assert.match(politique.texteConfirmation(1, 'en').boutons[1], /Stop 1 terminal and quit/);
   assert.match(politique.texteConfirmation(1, 'en').message, /1 built-in terminal is still running/);
-  // La coquille garde ses garde-fous : barre intégrée, mais page en sandbox, isolée, sans preload ni IPC ; le titre est filtré.
+  // La coquille garde ses garde-fous : fenêtre sans cadre, page en sandbox et isolée, pont limité à la fenêtre ; le titre est filtré.
   const coquilleJs = fs.readFileSync(path.join(__dirname, 'electron', 'coquille.js'), 'utf8');
-  assert.match(coquilleJs, /\.\.\.politique\.optionsBarre\(plateforme, theme\)/);
+  assert.match(coquilleJs, /\.\.\.politique\.optionsBarre\(plateforme\)/);
   assert.match(coquilleJs, /backgroundColor: politique\.fondDuTheme\(theme\)/);
   assert.match(coquilleJs, /did-change-theme-color[\s\S]{0,120}politique\.themeDeCouleur\(couleur\)/);
   assert.match(coquilleJs, /page-title-updated/);
@@ -529,7 +522,7 @@ test('bureau : fichiers de l\'application (aucun shell, processus cachés, insta
   assert.deepEqual(paquet.devDependencies, { electron: '45.6.1' }, 'version exacte');
   assert.equal(paquet.scripts.postinstall, 'node electron/installer-electron.js');
   assert.match(paquet.scripts.test, /test\.js test-bureau\.js/);
-  assert.deepEqual(fs.readdirSync(path.join(__dirname, 'electron')).filter((f) => f.endsWith('.js')).sort(), ['coquille.js', 'installer-electron.js', 'main.js', 'politique.js', 'serveur-local.js']);
+  assert.deepEqual(fs.readdirSync(path.join(__dirname, 'electron')).filter((f) => f.endsWith('.js')).sort(), ['coquille.js', 'installer-electron.js', 'main.js', 'politique.js', 'preload-cockpit.js', 'serveur-local.js']);
   for (const nom of ['main.js', 'coquille.js', 'serveur-local.js', 'politique.js', 'installer-electron.js']) {
     const texte = fs.readFileSync(path.join(__dirname, 'electron', nom), 'utf8');
     assert.doesNotMatch(texte, /shell:\s*true|(?<![\w.])exec(Sync)?\(|spawnSync\(|\bfork\(|nodeIntegration:\s*true|contextIsolation:\s*false|sandbox:\s*false|webSecurity:\s*false|allowRunningInsecureContent:\s*true/, nom);
@@ -545,12 +538,18 @@ test('bureau : fichiers de l\'application (aucun shell, processus cachés, insta
   // Aucune adresse Google ni autre écrite en dur dans la coquille : l'adresse de l'orchestrateur Web vient de config.json (Paramètres).
   const sansCommentaires = (t) => t.split(/\r?\n/).filter((l) => !/^\s*\/\//.test(l)).join('\n');
   for (const nom of ['main.js', 'coquille.js']) assert.doesNotMatch(sansCommentaires(fs.readFileSync(path.join(__dirname, 'electron', nom), 'utf8')), /https?:\/\/(?!127\.0\.0\.1)/, nom);
-  // (07/12) Plus de vue Gemini intégrée : ni vue embarquée, ni partition Gemini, ni preload, ni canal IPC avec la page.
-  // Le seul canal IPC restant est celui du processus serveur (serveur-local.js, stdio 'ipc'), jamais la page.
+  // (07/12) Plus de vue Gemini intégrée : ni vue embarquée, ni partition Gemini. Le seul pont avec la page est celui des
+  // boutons de la fenêtre (coquille.js et preload-cockpit.js) ; main.js et le serveur n'en ont aucun.
   for (const nom of ['main.js', 'coquille.js', 'politique.js', 'serveur-local.js']) {
     const code = sansCommentaires(fs.readFileSync(path.join(__dirname, 'electron', nom), 'utf8'));
-    assert.doesNotMatch(code, /WebContentsView|BrowserView|webviewTag:\s*true|persist:gemini|ipcMain|ipcRenderer|contextBridge|preload|'gemini:|adresseGemini|urlGemini/, nom);
+    assert.doesNotMatch(code, /WebContentsView|BrowserView|webviewTag:\s*true|persist:gemini|'gemini:|adresseGemini|urlGemini/, nom);
+    if (nom !== 'coquille.js') assert.doesNotMatch(code, /ipcMain|ipcRenderer|contextBridge/, nom);
   }
+  assert.doesNotMatch(sansCommentaires(fs.readFileSync(path.join(__dirname, 'electron', 'main.js'), 'utf8')), /preload/);
+  // Messages de la fenêtre : de la page de cette fenêtre seulement, bords en liste fermée.
+  const code = sansCommentaires(fs.readFileSync(path.join(__dirname, 'electron', 'coquille.js'), 'utf8'));
+  assert.match(code, /e\.sender === wc/);
+  assert.match(code, /BORDS = \/\^\(n\|s\|e\|w\|ne\|nw\|se\|sw\)\$\//);
   // Le dossier de données de l'application n'est jamais dans le dépôt.
   const ignore = spawnSync('git', ['check-ignore', '-q', path.join(__dirname, 'Kaona Orchestrateur.lnk')], { cwd: __dirname, windowsHide: true });
   assert.equal(ignore.status, 0, 'le raccourci reste hors de git');
@@ -600,14 +599,14 @@ test('Electron : essai réel (isolation, une seule page sans pont, session limit
     assert.equal(r.jetonDansSante, false);
     assert.equal(r.pageDirecte, false);
     assert.equal(r.apiSansCoquille, 403);
-    // Page du cockpit : rien de Node, aucun pont de l'application ; sandbox et isolation effectives, aucun preload.
+    // Page du cockpit : rien de Node ; sandbox et isolation effectives, seul pont : kaonaFenetre.
     assert.equal(r.cockpit, 'undefined/undefined/undefined/undefined');
+    assert.equal(r.pont, 'agrandir,estAgrandie,fermer,plateforme,redimDebut,redimFin,redimMouvement,reduire,surAgrandie');
     assert.equal(r.prefsCockpit.contextIsolation, true);
     assert.equal(r.prefsCockpit.sandbox, true);
     assert.equal(r.prefsCockpit.nodeIntegration, false);
     assert.equal(r.prefsCockpit.nodeIntegrationInSubFrames, false);
     assert.equal(r.prefsCockpit.webSecurity, true);
-    assert.equal(r.prefsCockpit.preload, undefined);
     // La page s'initialise sans erreur ; « Ouvrir Gemini Web ↗ » est là, le panneau Gemini n'existe plus.
     assert.deepEqual(r.erreursChargement, []);
     assert.equal(r.boutonGemini, 'Ouvrir Gemini Web ↗');
@@ -631,16 +630,14 @@ test('Electron : essai réel (isolation, une seule page sans pont, session limit
     assert.deepEqual(r.fermee, { ferme: true, terminaux: 1, force: false });
     assert.deepEqual(r.questions, [1, 1]);
     assert.deepEqual(r.restants, []);
-    // (08/12) Barre intégrée : la barre du haut fait 48 px, se glisse, et laisse la place des contrôles natifs ; un seul
+    // (08/12) Fenêtre sans cadre : la barre du haut fait 48 px, se glisse, et laisse la place des boutons de la fenêtre ; un seul
     // cadre défile, sous elle.
     assert.equal(r.titreFenetre, 'Kaona Orchestrateur');
     assert.equal(r.barre.hauteur, 48);
     assert.equal(r.barre.glisser, 'drag');
     assert.equal(r.barre.defile, 'hidden/auto');
-    if (process.platform === 'win32') {
-      assert.equal(r.barre.visible, true, `superposition des contrôles de Windows active : ${JSON.stringify(r.barre)}`);
-      assert.ok(r.barre.droite >= r.barre.largeur - (r.barre.zone[0] + r.barre.zone[1]) + 16, `contrôles de Windows réservés : ${JSON.stringify(r.barre)}`);
-    }
+    assert.equal(r.barre.boutons, 3, `boutons de la fenêtre dessinés par la page : ${JSON.stringify(r.barre)}`);
+    assert.ok(r.barre.droite >= r.barre.largeur - r.barre.boutonsGauche, `place des boutons réservée : ${JSON.stringify(r.barre)}`);
     // Bascule FR / EN : page, onglets et fenêtre en anglais, rien de manquant ; titre pirate refusé ; langue relue au
     // rechargement (serveur), puis retour au français.
     assert.deepEqual(r.anglais.manquants, []);

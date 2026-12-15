@@ -2,16 +2,12 @@
 // Briques Electron de l'application de bureau « Kaona Orchestrator » : la fenêtre du cockpit et l'application des règles
 // de politique.js. Utilisées par main.js et par l'essai de sécurité (essai-bureau.js), pour que les tests vérifient le
 // vrai câblage.
-// (08/12) Barre de titre intégrée (politique.optionsBarre) : plus de barre du système en double avec le header de la page,
-// ni son icône ; la page réserve la place des contrôles natifs. La langue (Français / English) se lit dans le titre de la
-// page, en liste fermée (politique.langueDuTitre) : aucun preload ni canal IPC de plus.
-// (07/12) Plus de panneau Gemini intégré : Google refuse la connexion dans une vue embarquée. L'application n'a plus
-// qu'une page, celle du serveur local, sans preload ni canal IPC ; « Ouvrir Gemini Web ↗ » passe par le serveur
-// (POST /api/gemini), qui ouvre l'adresse choisie dans le navigateur par défaut.
-// (09/12) Thème Sombre / Clair : la fenêtre part sur le fond du thème gardé dans config.json ; ensuite, les contrôles de
-// Windows suivent la couleur annoncée par la page (<meta name="theme-color">, liste fermée politique.themeDeCouleur).
+// Fenêtre sans cadre : la page dessine elle-même la barre de titre et les boutons de la fenêtre (preload-cockpit.js
+// n'expose que réduire, agrandir, fermer et le redimensionnement). La langue (Français / English) se lit dans le titre de
+// la page, en liste fermée (politique.langueDuTitre). « Ouvrir Gemini Web ↗ » passe par le serveur (POST /api/gemini), qui
+// ouvre l'adresse choisie dans le navigateur par défaut. La fenêtre part sur le fond du thème gardé dans config.json.
 
-const { BrowserWindow, Menu, shell, session: sessions } = require('electron');
+const { BrowserWindow, Menu, shell, ipcMain, session: sessions } = require('electron');
 const politique = require('./politique');
 
 // Langue de chaque fenêtre du cockpit, lue dans le titre de sa page.
@@ -58,6 +54,60 @@ function durcirSessionCockpit(ses, origine, jeton) {
 }
 
 // ---------------------------------------------------------------------------
+// Boutons de la fenêtre et poignées de redimensionnement dessinés par la page (preload-cockpit.js)
+
+const CANAL = 'kaona-fenetre:';
+const BORDS = /^(n|s|e|w|ne|nw|se|sw)$/;
+
+// Les messages ne sont acceptés que de la page de cette fenêtre ; bords en liste fermée, nombres finis.
+function brancherFenetre(fenetre) {
+  const wc = fenetre.webContents;
+  const ecoutes = [];
+  const sur = (nom, f) => {
+    const canal = CANAL + nom;
+    const ecoute = (e, ...args) => { if (e.sender === wc && !fenetre.isDestroyed()) return f(e, ...args); return undefined; };
+    ipcMain.on(canal, ecoute);
+    ecoutes.push([canal, ecoute]);
+  };
+  const nombre = (n) => (Number.isFinite(n) ? n : 0);
+  let tire = null;
+
+  sur('reduire', () => fenetre.minimize());
+  sur('agrandir', () => (fenetre.isMaximized() ? fenetre.unmaximize() : fenetre.maximize()));
+  sur('fermer', () => fenetre.close());
+  const canalEtat = CANAL + 'agrandie';
+  const gererEtat = (e) => (e.sender === wc ? fenetre.isMaximized() : false);
+  ipcMain.handle(canalEtat, gererEtat);
+  // Redimensionnement : « début » garde la taille et la position du pointeur, « mouvement » applique son déplacement aux
+  // bords tirés sans descendre sous la taille minimale.
+  sur('redim-debut', (_e, bord, x, y) => {
+    if (fenetre.isMaximized() || typeof bord !== 'string' || !BORDS.test(bord)) return;
+    tire = { bord, x: nombre(x), y: nombre(y), cadre: fenetre.getBounds() };
+  });
+  sur('redim-mouvement', (_e, x, y) => {
+    if (!tire) return;
+    const { bord, cadre: b } = tire;
+    const dx = nombre(x) - tire.x;
+    const dy = nombre(y) - tire.y;
+    const [minL, minH] = fenetre.getMinimumSize();
+    let { x: gauche, y: haut, width: largeur, height: hauteur } = b;
+    if (bord.includes('e')) largeur = Math.max(minL, b.width + dx);
+    if (bord.includes('s')) hauteur = Math.max(minH, b.height + dy);
+    if (bord.includes('w')) { largeur = Math.max(minL, b.width - dx); gauche = b.x + (b.width - largeur); }
+    if (bord.includes('n')) { hauteur = Math.max(minH, b.height - dy); haut = b.y + (b.height - hauteur); }
+    fenetre.setBounds({ x: gauche, y: haut, width: largeur, height: hauteur });
+  });
+  sur('redim-fin', () => { tire = null; });
+
+  const prevenir = () => { if (!wc.isDestroyed()) wc.send(CANAL + 'etat', fenetre.isMaximized()); };
+  for (const ev of ['maximize', 'unmaximize']) fenetre.on(ev, prevenir);
+  fenetre.once('closed', () => {
+    for (const [canal, ecoute] of ecoutes) ipcMain.removeListener(canal, ecoute);
+    ipcMain.removeHandler(canalEtat);
+  });
+}
+
+// ---------------------------------------------------------------------------
 // Fenêtre du cockpit
 
 // `langue` : celle du dernier lancement (config.json, lue par le serveur local), pour le titre avant que la page ne charge ;
@@ -68,7 +118,7 @@ function creerFenetreCockpit({ origine, jeton, icone = undefined, journal = () =
   durcirSessionCockpit(sessions.fromPartition(politique.PARTITION_COCKPIT), origine, jeton);
   const fenetre = new BrowserWindow({
     title: politique.titreDe(langue),
-    ...politique.optionsBarre(plateforme, theme),
+    ...politique.optionsBarre(plateforme),
     width: 1360,
     height: 900,
     minWidth: 960,
@@ -95,15 +145,13 @@ function creerFenetreCockpit({ origine, jeton, icone = undefined, journal = () =
     }
   });
   // Thème choisi dans Paramètres : la page change sa couleur (theme-color) ; seules les deux couleurs des thèmes sont
-  // reprises (fond de la fenêtre, et contrôles natifs sous Windows), toute autre est ignorée.
+  // reprises (fond de la fenêtre), toute autre est ignorée.
   wc.on('did-change-theme-color', (_e, couleur) => {
     const t = politique.themeDeCouleur(couleur);
     if (!t || fenetre.isDestroyed()) return;
     fenetre.setBackgroundColor(politique.fondDuTheme(t));
-    if (plateforme !== 'darwin' && typeof fenetre.setTitleBarOverlay === 'function') {
-      try { fenetre.setTitleBarOverlay({ ...politique.optionsBarre(plateforme, t).titleBarOverlay }); } catch { /* barre système : rien à accorder */ }
-    }
   });
+  brancherFenetre(fenetre);
   wc.on('will-navigate', (e) => {
     if (!politique.navigationCockpitAutorisee(e.url, origine)) {
       e.preventDefault();

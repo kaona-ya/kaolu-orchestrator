@@ -26,7 +26,6 @@ const TITRES = Object.freeze({ fr: 'Kaona Orchestrateur', en: TITRE });
 // fermer) sont dessinés par-dessus le coin droit de la page, au-dessus du filet ; sur le Mac, les feux tricolores à
 // gauche (hiddenInset).
 const BARRE_HAUTEUR = 48;
-const ZONE_CONTROLES = BARRE_HAUTEUR - 1;
 // (09/12) Design de la suite Kaona : thème Sombre (par défaut, fond --k-bg #0b0c10) ou Clair (#f3f4f8), choisi dans
 // Paramètres. Les contrôles de Windows prennent le fond et les symboles du thème : la page annonce sa couleur par
 // <meta name="theme-color"> (did-change-theme-color, côté coquille), et seules ces deux couleurs sont acceptées.
@@ -55,23 +54,21 @@ const BASE_WEB = Object.freeze({
   safeDialogs: true,
 });
 
-// Aucun preload : la page du cockpit ne reçoit rien de l'application (elle parle à son serveur, comme dans un navigateur).
+// Seul préchargement : preload-cockpit.js, qui n'expose que les boutons de la fenêtre et ses poignées de
+// redimensionnement (aucune API Node, aucun accès aux fichiers). La page parle à son serveur comme dans un navigateur.
+const PRELOAD_COCKPIT = path.join(__dirname, 'preload-cockpit.js');
 function preferencesCockpit() {
-  return Object.freeze({ ...BASE_WEB, partition: PARTITION_COCKPIT, spellcheck: false, devTools: true });
+  return Object.freeze({ ...BASE_WEB, partition: PARTITION_COCKPIT, preload: PRELOAD_COCKPIT, spellcheck: false, devTools: true });
 }
 
 // ---------------------------------------------------------------------------
 // Barre de titre intégrée et langue de la fenêtre
 
-// Options de BrowserWindow pour la barre intégrée, selon la plateforme. titleBarOverlay active aussi, dans la page,
-// les variables CSS env(titlebar-area-x / -width) : la page y réserve la place des contrôles natifs (feux du Mac au-dessus
-// de la barre latérale, boutons de Windows à droite de la barre de titre du contenu).
-function optionsBarre(plateforme = process.platform, theme = 'sombre') {
-  if (plateforme === 'darwin') {
-    const haut = Math.round((ZONE_CONTROLES - 16) / 2);
-    return Object.freeze({ titleBarStyle: 'hiddenInset', trafficLightPosition: Object.freeze({ x: 16, y: haut }), titleBarOverlay: Object.freeze({ height: ZONE_CONTROLES }) });
-  }
-  return Object.freeze({ titleBarStyle: 'hidden', titleBarOverlay: Object.freeze({ ...COULEURS_BARRE[themeValide(theme)], height: ZONE_CONTROLES }) });
+// Options de BrowserWindow pour la fenêtre : sans cadre, la page dessine elle-même les boutons de la fenêtre (Windows :
+// traits fins, Fermer en avant ; macOS : trois pastilles) et fait glisser la fenêtre par ses barres de titre.
+function optionsBarre(plateforme = process.platform) {
+  void plateforme;
+  return Object.freeze({ frame: false });
 }
 
 // Fond de la fenêtre avant le chargement de la page (aucun éclair de l'autre thème).

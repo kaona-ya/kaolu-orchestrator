@@ -1884,7 +1884,7 @@ test('CSP : nonce de style tiré à chaque page, WebSocket nommé, xterm.js serv
   // son FitAddon, la vue des terminaux, celles de l'Orchestrateur, les Paramètres, puis l'application.
   const html = fs.readFileSync(path.join(__dirname, 'public', 'index.html'), 'utf8');
   const scripts = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map((m) => m[1]);
-  assert.deepEqual(scripts, ['/i18n.js', '/i18n-en.js', '/vendor/xterm/xterm.js', '/vendor/xterm/addon-fit.js', '/terminaux-vue.js', '/orchestrateur-vue.js', '/orchestrateur-claude-vue.js', '/parametres-vue.js', '/app.js']);
+  assert.deepEqual(scripts, ['/i18n.js', '/i18n-en.js', '/vendor/xterm/xterm.js', '/vendor/xterm/addon-fit.js', '/terminaux-vue.js', '/orchestrateur-vue.js', '/orchestrateur-claude-vue.js', '/parametres-vue.js', '/coque-g.js', '/app.js']);
   assert.ok(html.indexOf('<script src="/i18n-en.js">') < html.indexOf('</head>'), 'langue chargée avant le corps');
 });
 

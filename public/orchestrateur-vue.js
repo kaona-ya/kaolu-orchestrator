@@ -296,6 +296,96 @@
     if (!af.disabled && !af.dataset.confirmer) af.textContent = v.fin !== null ? tx('Fermer') : tx('Arrêter & fermer');
   }
 
+
+  // ---------------------------------------------------------------------------
+  // Panneau de détails (direction G) : la session choisie d'un clic sur sa carte, avec ce que le cockpit sait déjà
+  // d'elle. Il n'existe que sur l'Accueil et seulement avec une session choisie ; Échap ou la croix le ferment.
+  let choisie = null;
+
+  function ligneDetail(liste, nom, valeur) {
+    if (!valeur) return;
+    const dt = document.createElement('dt');
+    dt.textContent = nom;
+    const dd = document.createElement('dd');
+    dd.textContent = valeur;
+    liste.append(dt, dd);
+  }
+
+  function majPanneau() {
+    const panneau = $('panneau-details');
+    if (!panneau) return;
+    const v = choisie && T ? T.sessions().find((x) => x.id === choisie) : null;
+    const visible = Boolean(v) && !$('vue-orchestrateur').hidden;
+    panneau.hidden = !visible;
+    document.documentElement.dataset.details = visible ? '1' : '0';
+    for (const [id, c] of cartes) c.el.classList.toggle('orch-session--choisie', visible && id === choisie);
+    if (!visible) {
+      if (choisie && !v) choisie = null;
+      return;
+    }
+    const question = T.attendReponse(v);
+    const fini = T.tourFini(v);
+    const [, classe] = T.statuts[v.statut] || [v.statut, 'na'];
+    $('details-titre').textContent = T.titreDe(v);
+    const corps = $('details-corps');
+    const etat = document.createElement('div');
+    etat.className = 'kg-d-etat';
+    const point = document.createElement('span');
+    point.className = `kg-point kg-point--${question ? 'warn' : fini ? 'ok' : classe}`;
+    const texte = document.createElement('span');
+    texte.textContent = question ? tx('en attente · {attente}', { attente: attenteAffichee(v.attente.type) }) : statutAffiche(T, v);
+    etat.append(point, texte);
+    const liste = document.createElement('dl');
+    liste.className = 'kg-d-liste';
+    ligneDetail(liste, tx('Dépôt'), v.profil);
+    ligneDetail(liste, tx('Compte'), v.compte);
+    ligneDetail(liste, tx('Modèle'), v.modele ? `${v.modele} · ${v.effort}` : '');
+    ligneDetail(liste, tx('Branche'), v.depot && v.depot.branche);
+    ligneDetail(liste, tx('Dossier'), v.dossier);
+    ligneDetail(liste, tx('Durée'), T.chrono(v));
+    const enfants = [etat, liste];
+    const note = question ? siConnu(v.attente.texte) : (v.fin !== null || fini) ? (v.bilan || (fini ? siConnu(v.attente.texte) : '')) : (v.action ? tx('Dernière action : {action}', { action: v.action }) : '');
+    if (note) {
+      const p = document.createElement('p');
+      p.className = 'kg-d-texte';
+      p.textContent = note;
+      enfants.push(p);
+    }
+    const actions = document.createElement('div');
+    actions.className = 'kg-d-actions';
+    const ouvrir = document.createElement('button');
+    ouvrir.type = 'button';
+    ouvrir.className = 'kad-btn';
+    ouvrir.textContent = tx('Ouvrir le terminal');
+    ouvrir.addEventListener('click', () => { rappels.choisirOnglet('terminaux'); T.montrer([v.id]); });
+    actions.append(ouvrir);
+    enfants.push(actions);
+    corps.replaceChildren(...enfants);
+  }
+
+  function choisir(id) {
+    choisie = id;
+    majPanneau();
+  }
+
+  function brancherPanneau() {
+    if (!$('panneau-details')) return;
+    $('details-fermer').addEventListener('click', () => choisir(null));
+    // Un clic sur le corps d'une carte (pas sur un bouton, un champ ou un lien) la choisit ; un second clic la lâche.
+    for (const id of ['orch-attente', 'orch-actives', 'orch-terminees']) {
+      $(id).addEventListener('click', (ev) => {
+        if (ev.target.closest('button, input, textarea, select, a, summary, label')) return;
+        const carte = ev.target.closest('.orch-session');
+        if (carte) choisir(choisie === carte.dataset.id ? null : carte.dataset.id);
+      });
+    }
+    document.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape' && choisie && !document.querySelector('dialog[open]') && !ev.target.closest('input, textarea')) choisir(null);
+    });
+    // Le panneau suit l'onglet : il se masque hors de l'Accueil.
+    new MutationObserver(majPanneau).observe($('vue-orchestrateur'), { attributes: true, attributeFilter: ['hidden'] });
+  }
+
   function remplirGroupe(id, liste) {
     const conteneur = $(id);
     for (const v of liste) {
@@ -373,6 +463,7 @@
       $('orch-terminees-vide').hidden = true;
     }
     libelleFermer(finies);
+    majPanneau();
     $('orch-tuiles').replaceChildren(
       tuile(tx('En attente de réponse'), attente.length, tx('menus et questions à traiter'), attente.length ? 'warn' : 'ok'),
       tuile(tx('Actives'), actives.length, tx('au travail ou silencieuses sans question')),
@@ -615,6 +706,7 @@
       T = window.KaonaTerminaux;
       rappels = { ...rappels, ...options };
       T.surChangement(rendre);
+      brancherPanneau();
       $('orch-bilan').addEventListener('click', () => {
         if (!T.sessions().length) return message(tx("Aucune session à résumer pour l'instant."), true);
         copier(bilanComplet(), 'Bilan complet copié');

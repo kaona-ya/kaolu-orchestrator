@@ -292,7 +292,7 @@
       const touches = document.createElement('span');
       touches.className = 'kg-touches raccourci-ligne__touches';
       if (l) remplirTouches(touches, touchesDe(l.combo));
-      else { touches.textContent = tx('Aucun'); touches.classList.add('raccourci-ligne__aucun'); }
+      else { touches.textContent = tx('Non défini'); touches.classList.add('raccourci-ligne__aucun'); }
       const portee = document.createElement('span');
       portee.className = 'raccourci-ligne__portee';
       if (l) {

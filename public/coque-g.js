@@ -267,8 +267,76 @@
     }).observe(document.body, { childList: true, subtree: true });
   }
 
+  // Couleur d'accent : indépendante du thème, gardée sur ce poste. Elle pilote --kg-tint partout.
+  const TEINTES = [
+    ["#a99bff", "Violet"], ["#7db4ff", "Bleu"], ["#5fd0c4", "Turquoise"], ["#7fd88f", "Vert"],
+    ["#f0c76c", "Ambre"], ["#ff9f70", "Orange"], ["#ff7f9f", "Rose"], ["#c9ccd8", "Gris"],
+  ];
+  const CLE_TEINTE = "kaona-orchestrator-accent";
+  function poserTeinte(hex) {
+    const racine = document.documentElement.style;
+    if (!hex || hex === TEINTES[0][0]) {
+      for (const k of ["--kg-tint", "--kad-accent", "--kad-accent-soft"]) racine.removeProperty(k);
+      return;
+    }
+    racine.setProperty("--kg-tint", hex);
+    racine.setProperty("--kad-accent", hex);
+    racine.setProperty("--kad-accent-soft", "color-mix(in srgb, " + hex + " 16%, transparent)");
+  }
+  function teintes() {
+    let courante = TEINTES[0][0];
+    try { const v = localStorage.getItem(CLE_TEINTE); if (TEINTES.some((t) => t[0] === v)) courante = v; } catch (e) { /* stockage indisponible */ }
+    poserTeinte(courante);
+    const groupe = document.getElementById("parametres-accent");
+    if (!groupe) return;
+    const boutons = TEINTES.map(([hex, nom]) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "k-teinte";
+      b.setAttribute("role", "radio");
+      b.dataset.teinte = hex;
+      b.style.setProperty("--pastille", hex);
+      b.addEventListener("click", () => {
+        courante = hex;
+        try { localStorage.setItem(CLE_TEINTE, hex); } catch (e) { /* stockage indisponible */ }
+        poserTeinte(hex);
+        marquer();
+      });
+      groupe.append(b);
+      return [b, nom];
+    });
+    function marquer() {
+      for (const [b, nom] of boutons) {
+        const actif = b.dataset.teinte === courante;
+        b.setAttribute("aria-checked", actif ? "true" : "false");
+        b.tabIndex = actif ? 0 : -1;
+        b.setAttribute("aria-label", tr(nom));
+        b.title = tr(nom);
+      }
+    }
+    marquer();
+    if (window.KaonaLangue) window.KaonaLangue.surChangement(marquer);
+  }
+
+  // Groupe trop large : il défile au lieu d'être coupé, avec un fondu sur le bord qui cache du contenu.
+  function segmentsLarges() {
+    const maj = (seg) => {
+      seg.classList.toggle("k-seg--defile", seg.scrollWidth > seg.clientWidth + 1);
+    };
+    let attente = 0;
+    const tout = () => {
+      cancelAnimationFrame(attente);
+      attente = requestAnimationFrame(() => document.querySelectorAll(".k-seg").forEach(maj));
+    };
+    window.addEventListener("resize", tout);
+    new MutationObserver(tout).observe(document.body, { childList: true, subtree: true });
+    tout();
+  }
+
   window.KaonaCoque = { };
   etiquettes();
+  teintes();
+  segmentsLarges();
   segments();
   touches();
   if (window.KaonaLangue) window.KaonaLangue.surChangement(touches);

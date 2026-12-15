@@ -71,6 +71,9 @@ function optionsBarre(plateforme = process.platform) {
   return Object.freeze({ frame: false });
 }
 
+// Fenêtre arrondie par la page (Windows seulement) ; macOS arrondit déjà ses fenêtres.
+const fenetreArrondie = (plateforme = process.platform) => plateforme === 'win32';
+
 // Fond de la fenêtre avant le chargement de la page (aucun éclair de l'autre thème).
 function fondDuTheme(theme) {
   return COULEURS_BARRE[themeValide(theme)].color;
@@ -341,6 +344,7 @@ module.exports = {
   THEMES,
   COULEURS_BARRE,
   optionsBarre,
+  fenetreArrondie,
   fondDuTheme,
   themeDeCouleur,
   titreDe,

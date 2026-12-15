@@ -124,6 +124,9 @@ function creerFenetreCockpit({ origine, jeton, icone = undefined, journal = () =
     minWidth: 960,
     minHeight: 600,
     backgroundColor: politique.fondDuTheme(theme),
+    // Windows 10 n'arrondit jamais une fenêtre sans cadre, et une fenêtre transparente perd son cadre de
+    // redimensionnement : la page dessine la forme (coins de 20 px) et ses propres poignées.
+    ...(politique.fenetreArrondie(plateforme) ? { transparent: true, backgroundColor: '#00000000', hasShadow: false } : {}),
     show: false,
     autoHideMenuBar: true,
     ...(icone ? { icon: icone } : {}),
@@ -149,7 +152,7 @@ function creerFenetreCockpit({ origine, jeton, icone = undefined, journal = () =
   wc.on('did-change-theme-color', (_e, couleur) => {
     const t = politique.themeDeCouleur(couleur);
     if (!t || fenetre.isDestroyed()) return;
-    fenetre.setBackgroundColor(politique.fondDuTheme(t));
+    if (!politique.fenetreArrondie(plateforme)) fenetre.setBackgroundColor(politique.fondDuTheme(t));
   });
   brancherFenetre(fenetre);
   wc.on('will-navigate', (e) => {

@@ -214,3 +214,25 @@ html[data-theme="clair"] {
 }
 html[data-theme="clair"] .kad-nav__item[aria-selected="true"]::before { background-color: var(--kg-tint-ink); }
 html[data-theme="clair"] .kad-modale::backdrop { background: rgba(28, 32, 42, 0.22); }
+
+/* ---------------------------------------------------------------------------
+   Fenêtre arrondie (Windows) : la page dessine la forme de la fenêtre transparente. Rayon de 20 px, soit la marge de 8 px
+   plus le rayon des îlots (12 px), pour que les coins restent concentriques. Agrandie, la fenêtre redevient carrée. */
+html[data-round="1"] { --kg-win-radius: 20px; }
+html[data-round="1"], html[data-round="1"] body { background: transparent; }
+html[data-round="1"] .kg-shell { border-radius: var(--kg-win-radius); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1); }
+html[data-round="1"][data-theme="clair"] .kg-shell { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.55), 0 0 0 1px rgba(28, 32, 42, 0.12); }
+html[data-round="1"] .kad-modale::backdrop { border-radius: var(--kg-win-radius); }
+.kg-rz { position: fixed; z-index: 70; -webkit-app-region: no-drag; app-region: no-drag; }
+.kg-rz--n, .kg-rz--s { left: 14px; right: 14px; height: 6px; cursor: ns-resize; }
+.kg-rz--e, .kg-rz--w { top: 14px; bottom: 14px; width: 6px; cursor: ew-resize; }
+.kg-rz--n { top: 0; }
+.kg-rz--s { bottom: 0; }
+.kg-rz--e { right: 0; }
+.kg-rz--w { left: 0; }
+.kg-rz--ne, .kg-rz--nw, .kg-rz--se, .kg-rz--sw { width: 14px; height: 14px; }
+.kg-rz--ne { top: 0; right: 0; cursor: nesw-resize; }
+.kg-rz--sw { bottom: 0; left: 0; cursor: nesw-resize; }
+.kg-rz--nw { top: 0; left: 0; cursor: nwse-resize; }
+.kg-rz--se { bottom: 0; right: 0; cursor: nwse-resize; }
+html:not([data-round="1"]) .kg-rz { display: none; }

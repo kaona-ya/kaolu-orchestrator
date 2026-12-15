@@ -40,6 +40,8 @@
     zone.className = mac ? 'kg-wc kg-wc--mac' : 'kg-wc';
     const maj = (agrandie) => {
       racine.dataset.agrandie = agrandie ? '1' : '0';
+      // Fenêtre arrondie par la page : Windows, hors fenêtre agrandie.
+      if (!mac && !agrandie) racine.dataset.round = '1'; else delete racine.dataset.round;
       const max = zone.querySelector('[data-role="agrandir"]');
       if (max && !mac) max.replaceChildren(icone(agrandie ? ['M2.5 0.5h7v7', 'M0.5 2.5h7v7h-7z'] : ['M0.5 0.5h9v9h-9z']));
     };
@@ -65,6 +67,7 @@
       }
     }
     zone.hidden = false;
+    if (!mac) racine.dataset.round = '1';
     pont.estAgrandie().then(maj).catch(() => {});
     pont.surAgrandie(maj);
   }
@@ -157,7 +160,35 @@
     barre.addEventListener('click', cacher);
   }
 
+  // Poignées de redimensionnement (fenêtre transparente de Windows : plus de cadre natif).
+  function poignees() {
+    if (!pont || pont.plateforme === 'darwin') return;
+    for (const bord of ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw']) {
+      const p = document.createElement('div');
+      p.className = `kg-rz kg-rz--${bord}`;
+      p.setAttribute('aria-hidden', 'true');
+      p.addEventListener('pointerdown', (ev) => {
+        if (ev.button !== 0) return;
+        ev.preventDefault();
+        p.setPointerCapture(ev.pointerId);
+        pont.redimDebut(bord, ev.screenX, ev.screenY);
+        const bouge = (e) => pont.redimMouvement(e.screenX, e.screenY);
+        const fin = () => {
+          p.removeEventListener('pointermove', bouge);
+          p.removeEventListener('pointerup', fin);
+          p.removeEventListener('pointercancel', fin);
+          pont.redimFin();
+        };
+        p.addEventListener('pointermove', bouge);
+        p.addEventListener('pointerup', fin);
+        p.addEventListener('pointercancel', fin);
+      });
+      document.body.append(p);
+    }
+  }
+
   window.KaonaCoque = { };
+  poignees();
   infobulleRail();
   boutonsFenetre();
   panneauxRedimensionnables();

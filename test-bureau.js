@@ -157,6 +157,10 @@ test('bureau : fenêtre sans cadre (boutons dessinés par la page), fond du thè
   // Fenêtre sans cadre sur tous les systèmes : la page dessine ses boutons (Windows : traits fins ; macOS : pastilles).
   assert.deepEqual(JSON.parse(JSON.stringify(politique.optionsBarre('win32'))), { frame: false });
   assert.deepEqual(politique.optionsBarre('darwin', 'clair'), politique.optionsBarre('win32'));
+  // Windows : fenêtre transparente dont la page dessine les coins ; macOS arrondit déjà ses fenêtres.
+  assert.equal(politique.fenetreArrondie('win32'), true);
+  assert.equal(politique.fenetreArrondie('darwin'), false);
+  assert.equal(politique.fenetreArrondie('linux'), false);
   assert.equal(politique.fondDuTheme('sombre'), '#0b0c10');
   assert.equal(politique.fondDuTheme('clair'), '#f3f4f8');
   assert.equal(politique.fondDuTheme(undefined), '#0b0c10');
@@ -195,6 +199,7 @@ test('bureau : fenêtre sans cadre (boutons dessinés par la page), fond du thè
   assert.match(coquilleJs, /\.\.\.politique\.optionsBarre\(plateforme\)/);
   assert.match(coquilleJs, /backgroundColor: politique\.fondDuTheme\(theme\)/);
   assert.match(coquilleJs, /did-change-theme-color[\s\S]{0,120}politique\.themeDeCouleur\(couleur\)/);
+  assert.match(coquilleJs, /politique\.fenetreArrondie\(plateforme\) \? \{ transparent: true, backgroundColor: '#00000000', hasShadow: false \}/);
   assert.match(coquilleJs, /page-title-updated/);
   assert.match(coquilleJs, /politique\.langueDuTitre\(titre\)/);
   assert.match(coquilleJs, /e\.preventDefault\(\)/);

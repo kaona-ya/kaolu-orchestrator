@@ -243,6 +243,9 @@ function masquerSecrets(texte) {
   }).join('\n');
 }
 
+// Une adresse de réseau privé (100.64.0.0/10) ne masque pas toute la ligne pour le téléphone : elle est remplacée avant le filtre.
+const ADRESSE_TAILSCALE = /(?<![\d.])100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d{1,3}\.\d{1,3}(?!\d)/g;
+
 // (Audit P3-5) Ce que le téléphone n'a pas à lire, même sans secret : le dossier de l'utilisateur (remplacé par ~),
 // les e-mails, les adresses Tailscale. Motifs bornés, sans quantificateurs qui se chevauchent.
 function anonymiser(texte) {
@@ -250,7 +253,7 @@ function anonymiser(texte) {
     .replace(/(?<![A-Za-z0-9])[A-Za-z]:\\(?:Users|Documents and Settings)\\[^\\/\s"'<>|:*?]{1,100}/gi, '~')
     .replace(/(?<![A-Za-z0-9_.~-])\/(?:Users|home)\/[^/\s"'<>|:*?]{1,100}/g, '~')
     .replace(/(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]{1,63}(?:\.[A-Za-z0-9-]{1,63}){0,8}\.[A-Za-z]{2,24}(?![A-Za-z0-9-])/g, '(e-mail)')
-    .replace(/(?<![\d.])100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d{1,3}\.\d{1,3}(?!\d)/g, '100.x.x.x');
+    .replace(ADRESSE_TAILSCALE, '100.x.x.x');
 }
 
 // (Audit P3-5) Un message d'erreur pour le téléphone : sans chemin (remplacé), sans la liste des profils ou comptes
@@ -263,7 +266,7 @@ function messageMobile(message) {
     .slice(0, 300);
 }
 
-const masque = (t) => (typeof t === 'string' ? anonymiser(masquerSecrets(t)) : null);
+const masque = (t) => (typeof t === 'string' ? anonymiser(masquerSecrets(t.replace(ADRESSE_TAILSCALE, '100.x.x.x'))) : null);
 
 // Le bruit des redessins de Claude Code, illisible sur un téléphone : images du spinner et compteurs (« ✻ Grooving… »,
 // « 416 thinking with low effort », « · 7s · ↓ 985 tokens », un chiffre ou une lettre seuls), pied de page et invite vide,
@@ -309,7 +312,7 @@ function masquerSuites(brutes, masquees) {
 // Les dernières lignes lisibles d'un terminal : la fin du tampon, sans séquences d'échappement ni décor, masquée PUIS
 // filtrée (sans lignes vides, sans bruit de redessin, sans répétitions de suite), anonymisée.
 function dernieresLignes(tampon, n = LIGNES_DEFAUT) {
-  const net = suivi.nettoyer(String(tampon || '').slice(-TAMPON_LU));
+  const net = suivi.nettoyer(String(tampon || '').slice(-TAMPON_LU)).replace(ADRESSE_TAILSCALE, '100.x.x.x');
   const brutes = net.split('\n').map((l) => (l.length > LIGNE_MAX ? l.slice(0, LIGNE_MAX) : l).trimEnd());
   // Masquer tout le texte lu d'abord : un bloc de clé privée dont le début est au-dessus de la coupe, ou sur une ligne
   // qui serait retirée comme bruit, reste masqué jusqu'à sa dernière ligne (même courte).

@@ -134,4 +134,4 @@ async function construireChantiers(profils = noyau.chargerProfils(), {
   };
 }
 
-module.exports = { construireChantiers, lireStatut, etatDepot, candidatsGit, trouverGit };
+module.exports = { construireChantiers, lireStatut, etatDepot, candidatsGit, trouverGit, git };

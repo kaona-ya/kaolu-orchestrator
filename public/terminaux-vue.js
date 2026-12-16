@@ -419,24 +419,40 @@
     /[0-9a-f]{32,}/i,
     /\b(sk|pk|rk|ghp|gho|ghs|github_pat|xox[abp]|AKIA|AIza)[-_A-Za-z0-9]{8,}/,
     /\b(10\.\d{1,3}|127\.\d{1,3}|192\.168|172\.(1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}\b/,
-    /^\s*(?:export\s+)?[A-Z][A-Z0-9_]{1,80}\s*=\s*\S/,
-    /(?<![A-Za-z0-9])(?:api[_-]?key|secret|token|password|passwd|pwd|mot de passe|client[_-]?secret|access[_-]?key)[A-Za-z0-9_-]{0,40}["']?\s*[:=]\s*\S/i,
-    /(?:^|\s)--?(?:password|passwd|pass|pwd|token|secret|api-?key)(?:=|\s+)\S/i,
-    /(?<![A-Za-z0-9])(?:password|passwd|passphrase|mot de passe|token|secret)\s+(?:is|was|est|était)\s+\S/i,
-    /\bBearer\s+[A-Za-z0-9._~+/=-]{8,}/i,
-    /\bAuthorization\s*:\s*[A-Za-z][\w-]*\s+\S/i,
+    /^\s*(?:export\s{1,80})?[A-Z][A-Z0-9_]{1,80}\s{0,80}=\s{0,80}\S/,
+    // Mot-clé (guillemet de clé échappé admis, JSON imbriqué), option, phrase, Bearer, Authorization : voir bilan-session.js.
+    /(?:api[_-]?key|secret|token|password|passwd|pwd|passphrase|mot de passe|client[_-]?secret|access[_-]?key|[_-]pass)[A-Za-z0-9_-]{0,40}\\{0,8}["']?\s{0,80}[:=]\s{0,80}\S/i,
+    /(?:^|\s)--?(?:password|passwd|pass|pwd|token|secret|api-?key)(?:=|\s{1,80})\S/i,
+    /--(?:password|passwd|pass|token|secret|api-key)(?:\s{1,8}|=)\S/i,
+    /(?<![A-Za-z0-9])(?:password|passwd|passphrase|mot de passe|token|secret)\s{1,80}(?:is|was|est|était)\s{1,80}\S/i,
+    /\bBearer\s{1,80}[A-Za-z0-9._~+/=-]{8,}/i,
+    /\bauthorization\\{0,8}["']?\s{0,8}:/i,
     /\beyJ[A-Za-z0-9_-]{4,}\.eyJ[A-Za-z0-9_-]{4,}\./,
     /(?<![A-Za-z0-9])(?:glpat-[A-Za-z0-9_-]{16,}|hf_[A-Za-z0-9]{30,}|whsec_[A-Za-z0-9+/=]{16,}|npm_[A-Za-z0-9]{30,}|pypi-[A-Za-z0-9_-]{16,})/,
     /(?<![A-Za-z0-9])(?:otp|totp|2fa|mfa|pin|code de vérification|verification code)(?![A-Za-z0-9])[^\d\n]{0,12}\d{4,8}(?!\d)/i,
     /-----BEGIN [A-Z ]*PRIVATE KEY-----/,
     /\b[a-z][a-z0-9+.-]{1,20}:\/\/[^\s/:@]+:[^\s/@]+@/i,
+    // En-tête Cookie ou Set-Cookie (jetons de session).
+    /\b(?:set-)?cookie\\{0,8}["']?\s{0,8}:/i,
+    // curl -u / --user : identifiant et mot de passe sur la ligne de commande.
+    /\bcurl\b[^\n]{0,500}?\s(?:-u|--user)(?:\s{1,8}|=)?\S/i,
+    // -p <secret> : le mot de passe de mysql, mariadb, sshpass…, ou un -p suivi d'un mot qui ressemble à un secret (8 à
+    // 128 caractères, lettres et chiffres mêlés, ni / ni \ ni point) : mkdir -p, ssh -p 22 et git add -p restent lisibles.
+    /\b(?:mysql|mysqldump|mysqladmin|mariadb|mariadb-dump|sshpass)\b[^\n]{0,500}?\s-p\s?[^\s-]/i,
+    /(?:^|\s)-p\s?["']?(?=[^\s/\\.'"]{0,128}\d)(?=[^\s/\\.'"]{0,128}[A-Za-z])[^\s/\\.'"]{8,128}(?=[\s'"]|$)/,
+    // Adresse ou nom d'un réseau privé (100.64.0.0/10, *.ts.net).
+    /\b100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d{1,3}\.\d{1,3}\b/,
+    /\b[\w-]{1,63}\.ts\.net\b/i,
   ];
+  // Chemins du dossier personnel remplacés par « ~ », comme côté serveur (src/users/x.js et /api/users/42 restent tels quels).
+  const CHEMIN_PERSONNEL = /(?:\b[A-Za-z]:|(?<![\w.~-])\/mnt\/[A-Za-z]|(?<![\w.~-])\/[A-Za-z](?=\/(?:Users|home)\/)|(?<![\w.~:\\/-]))(?:\\{1,4}|\/)(?:Users|home)(?:\\{1,4}|\/)[^\\/\s"'`<>|:*?;,()[\]{}]{1,64}|(?<![A-Za-z])[A-Za-z]--Users-[^-\s\\/"'`<>|:*?;,()[\]{}]{1,64}/gi;
   const MASQUE = '(ligne masquée)';
   const ressembleAUnJeton = (l) => (l.match(/[A-Za-z0-9+/_-]{32,}={0,2}/g) || []).some((x) => /[a-z]/.test(x) && /[A-Z]/.test(x) && /\d/.test(x));
 
   function masquerSecrets(texte) {
     let dansCle = false;
-    return String(texte).split('\n').map((l) => {
+    return String(texte).split('\n').map((brute) => {
+      const l = brute.replace(CHEMIN_PERSONNEL, '~');
       if (/-----BEGIN [A-Z ]*PRIVATE KEY-----/.test(l)) dansCle = true;
       if (dansCle) {
         if (/-----END [A-Z ]*PRIVATE KEY-----/.test(l)) dansCle = false;

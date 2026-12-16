@@ -1277,6 +1277,8 @@ test('cloisonnement : 127.0.0.1, jeton et garde-fous sur chaque route d\'exécut
       '/api/preferences/theme', '/api/preferences/accent', '/api/preferences/raccourcis', '/api/preferences/largeurs',
       // Modules du cockpit (Paramètres) : mêmes contrôles.
       '/api/preferences/modules',
+      // (Bêta) Miroir de contexte (Paramètres) : réglages et « Exporter maintenant », mêmes contrôles.
+      '/api/preferences/miroir', '/api/miroir/exporter',
       // (09/12) Mises à jour (Paramètres) : vérifier, installer, redémarrer, mêmes contrôles.
       '/api/mises-a-jour/verifier', '/api/mises-a-jour/installer', '/api/mises-a-jour/redemarrer',
       // Paramètres : dépôts, comptes, modèles, dépôt de l'orchestrateur, document de coordination, mise de côté.
@@ -1298,7 +1300,7 @@ test('cloisonnement : 127.0.0.1, jeton et garde-fous sur chaque route d\'exécut
       r = await poster(s, chemin, '{}', { ...bonsEntetes(s), 'Content-Type': 'text/plain' });
       assert.equal(r.statut, 415, `${chemin} type`);
     }
-    for (const chemin of ['/api/profils', '/api/chantiers', '/api/contexte', '/api/terminaux', '/api/ordres-locaux', '/api/preferences', '/api/config', '/api/amorcage']) {
+    for (const chemin of ['/api/profils', '/api/chantiers', '/api/contexte', '/api/terminaux', '/api/ordres-locaux', '/api/preferences', '/api/config', '/api/amorcage', '/api/miroir']) {
       const r = await requete(s.port, { chemin, entetes: { Host: `127.0.0.1:${s.port}` } });
       assert.equal(r.statut, 403, `${chemin} sans jeton`);
     }
@@ -1376,7 +1378,7 @@ test('démarrage caché : raccourci wscript, script sans console, aucun processu
   // la fenêtre d'application (navigateur), la console de Claude Code et claude.exe dans cette console.
   // terminaux.js (pseudo-terminaux, taskkill) n'ouvre aucune fenêtre.
   const visiblesPermis = [/spawn\(n\.exe,/, /spawn\(terminal\.exe,/, /spawn\(claude,/];
-  for (const nom of ['serveur.js', 'chantiers.js', 'relais.js', 'noyau.js', 'terminaux.js', 'captures-locales.js', 'config.js', 'mises-a-jour.js']) {
+  for (const nom of ['serveur.js', 'chantiers.js', 'relais.js', 'noyau.js', 'terminaux.js', 'captures-locales.js', 'config.js', 'mises-a-jour.js', 'miroir-contexte.js']) {
     const texte = fs.readFileSync(path.join(__dirname, nom), 'utf8');
     // (`/…/.exec(texte)`, la méthode des expressions régulières, n'est pas child_process.exec.)
     assert.doesNotMatch(texte, /shell:\s*true|(?<![\w.])exec(Sync)?\(|\{[^}]*\bexec\b[^}]*\}\s*=\s*require\('child_process'\)|spawnSync\(|\bfork\(/, nom);
@@ -5127,4 +5129,646 @@ test('raccourcis : aucun défaut global, clic droit, section Réglages, pont nat
   assert.match(coquille, /regles\.valider\(r\.combo/, 'le processus principal revalide chaque combinaison');
   assert.match(coquille, /e\.sender !== wc/, 'seule la page de la fenêtre peut enregistrer');
   assert.doesNotMatch(js, /innerHTML/);
+});
+
+// ---------------------------------------------------------------------------
+// (Bêta) Miroir de contexte sanitisé : opt-in (inactif par défaut, sans dossier), dossier vérifié (racine, système,
+// dépôt Git, dépôt configuré, lien), liste noire, masquage renforcé, export atomique sans jamais lire le dossier miroir.
+const miroirContexte = require('./miroir-contexte');
+
+// Un dossier d'essai hors de tout dépôt (dossier temporaire du système, par son chemin réel : pas de nom court 8.3), et
+// des règles « système » vides : sur un autre PC, le dossier temporaire peut être sous %LOCALAPPDATA%.
+const dossierEssaiMiroir = (prefixe) => fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), prefixe)));
+const SYSTEME_ESSAI = Object.freeze({ dedans: [], exacts: [] });
+const DEFAUTS_MIROIR = { miroirBetaActif: false, miroirBetaDossier: '', miroirBetaIntervalleSec: 60, miroirBetaPause: false };
+
+test('miroir (Bêta) : inactif par défaut (aucun dossier, aucune minuterie), rien écrit tant que la case ET un dossier valide manquent', async () => {
+  assert.deepEqual({ ...miroirContexte.PREFS_DEFAUT }, DEFAUTS_MIROIR);
+  const dossier = dossierEssaiMiroir('cockpit-miroir-prefs-');
+  const cible = dossierEssaiMiroir('cockpit-miroir-cible-');
+  const fichier = path.join(dossier, 'miroir.json');
+  const registre = path.join(dossier, 'registre', 'miroir-registre.json');
+  let m = null;
+  try {
+    const p = miroirContexte.creerPreferencesMiroir({ fichier });
+    assert.deepEqual(p.lire(), DEFAUTS_MIROIR);
+    assert.equal(fs.existsSync(fichier), false, 'rien écrit avant un réglage');
+    m = miroirContexte.creerMiroir({
+      lirePrefs: () => p.lire(),
+      chargerProfils: () => [],
+      fichierRegistre: registre,
+      optionsValidation: { dossiersSysteme: SYSTEME_ESSAI },
+      executerGit: async () => { throw new Error('git ne doit pas tourner'); },
+    });
+    m.demarrer();
+    assert.equal(m.planifie(), false, 'aucune minuterie');
+    assert.deepEqual(m.etat(), { actif: false, dossier: '', intervalleSec: 60, pause: false, pret: false, raison: 'miroir désactivé', planifie: false, enCours: false, dernier: null });
+    await assert.rejects(m.exporter(), /inactif : miroir désactivé/);
+    // Case cochée sans dossier : inactif.
+    p.changer({ miroirBetaActif: true });
+    m.replanifier();
+    assert.equal(m.planifie(), false);
+    await assert.rejects(m.exporter(), /inactif : aucun dossier choisi/);
+    // Dossier valide sans la case : inactif aussi.
+    p.changer({ miroirBetaActif: false, miroirBetaDossier: cible });
+    m.replanifier();
+    assert.equal(m.planifie(), false);
+    await assert.rejects(m.exporter(), /miroir désactivé/);
+    assert.deepEqual(fs.readdirSync(cible), [], 'rien écrit dans le dossier miroir');
+    assert.equal(fs.existsSync(registre), false, 'aucun registre');
+    // Les deux : prêt, une minuterie ; « Pause export » la retire ; arreter() aussi.
+    p.changer({ miroirBetaActif: true });
+    m.replanifier();
+    assert.equal(m.etat().pret, true);
+    assert.equal(m.planifie(), true);
+    p.changer({ miroirBetaPause: true });
+    m.replanifier();
+    assert.equal(m.planifie(), false, 'en pause : aucune minuterie');
+    p.changer({ miroirBetaPause: false });
+    m.replanifier();
+    assert.equal(m.planifie(), true);
+    m.arreter();
+    assert.equal(m.planifie(), false);
+    assert.deepEqual(p.lire(), { ...DEFAUTS_MIROIR, miroirBetaActif: true, miroirBetaDossier: cible });
+    // Réglages hors règle : refusés, le fichier ne bouge pas.
+    const avant = fs.readFileSync(fichier, 'utf8');
+    for (const d of [{ miroirBetaIntervalleSec: 10 }, { miroirBetaIntervalleSec: 4000 }, { miroirBetaIntervalleSec: 60.5 }, { miroirBetaActif: 'oui' },
+      { miroirBetaPause: 1 }, { miroirBetaDossier: 'a\nb' }, { miroirBetaDossier: 5 }, { autre: 1 }, {}, [], null]) {
+      assert.throws(() => p.changer(d), noyau.ErreurLanceur, JSON.stringify(d));
+    }
+    assert.equal(fs.readFileSync(fichier, 'utf8'), avant);
+    // Fichier modifié à la main hors règle : les défauts, donc inactif ; un clic ne le remplace pas.
+    for (const mauvais of [JSON.stringify({ miroirBetaActif: true, miroirBetaDossier: cible, miroirBetaIntervalleSec: 5 }), JSON.stringify({ autre: 1 }), '{']) {
+      fs.writeFileSync(fichier, mauvais);
+      assert.deepEqual(p.lire(), DEFAUTS_MIROIR, mauvais);
+      assert.equal(m.etat().pret, false);
+      assert.throws(() => p.changer({ miroirBetaActif: false }), /rien n'est enregistré/);
+      assert.equal(fs.readFileSync(fichier, 'utf8'), mauvais);
+    }
+  } finally {
+    if (m) m.arreter();
+    fs.rmSync(dossier, { recursive: true, force: true });
+    fs.rmSync(cible, { recursive: true, force: true });
+  }
+  // Aucun dossier par défaut écrit en dur (aucune lettre de lecteur) dans le miroir, ses préférences et sa page.
+  for (const f of ['miroir-contexte.js', 'serveur.js', 'public/parametres-vue.js', 'public/index.html']) {
+    assert.doesNotMatch(fs.readFileSync(path.join(__dirname, f), 'utf8'), /\b[D-Z]:[\\/]/i, f);
+  }
+  assert.doesNotMatch(fs.readFileSync(path.join(__dirname, 'miroir-contexte.js'), 'utf8').replace(/^\s*\/\/.*$/gm, ''), /miroirBetaDossier: '[^']/);
+});
+
+test('miroir (Bêta) : dossier refusé (racine, système, dépôt Git, dépôt des profils, lien ou jonction, chemin mal formé)', () => {
+  const base = dossierEssaiMiroir('cockpit-miroir-refus-');
+  const v = (d, o = {}) => miroirContexte.validerDossierMiroir(d, { dossiersSysteme: SYSTEME_ESSAI, ...o });
+  try {
+    const ok = path.join(base, 'ok');
+    fs.mkdirSync(ok);
+    assert.equal(v(ok), ok, 'un dossier ordinaire : son chemin réel');
+    assert.equal(v(`  ${ok}${path.sep}`), ok, 'espaces du bord et séparateur final retirés');
+    // Racine d'un disque.
+    assert.throws(() => v(path.parse(base).root), /racine d'un disque/);
+    if (process.platform === 'win32') assert.throws(() => v('C:\\'), /racine d'un disque/);
+    // Dossiers système : règles par défaut (Windows), règle injectée, le dossier de l'utilisateur lui-même.
+    if (process.platform === 'win32') {
+      for (const d of [process.env.SystemRoot || 'C:\\Windows', process.env.ProgramFiles || 'C:\\Program Files', os.homedir()]) {
+        assert.throws(() => miroirContexte.validerDossierMiroir(d), /système|mène ailleurs/, d);
+      }
+    }
+    assert.throws(() => v(ok, { dossiersSysteme: { dedans: [base], exacts: [] } }), /dossier système/);
+    assert.throws(() => v(ok, { dossiersSysteme: { dedans: [], exacts: [ok] } }), /dossier système/);
+    const defauts = miroirContexte.dossiersSystemeParDefaut({ plateforme: 'win32', env: { SystemRoot: 'C:\\Windows', LOCALAPPDATA: 'C:\\Users\\user\\AppData\\Local' }, maison: 'C:\\Users\\user' });
+    assert.ok(defauts.dedans.includes('C:\\Windows') && defauts.dedans.includes('C:\\Users\\user\\AppData\\Local') && defauts.exacts.includes('C:\\Users\\user'));
+    // Un dépôt Git (.git dossier, ou fichier .git d'un worktree) et un sous-dossier de dépôt.
+    const depot = path.join(base, 'depot');
+    fs.mkdirSync(path.join(depot, '.git'), { recursive: true });
+    fs.mkdirSync(path.join(depot, 'sous', 'plus-bas'), { recursive: true });
+    assert.throws(() => v(depot), /ce dossier est un dépôt Git/);
+    assert.throws(() => v(path.join(depot, 'sous', 'plus-bas')), /est dans un dépôt Git/);
+    const wt = path.join(base, 'worktree');
+    fs.mkdirSync(wt);
+    fs.writeFileSync(path.join(wt, '.git'), 'gitdir: ailleurs\n');
+    assert.throws(() => v(wt), /dépôt Git/);
+    // Dans un dépôt configuré (même sans .git), ou au-dessus de l'un d'eux.
+    const profil = path.join(base, 'profil');
+    fs.mkdirSync(path.join(profil, 'docs'), { recursive: true });
+    const profils = [{ id: 'essai', dossier: profil }];
+    assert.throws(() => v(path.join(profil, 'docs'), { profils }), /dans le dépôt configuré essai/);
+    assert.throws(() => v(profil, { profils }), /dépôt configuré essai/);
+    assert.throws(() => v(base, { profils }), /contient le dépôt configuré essai/);
+    const voisin = path.join(base, 'profil-voisin');
+    fs.mkdirSync(voisin);
+    assert.equal(v(voisin, { profils }), voisin, 'un nom qui prolonge celui du dépôt n\'est pas dedans');
+    // Un lien ou une jonction qui mène ailleurs, et un dossier sous ce lien.
+    const lien = path.join(base, 'lien');
+    fs.symlinkSync(ok, lien, 'junction');
+    fs.mkdirSync(path.join(ok, 'dedans'));
+    assert.throws(() => v(lien), /mène ailleurs/);
+    assert.throws(() => v(path.join(lien, 'dedans')), /mène ailleurs/);
+    // Chemins mal formés, absents, ou qui ne sont pas un dossier.
+    for (const d of ['', '   ', 'relatif', `..${path.sep}x`, `${ok}${path.sep}..${path.sep}ok`, `${ok}\u0000`, '\\\\hote\\partage', '//hote/partage', '%USERPROFILE%\\x',
+      `${ok}|x`, `${ok}?`, 'x'.repeat(600), 5, null, undefined, {}]) {
+      assert.throws(() => v(d), noyau.ErreurLanceur, JSON.stringify(d));
+    }
+    assert.throws(() => v(path.join(base, 'absent')), /introuvable/);
+    const f = path.join(base, 'fichier.txt');
+    fs.writeFileSync(f, 'x');
+    assert.throws(() => v(f), /pas un dossier/);
+  } finally {
+    fs.rmSync(base, { recursive: true, force: true });
+  }
+});
+
+test('miroir (Bêta) : liste noire absolue (.env*, clés, identifiants, dossiers privés, binaires, hors dépôt), diff filtré', () => {
+  for (const f of ['.env', '.env.local', 'config/.env.production', '.ENV', 'cles/prive.key', 'certs/serveur.pem', 'x.p12', 'id_ed25519', '.ssh/config',
+    'home/.ssh/known_hosts', 'outils/comptes.json', 'accounts.json', 'secrets.yaml', 'service-account.json', 'docs/audits/rapport.md', 'audit-interne/x.md',
+    'private/notes.md', '.aws/config', '.docker/config.json', '.git/config',
+    // Un dossier non suivi tel que git status le cite (« ?? secrets/ ») : le dernier segment compte aussi.
+    'secrets/', 'docs/audits/', '.ssh/', '.ssh',
+    '../voisin/a.js', 'a/../../b.js', 'C:/x.js', 'C:\\x.js', '/etc/passwd', '', 'a\u0000b']) {
+    assert.equal(miroirContexte.cheminInterdit(f), true, f);
+    assert.equal(miroirContexte.fichierTexteAutorise(f), false, f);
+  }
+  for (const f of ['image.png', 'app.exe', 'polices/inter.woff2', 'archive.zip', 'sans-extension', 'base.sqlite']) assert.equal(miroirContexte.fichierTexteAutorise(f), false, f);
+  for (const f of ['src/app.js', 'README.md', 'docs/STATE.md', 'src/comptes.js', 'Cargo.toml', 'Dockerfile', '.gitignore', 'src-tauri/src/main.rs']) {
+    assert.equal(miroirContexte.fichierTexteAutorise(f), true, f);
+  }
+  // Un diff : les sections hors liste ou binaires disparaissent même si git les rendait ; une ligne secrète est masquée sans
+  // perdre son préfixe (le motif .env « NOM=valeur » est testé sans le « + »).
+  const diff = [
+    'diff --git a/src/app.js b/src/app.js', 'index 1111111..2222222 100644', '--- a/src/app.js', '+++ b/src/app.js', '@@ -1 +1,4 @@', ' const a = 1;',
+    `+const jeton = 'ghp_${'b2'.repeat(16)}';`, `+DB_PASSWORD=${'essai'}`, '+const chemin = "/c/Users/user/projet";', '-Cookie: sid=essai',
+    'diff --git a/.env b/.env', `+SECRET_ESSAI=${'ne-doit-pas-sortir'}`,
+    'diff --git a/logo.png b/logo.png', 'Binary files a/logo.png and b/logo.png differ',
+    // Un bloc de clé privée : masqué de BEGIN à END, même sa dernière ligne courte.
+    'diff --git a/cles.md b/cles.md', `+${['-----BEGIN', 'OPENSSH', 'PRIVATE', 'KEY-----'].join(' ')}`, '+b3BlbnNzaC1rZXk', '+Zm9v', `+${['-----END', 'OPENSSH', 'PRIVATE', 'KEY-----'].join(' ')}`, '+après la clé',
+  ].join('\n');
+  const propre = miroirContexte.expurgerDiff(diff, new Set(['src/app.js', 'logo.png', '.env', 'cles.md']));
+  assert.match(propre, /^diff --git a\/cles\.md b\/cles\.md\n(\+\(ligne masquée\)\n){4}\+après la clé$/m);
+  assert.doesNotMatch(propre, /PRIVATE|b3BlbnNzaC1rZXk|Zm9v/);
+  assert.match(propre, /^diff --git a\/src\/app\.js b\/src\/app\.js$/m);
+  assert.match(propre, /^ const a = 1;$/m);
+  assert.equal((propre.match(/^\+\(ligne masquée\)$/gm) || []).length, 6);
+  assert.match(propre, /^-\(ligne masquée\)$/m);
+  assert.match(propre, /^\+const chemin = "~\/projet";$/m);
+  assert.doesNotMatch(propre, /ghp_|DB_PASSWORD|ne-doit-pas-sortir|SECRET_ESSAI|\.env|logo\.png|Users\/user/);
+  // Les dossiers des profils, sous toutes leurs formes, deviennent <id>.
+  const depots = miroirContexte.masqueDepots([{ id: 'essai-api', dossier: 'D:\\Depots\\essai-api' }, { id: 'essai-api-x', dossier: 'D:\\Depots\\essai-api-x' }]);
+  assert.equal(depots('D:\\Depots\\essai-api\\src et d:/depots/essai-api-x/a et /d/Depots/essai-api et /mnt/d/Depots/essai-api et D:\\\\Depots\\\\essai-api'),
+    '<essai-api>\\src et <essai-api-x>/a et <essai-api> et <essai-api> et <essai-api>');
+  assert.equal(miroirContexte.objectifDuPrompt('Contexte.\nObjectif : tester le miroir. Puis le reste.\n'), 'tester le miroir. Puis le reste.');
+  assert.equal(miroirContexte.objectifDuPrompt('rien'), null);
+});
+
+test('miroir (Bêta) : masquage renforcé (chemins Git Bash, WSL, antislashs doublés ; Cookie, passphrase, curl -u, -p), mêmes motifs côté page, sans ReDoS', () => {
+  const { O } = vuesPage();
+  const chemins = [
+    ['/c/Users/user/projet/a.js', '~/projet/a.js'],
+    ['cd /mnt/c/Users/user/projet', 'cd ~/projet'],
+    ['"C:\\\\Users\\\\user\\\\projet"', '"~\\\\projet"'],
+    ['C:\\Users\\user\\projet', '~\\projet'],
+    ['C:/Users/user/projet', '~/projet'],
+    ['cd /Users/user/Websites', 'cd ~/Websites'],
+    ['/home/user/x', '~/x'],
+  ];
+  for (const [brut, attendu] of chemins) {
+    assert.equal(bilanSession.expurger(brut), attendu, brut);
+    assert.equal(O.masquerSecrets(brut), attendu, `page : ${brut}`);
+  }
+  const secrets = ['Cookie: session=essai', 'set-cookie: sid=x; HttpOnly', `passphrase: ${'phrase'}-essai`, `"passphrase": "${'x'}"`,
+    `curl -u ${'essai'}:${'motdepasse'} https://example.com/api`, `curl https://example.com --user=${'essai'}:x`, `mysql -u root -p ${'essai'}123`,
+    `sshpass -p ${'Essai'}2026x ssh hote`, `7z x a.7z -p${'Essai'}2026x`];
+  for (const l of secrets) {
+    assert.equal(bilanSession.expurger(l), bilanSession.MASQUE, l);
+    assert.equal(O.masquerSecrets(l), '(ligne masquée)', `page : ${l}`);
+  }
+  const lisibles = ['mkdir -p a/b/c', 'mkdir -p dossier', 'ssh -p 22 hote', 'git add -p', 'git log -p HEAD~3', 'docker run -p 8080:80 image', 'curl https://example.com/doc', 'Tests 12/12, PR #3 ouverte.',
+    // Un « users » ou « home » au milieu d'un chemin n'est pas le dossier personnel : rien n'est remplacé.
+    'modifié : src/users/model.js', 'GET /api/users/42', 'D:\\depots\\app\\users\\liste.js', 'src/home/page.tsx', 'voir ./users/a.md'];
+  for (const l of lisibles) {
+    assert.equal(bilanSession.expurger(l), l, l);
+    assert.equal(O.masquerSecrets(l), l, `page : ${l}`);
+  }
+  // ReDoS : des lignes de 300 000 caractères faites pour faire reculer les motifs passent vite, côté serveur et page.
+  const pieges = ['curl ' + ' '.repeat(3e5), 'curl -u'.repeat(4e4), ' -p'.repeat(1e5), '-p ' + 'a1'.repeat(15e4), '/Users/'.repeat(4e4),
+    'mysql ' + 'x '.repeat(15e4), 'C:' + '\\\\'.repeat(15e4), 'cookie'.repeat(5e4), '-p a1'.repeat(6e4), '/c'.repeat(15e4), 'passphrase'.repeat(3e4)];
+  for (const l of pieges) {
+    const t0 = process.hrtime.bigint();
+    bilanSession.expurger(l, 1e7);
+    O.masquerSecrets(l);
+    const ms = Number(process.hrtime.bigint() - t0) / 1e6;
+    assert.ok(ms < 1500, `${JSON.stringify(l.slice(0, 12))} : ${ms.toFixed(0)} ms`);
+  }
+});
+
+test('miroir (Bêta) : clés composées, réseau privé, options et en-têtes de secret, chemins personnels encodés, même résultat côté page', () => {
+  const { O } = vuesPage();
+  const faux = 'valeur-essai';
+  // Adresses et noms inventés, assemblés à l'exécution.
+  const ip = (b) => ['100', b, '1', '2'].join('.');
+  const hote = ['machine', 'exemple', 'ts', 'net'].join('.');
+  const secrets = [
+    // Noms de clés composés.
+    `db_password: ${faux}`, `"dbPassword": "${faux}"`, `access_token: ${faux}`, `AWS_SECRET_ACCESS_KEY: ${faux}`, `smtp_pass: ${faux}`,
+    // Réseau privé.
+    `ping ${ip('64')}`, `ping ${ip('100')}`, `ping ${ip('127')}`, `ssh ${hote}`, `https://${hote.toUpperCase()}/x`,
+    // Options et en-têtes.
+    `outil --password ${faux}`, `outil --token ${faux}`, `outil --api-key=${faux}`, `outil -p "${'Valeur'}123"`, `outil -p '${'Valeur'}123'`,
+    `Authorization: Basic ${Buffer.from('essai:x').toString('base64')}`, `"Authorization": "Basic ${faux}"`,
+  ];
+  for (const l of secrets) {
+    assert.equal(bilanSession.expurger(l), bilanSession.MASQUE, l);
+    assert.equal(O.masquerSecrets(l), '(ligne masquée)', `page : ${l}`);
+  }
+  const lisibles = [`ping ${ip('63')}`, `ping ${ip('128')}`, 'voir exemple.ts et net.js', 'npm test --pass-with-no-tests', 'un mot de passe oublié', 'mkdir -p "dossier"'];
+  for (const l of lisibles) {
+    assert.equal(bilanSession.expurger(l), l, l);
+    assert.equal(O.masquerSecrets(l), l, `page : ${l}`);
+  }
+  const chemins = [
+    [['C:', 'Users', 'exemple', 'proj'].join('\\'.repeat(4)), ['~', 'proj'].join('\\'.repeat(4))],
+    ['projects/C--Users-exemple-proj/a.jsonl', 'projects/~-proj/a.jsonl'],
+    ['c--users-exemple', '~'],
+  ];
+  for (const [brut, attendu] of chemins) {
+    assert.equal(bilanSession.expurger(brut), attendu, brut);
+    assert.equal(O.masquerSecrets(brut), attendu, `page : ${brut}`);
+  }
+  const pieges = ['a-'.repeat(15e4), '100.'.repeat(8e4), '--token '.repeat(4e4), 'password'.repeat(4e4), '_pass '.repeat(5e4),
+    'token' + ' '.repeat(3e5), 'authorization '.repeat(2e4), 'C--Users-'.repeat(3e4), 'C:' + '\\\\Users'.repeat(3e4), '-p "'.repeat(8e4)];
+  for (const l of pieges) {
+    const t0 = process.hrtime.bigint();
+    bilanSession.expurger(l, 1e7);
+    O.masquerSecrets(l);
+    const ms = Number(process.hrtime.bigint() - t0) / 1e6;
+    assert.ok(ms < 1500, `${JSON.stringify(l.slice(0, 12))} : ${ms.toFixed(0)} ms`);
+  }
+});
+
+test('miroir (Bêta) : dossier refusé sous les configurations de Claude Code du dossier personnel', () => {
+  const base = dossierEssaiMiroir('cockpit-miroir-claude-');
+  const v = (d) => miroirContexte.validerDossierMiroir(d, { dossiersSysteme: SYSTEME_ESSAI, maison: base });
+  try {
+    for (const rel of [['.claude'], ['.claude-second'], ['.claude-second', 'memory'], ['.Claude-Essai', 'sous']]) {
+      const d = path.join(base, ...rel);
+      fs.mkdirSync(d, { recursive: true });
+      assert.throws(() => v(d), /système ou de l'application/, rel.join('/'));
+    }
+    for (const rel of [['claude-notes'], ['notes', '.claude-x']]) {
+      const d = path.join(base, ...rel);
+      fs.mkdirSync(d, { recursive: true });
+      assert.equal(v(d), d, rel.join('/'));
+    }
+  } finally {
+    fs.rmSync(base, { recursive: true, force: true });
+  }
+});
+
+test('miroir (Bêta) : export atomique de ses seuls fichiers, sans jamais lire le dossier miroir ; reçus, état global et diffs expurgés et plafonnés', async () => {
+  const base = dossierEssaiMiroir('cockpit-miroir-export-');
+  const cible = path.join(base, 'miroir');
+  const depot = path.join(base, 'depot-essai');
+  fs.mkdirSync(cible);
+  fs.mkdirSync(depot);
+  const g = (...a) => {
+    const r = spawnSync('git', ['-C', depot, '-c', 'user.name=Essai', '-c', 'user.email=essai@example.com', '-c', 'commit.gpgsign=false', '-c', 'core.autocrlf=false', ...a], { windowsHide: true, encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stderr);
+    return r.stdout;
+  };
+  // Lectures, listes et surveillances interdites dans le dossier miroir : espionnées le temps de l'export.
+  const lectures = [];
+  const sousDossierCible = (p) => {
+    const a = path.resolve(p).toLowerCase();
+    const c = path.resolve(cible).toLowerCase();
+    return a === c || a.startsWith(c + path.sep);
+  };
+  const dansCible = (p) => (typeof p === 'string' || Buffer.isBuffer(p)) && sousDossierCible(String(p));
+  const espions = ['readFileSync', 'readFile', 'readdirSync', 'readdir', 'opendirSync', 'opendir', 'watch', 'watchFile', 'createReadStream', 'existsSync'];
+  const originaux = {};
+  const poser = () => {
+    for (const nom of espions) {
+      originaux[nom] = fs[nom];
+      fs[nom] = function espion(...args) {
+        if (dansCible(args[0])) lectures.push(`${nom} ${args[0]}`);
+        return originaux[nom].apply(this, args);
+      };
+    }
+    originaux.openSync = fs.openSync;
+    fs.openSync = function espion(p, drapeaux, ...reste) {
+      if (dansCible(p) && (drapeaux === undefined || /r/.test(String(drapeaux)))) lectures.push(`openSync ${p}`);
+      return originaux.openSync.call(this, p, drapeaux, ...reste);
+    };
+    originaux.promesseLire = fs.promises.readFile;
+    fs.promises.readFile = function espion(p, ...reste) {
+      if (dansCible(p)) lectures.push(`promises.readFile ${p}`);
+      return originaux.promesseLire.call(this, p, ...reste);
+    };
+  };
+  const retirer = () => {
+    for (const nom of Object.keys(originaux)) if (nom !== 'promesseLire') fs[nom] = originaux[nom];
+    fs.promises.readFile = originaux.promesseLire;
+  };
+  let m = null;
+  try {
+    g('init', '-q', '-b', 'main');
+    fs.writeFileSync(path.join(depot, 'app.js'), 'const a = 1;\n');
+    fs.writeFileSync(path.join(depot, 'gros.txt'), 'debut\n');
+    fs.writeFileSync(path.join(depot, '.env'), 'A=1\n');
+    fs.writeFileSync(path.join(depot, 'logo.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 1, 2, 3]));
+    g('add', '-A');
+    g('commit', '-q', '-m', 'Premier commit');
+    fs.writeFileSync(path.join(depot, 'app.js'), `const a = 2;\nconst jeton = 'ghp_${'c3'.repeat(16)}';\nconst chemin = '/c/Users/user/projet';\n`);
+    fs.writeFileSync(path.join(depot, 'gros.txt'), Array.from({ length: 20000 }, (_, i) => `ligne ${i} du gros fichier`).join('\n'));
+    fs.writeFileSync(path.join(depot, '.env'), `SECRET_ESSAI=${'ne-doit-pas-sortir'}\n`);
+    fs.writeFileSync(path.join(depot, 'logo.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47, 9, 9, 9, 9, 0]));
+    fs.writeFileSync(path.join(depot, 'nouveau.md'), 'note\n');
+    // Fichiers tiers déjà là, dont un au nom d'un reçu du miroir : jamais écrasés, jamais supprimés.
+    fs.mkdirSync(path.join(cible, 'sessions'));
+    const tiers = path.join(cible, 'sessions', 'aaaaaaaaaaaaaaaa.md');
+    fs.writeFileSync(tiers, 'à moi\n');
+    fs.writeFileSync(path.join(cible, 'notes-perso.txt'), 'à moi aussi\n');
+    const profils = [{ id: 'essai', label: 'Essai', dossier: depot }];
+    const session = (id, champs) => ({ id, profil: 'essai', label: 'Essai', modele: 'opus', effort: 'high', compte: 'principal', worktree: false, debut: Date.UTC(2026, 11, 16, 9), fin: null, code: null, attente: null, depot: null, ...champs });
+    const vues = [
+      session('aaaaaaaaaaaaaaaa', { titre: 'Chantier actif', statut: 'en-cours', etapeNom: 'Analyse' }),
+      session('bbbbbbbbbbbbbbbb', { titre: 'Chantier en attente', statut: 'attente', attente: { type: 'question', texte: 'Je supprime note.txt ?' }, depot: { branche: 'main', pr: 3 } }),
+      session('cccccccccccccccc', { titre: 'Chantier en erreur', statut: 'erreur', fin: Date.UTC(2026, 11, 16, 10), code: 1 }),
+    ];
+    const tampons = {
+      bbbbbbbbbbbbbbbb: `\x1b[32mÉtape 1\x1b[0m\r\nAuthorization: Bearer ${'abcdefgh'}123\r\ncd /c/Users/user/x\r\n${'ligne de bruit\r\n'.repeat(500)}Fin propre.\r\n`,
+    };
+    const prefs = { miroirBetaActif: true, miroirBetaDossier: cible, miroirBetaIntervalleSec: 60, miroirBetaPause: true };
+    const registre = path.join(base, 'donnees', 'miroir-registre.json');
+    m = miroirContexte.creerMiroir({
+      lirePrefs: () => prefs,
+      chargerProfils: () => profils,
+      sessions: () => vues,
+      tampon: (id) => { if (!tampons[id]) throw new Error('terminal inconnu'); return tampons[id]; },
+      sessionsActives: () => [],
+      objectifDe: (id) => (id === 'bbbbbbbbbbbbbbbb' ? 'Tester le miroir de contexte' : null),
+      lireEtat: () => ETAT_PIEGE,
+      fichierRegistre: registre,
+      optionsValidation: { dossiersSysteme: SYSTEME_ESSAI },
+    });
+    m.demarrer();
+    assert.equal(m.planifie(), false, 'en pause : aucune minuterie, « Exporter maintenant » seulement');
+    poser();
+    let r1;
+    try {
+      r1 = await m.exporter();
+    } finally {
+      retirer();
+    }
+    assert.deepEqual(lectures, [], 'aucune lecture, liste ni surveillance du dossier miroir');
+    assert.deepEqual([...r1.fichiers].sort(), ['.kaona-miroir.json', 'diffs/essai.diff', 'etat-global.md', 'sessions/bbbbbbbbbbbbbbbb.md', 'sessions/cccccccccccccccc.md']);
+    assert.deepEqual(r1.ignores, [{ fichier: 'sessions/aaaaaaaaaaaaaaaa.md', raison: 'fichier tiers déjà présent : jamais écrasé' }]);
+    assert.equal(r1.erreur, null);
+    assert.equal(fs.readFileSync(tiers, 'utf8'), 'à moi\n');
+    assert.equal(fs.readFileSync(path.join(cible, 'notes-perso.txt'), 'utf8'), 'à moi aussi\n');
+    const tout = fs.readdirSync(cible, { recursive: true }).map((f) => f.split(path.sep).join('/')).sort();
+    assert.deepEqual(tout, ['.kaona-miroir.json', 'diffs', 'diffs/essai.diff', 'etat-global.md', 'notes-perso.txt', 'sessions', 'sessions/aaaaaaaaaaaaaaaa.md', 'sessions/bbbbbbbbbbbbbbbb.md', 'sessions/cccccccccccccccc.md'], 'aucun temporaire laissé');
+    // Le registre (ce que le miroir a écrit) vit hors du dossier miroir, sans le fichier tiers.
+    const reg = JSON.parse(fs.readFileSync(registre, 'utf8'));
+    const entree = Object.values(reg.dossiers)[0];
+    assert.ok(entree.fichiers.includes('etat-global.md') && !entree.fichiers.includes('sessions/aaaaaaaaaaaaaaaa.md'));
+    assert.equal(JSON.parse(fs.readFileSync(path.join(cible, '.kaona-miroir.json'), 'utf8')).sensUnique, true);
+    const lire = (rel) => fs.readFileSync(path.join(cible, ...rel.split('/')), 'utf8');
+    // État global : sessions par groupe, dépôts (branche, statut court, commits, modification hors cockpit), document filtré.
+    const etat = lire('etat-global.md');
+    assert.match(etat, /## Sessions en attente de réponse \(1\)\n\n- Chantier en attente \(bbbbbbbbbbbbbbbb\) : statut attente · profil essai · opus\/high · branche main · PR #3/);
+    assert.match(etat, /## Sessions actives \(1\)\n\n- Chantier actif \(aaaaaaaaaaaaaaaa\)/);
+    assert.match(etat, /## Sessions terminées \(1\)\n\n- Chantier en erreur \(cccccccccccccccc\)/);
+    assert.match(etat, /Modifications hors session du cockpit \(autre agent ou édition à la main\) : essai\./);
+    assert.match(etat, /- Branche : main/);
+    assert.match(etat, /^ M app\.js$/m);
+    assert.match(etat, /^\?\? nouveau\.md$/m);
+    assert.match(etat, /\(1 fichier sur la liste noire, non cité\)/);
+    assert.match(etat, /^- [0-9a-f]{7,12} \d{4}-\d\d-\d\d Premier commit$/m);
+    assert.match(etat, /## Extrait filtré du document de coordination\n\n# Tableau d'état/);
+    assert.doesNotMatch(etat, /\.env|audit|jeton|transcri|anodine|9f86d081|192\.168/i);
+    assert.ok(Buffer.byteLength(etat) <= miroirContexte.ETAT_GLOBAL_MAX);
+    // Reçu structuré : objectif, statut, fichiers modifiés, blocage, fin de sortie filtrée (sans couleurs, ni secret, ni chemin).
+    const recu = lire('sessions/bbbbbbbbbbbbbbbb.md');
+    assert.match(recu, /^# Session Chantier en attente\n/);
+    assert.match(recu, /## Objectif\n\nTester le miroir de contexte\n/);
+    assert.match(recu, /- Statut : en attente de réponse \(attente\)/);
+    assert.match(recu, /## Fichiers modifiés\n\n```\n M app\.js\n/);
+    assert.match(recu, /## Dernier blocage ou erreur\n\nattend une réponse : Je supprime note\.txt \?/);
+    assert.match(recu, /Fin propre\.\n```/);
+    assert.doesNotMatch(recu, /\x1b|Bearer|abcdefgh123|Users\/user|\.env|Étape 1/);
+    assert.ok((recu.match(/ligne de bruit/g) || []).length <= 40, 'fin de sortie : 40 lignes au plus');
+    assert.ok(Buffer.byteLength(recu) <= miroirContexte.SESSION_MAX);
+    assert.match(lire('sessions/cccccccccccccccc.md'), /## Dernier blocage ou erreur\n\nfin en erreur \(code 1\)/);
+    // Diff : fichiers texte autorisés seulement, lignes secrètes masquées, plafonné.
+    const diff = lire('diffs/essai.diff');
+    assert.match(diff, /^# 2 fichiers texte cités, 2 écartés \(liste noire, binaire ou plafond\)$/m);
+    assert.match(diff, /^diff --git a\/app\.js b\/app\.js$/m);
+    assert.match(diff, /^\+const a = 2;$/m);
+    assert.match(diff, /^\+\(ligne masquée\)$/m);
+    assert.match(diff, /^\+const chemin = '~\/projet';$/m);
+    assert.doesNotMatch(diff, /ghp_|ne-doit-pas-sortir|SECRET_ESSAI|logo\.png|\.env|Users\/user/);
+    assert.ok(Buffer.byteLength(diff) <= miroirContexte.DIFF_MAX, `${Buffer.byteLength(diff)} octets`);
+    assert.match(diff, /\(… coupé : plafond du miroir\)\n$/);
+    // Deuxième export : ses fichiers sont réécrits (connus du registre), le fichier tiers reste intact.
+    vues[1].attente = { type: 'fini', texte: 'fini' };
+    poser();
+    let r2;
+    try {
+      r2 = await m.exporter();
+    } finally {
+      retirer();
+    }
+    assert.deepEqual(lectures, []);
+    assert.ok(r2.fichiers.includes('etat-global.md') && r2.fichiers.includes('.kaona-miroir.json'));
+    assert.match(lire('etat-global.md'), /## Sessions en attente de réponse \(0\)/);
+    assert.equal(fs.readFileSync(tiers, 'utf8'), 'à moi\n');
+    assert.equal(m.etat().dernier.fichiers.length, r2.fichiers.length);
+    // Un dossier déjà marqué par un autre outil : tout est refusé, rien n'est écrit.
+    const autre = path.join(base, 'autre');
+    fs.mkdirSync(autre);
+    fs.writeFileSync(path.join(autre, '.kaona-miroir.json'), 'tiers');
+    prefs.miroirBetaDossier = autre;
+    await assert.rejects(m.exporter(), /\.kaona-miroir\.json : fichier tiers déjà présent/);
+    assert.deepEqual(fs.readdirSync(autre), ['.kaona-miroir.json']);
+    assert.equal(fs.readFileSync(path.join(autre, '.kaona-miroir.json'), 'utf8'), 'tiers');
+    assert.match(m.etat().dernier.erreur, /fichier tiers/);
+    // Un sous-dossier remplacé par une jonction : rien n'est écrit au travers.
+    const ailleurs = path.join(base, 'ailleurs');
+    fs.mkdirSync(ailleurs);
+    fs.rmSync(path.join(cible, 'diffs'), { recursive: true });
+    fs.symlinkSync(ailleurs, path.join(cible, 'diffs'), 'junction');
+    prefs.miroirBetaDossier = cible;
+    await assert.rejects(m.exporter(), /diffs : pas un vrai dossier/);
+    assert.deepEqual(fs.readdirSync(ailleurs), []);
+  } finally {
+    if (m) m.arreter();
+    fs.rmSync(base, { recursive: true, force: true });
+  }
+});
+
+test('miroir (Bêta) : routes du serveur (inactif par défaut, dossier vérifié avant d\'être gardé, Exporter maintenant), Paramètres en FR et EN', async () => {
+  const base = dossierEssaiMiroir('cockpit-miroir-routes-');
+  const depotGit = path.join(base, 'depot-git');
+  fs.mkdirSync(path.join(depotGit, '.git'), { recursive: true });
+  // Réglages et registre : à côté du config.json d'essai, qui ne doit pas changer.
+  const dossierDonnees = process.env.KAONA_ORCHESTRATOR_DATA_DIR;
+  const configAvant = fs.readFileSync(path.join(dossierDonnees, 'config.json'), 'utf8');
+  const s = await demarrer({
+    essai: true, ouvrirNavigateur: false, journal: () => {},
+    optionsMiroir: { fichierRegistre: path.join(base, 'registre.json'), optionsValidation: { dossiersSysteme: SYSTEME_ESSAI }, executerGit: async () => null },
+  });
+  try {
+    const entetes = { Host: `127.0.0.1:${s.port}`, 'X-Lanceur-Jeton': s.jeton };
+    const etat = async () => JSON.parse((await requete(s.port, { chemin: '/api/miroir', entetes })).texte);
+    let e = await etat();
+    assert.deepEqual({ actif: e.actif, dossier: e.dossier, intervalleSec: e.intervalleSec, pause: e.pause, pret: e.pret, planifie: e.planifie, dernier: e.dernier },
+      { actif: false, dossier: '', intervalleSec: 60, pause: false, pret: false, planifie: false, dernier: null });
+    let r = await poster(s, '/api/miroir/exporter', {});
+    assert.equal(r.statut, 409);
+    assert.match(JSON.parse(r.texte).erreur, /inactif/);
+    r = await poster(s, '/api/miroir/exporter', { force: true });
+    assert.equal(r.statut, 400);
+    // Dossiers refusés : rien n'est gardé.
+    for (const [dossier, motif] of [[path.parse(base).root, /racine/], [depotGit, /dépôt/], [path.join(base, 'absent'), /introuvable/]]) {
+      r = await poster(s, '/api/preferences/miroir', { miroirBetaDossier: dossier });
+      assert.equal(r.statut, 400, dossier);
+      assert.match(JSON.parse(r.texte).erreur, motif);
+    }
+    r = await poster(s, '/api/preferences/miroir', { miroirBetaDossier: base, inconnu: 1 });
+    assert.equal(r.statut, 400);
+    assert.equal((await etat()).dossier, '');
+    // Un dossier valide : gardé, mais rien ne tourne avant la case.
+    const cible = path.join(base, 'miroir');
+    fs.mkdirSync(cible);
+    r = await poster(s, '/api/preferences/miroir', { miroirBetaDossier: cible, miroirBetaIntervalleSec: 120 });
+    assert.equal(r.statut, 200, r.texte);
+    e = JSON.parse(r.texte);
+    assert.equal(e.dossier, cible);
+    assert.equal(e.pret, false);
+    assert.equal(e.planifie, false);
+    assert.deepEqual(fs.readdirSync(cible), []);
+    r = await poster(s, '/api/preferences/miroir', { miroirBetaActif: true });
+    e = JSON.parse(r.texte);
+    assert.equal(e.pret, true);
+    assert.equal(e.planifie, true);
+    r = await poster(s, '/api/preferences/miroir', { miroirBetaPause: true });
+    assert.equal(JSON.parse(r.texte).planifie, false);
+    r = await poster(s, '/api/miroir/exporter', {});
+    assert.equal(r.statut, 200, r.texte);
+    e = JSON.parse(r.texte);
+    assert.ok(e.dernier.fichiers.includes('etat-global.md') && e.dernier.fichiers.includes('.kaona-miroir.json'));
+    assert.equal(typeof e.dernier.quand, 'number');
+    // Le dossier retiré ("") : inactif de nouveau.
+    r = await poster(s, '/api/preferences/miroir', { miroirBetaDossier: '' });
+    assert.equal(JSON.parse(r.texte).pret, false);
+  } finally {
+    s.miroir.arreter();
+    s.serveur.close();
+    fs.rmSync(base, { recursive: true, force: true });
+    assert.equal(fs.readFileSync(path.join(dossierDonnees, 'config.json'), 'utf8'), configAvant, 'config.json inchangé');
+    fs.rmSync(path.join(dossierDonnees, 'miroir.json'), { force: true });
+  }
+  // Paramètres : une section Bêta, case décochée et aucun dossier par défaut ; Exporter maintenant, Pause export, indicateur.
+  const html = fs.readFileSync(path.join(__dirname, 'public', 'index.html'), 'utf8');
+  const section = (html.match(/<section class="parametres-section" id="parametres-miroir">[\s\S]*?<\/section>/) || [''])[0];
+  assert.ok(section, 'section du miroir dans Paramètres');
+  assert.match(section, /<input type="checkbox" id="miroir-actif">/);
+  assert.match(section, /<input type="checkbox" id="miroir-pause">/);
+  assert.doesNotMatch(section, /\bchecked\b|id="miroir-dossier"[^>]*\bvalue=/, 'ni case cochée, ni dossier par défaut');
+  for (const id of ['miroir-dossier', 'miroir-intervalle', 'miroir-enregistrer', 'miroir-exporter', 'miroir-etat', 'miroir-fichiers']) assert.match(section, new RegExp(`id="${id}"`), id);
+  const app = fs.readFileSync(path.join(__dirname, 'public', 'parametres-vue.js'), 'utf8');
+  assert.match(app, /KaonaApi\('\/api\/miroir\/exporter', \{\}\)/);
+  assert.match(app, /KaonaApi\('\/api\/preferences\/miroir', corps\)/);
+  assert.match(app, /\$\('miroir-etat'\)\.textContent = etat;/, 'texte de l\'indicateur par textContent');
+  const { L } = chargerLangue('en');
+  const EN = L.dictionnaire();
+  for (const [fr, en] of [['Exporter maintenant', 'Export now'], ['Pause export', 'Pause export'], ['Bêta', 'Beta'], ['Miroir de contexte sanitisé', 'Sanitised context mirror'],
+    ['Dernier instantané : {heure}, {n} {n|fichier écrit|fichiers écrits}.', 'Last snapshot: {heure}, {n} {n|file written|files written}.']]) {
+    assert.equal(EN[fr], en, fr);
+  }
+});
+
+test('miroir (Bêta) : registre plafonné sans jamais oublier le marqueur, diff périmé remplacé quand le dépôt redevient propre', async () => {
+  const base = dossierEssaiMiroir('cockpit-miroir-registre-');
+  const cible = path.join(base, 'miroir');
+  const depot = path.join(base, 'depot');
+  fs.mkdirSync(cible);
+  fs.mkdirSync(path.join(depot, '.git'), { recursive: true });
+  // Un faux git : le dépôt d'essai a une modification, puis plus aucune.
+  const etatGit = { statut: ' M a.js\0', num: '1\t0\ta.js\0' };
+  const executerGit = async (dossier, args) => {
+    if (args[0] === 'status') return etatGit.statut;
+    if (args[0] === 'log') return '';
+    if (args.includes('--numstat')) return etatGit.num;
+    return 'diff --git a/a.js b/a.js\n--- a/a.js\n+++ b/a.js\n@@ -1 +1 @@\n+const b = 2;\n';
+  };
+  const session = (c) => ({ id: c.repeat(16), profil: 'essai', label: 'Essai', titre: `Chantier ${c}`, modele: 'opus', effort: 'high', compte: 'principal', worktree: false, statut: 'en-cours', debut: 1, fin: null, code: null, attente: null, depot: null });
+  let vues = ['1', '2', '3'].map(session);
+  const registre = path.join(base, 'registre.json');
+  const lireDiff = () => fs.readFileSync(path.join(cible, 'diffs', 'essai.diff'), 'utf8');
+  const connus = () => Object.values(JSON.parse(fs.readFileSync(registre, 'utf8')).dossiers)[0].fichiers;
+  const m = miroirContexte.creerMiroir({
+    lirePrefs: () => ({ ...DEFAUTS_MIROIR, miroirBetaActif: true, miroirBetaDossier: cible, miroirBetaPause: true }),
+    chargerProfils: () => [{ id: 'essai', label: 'Essai', dossier: depot }],
+    sessions: () => vues,
+    executerGit,
+    fichierRegistre: registre,
+    optionsValidation: { dossiersSysteme: SYSTEME_ESSAI },
+    recusMax: 2,
+  });
+  try {
+    const r1 = await m.exporter();
+    assert.ok(r1.fichiers.includes('diffs/essai.diff'));
+    assert.match(lireDiff(), /^\+const b = 2;$/m);
+    assert.deepEqual(connus().filter((f) => f.startsWith('sessions/')), ['sessions/2222222222222222.md', 'sessions/3333333333333333.md'], 'les reçus les plus récents');
+    assert.ok(['.kaona-miroir.json', 'etat-global.md', 'diffs/essai.diff'].every((f) => connus().includes(f)), 'les fichiers fixes restent connus');
+    // D'autres sessions et un dépôt redevenu propre : le marqueur reste connu (l'export passe), le diff devient une note.
+    vues = ['4', '5', '6'].map(session);
+    etatGit.statut = '';
+    etatGit.num = '';
+    const r2 = await m.exporter();
+    assert.equal(r2.erreur, null);
+    assert.ok(r2.fichiers.includes('.kaona-miroir.json') && r2.fichiers.includes('diffs/essai.diff'));
+    assert.match(lireDiff(), /^# Diff de <essai> : aucune modification de texte citée au \d{4}-/);
+    assert.doesNotMatch(lireDiff(), /const b = 2/);
+    assert.deepEqual(connus().filter((f) => f.startsWith('sessions/')), ['sessions/5555555555555555.md', 'sessions/6666666666666666.md']);
+    // Registre perdu : le marqueur du dossier devient inconnu, l'export est refusé et dit comment s'en sortir.
+    fs.rmSync(registre);
+    await assert.rejects(m.exporter(), /registre du cockpit perdu : choisis un autre dossier, ou retire ce fichier/);
+  } finally {
+    m.arreter();
+    fs.rmSync(base, { recursive: true, force: true });
+  }
+});
+
+test('miroir (Bêta) : clés sensibles aux guillemets échappés (JSON imbriqué), serveur et page, sans ReDoS', () => {
+  const { O } = vuesPage();
+  const cles = ['password', 'api_key', 'access_token', 'client_secret', 'db_password', 'accessToken', 'passphrase', 'authorization', 'cookie'];
+  for (const cle of cles) {
+    // Une, deux et trois couches de JSON : \"password\": \"x\", puis davantage d'antislashs.
+    let ligne = JSON.stringify({ [cle]: 'x' });
+    for (let couche = 0; couche < 3; couche++) {
+      ligne = JSON.stringify(ligne);
+      assert.equal(bilanSession.expurger(ligne), bilanSession.MASQUE, ligne);
+      assert.equal(O.masquerSecrets(ligne), '(ligne masquée)', `page : ${ligne}`);
+    }
+  }
+  assert.equal(bilanSession.expurger('{\\"password\\": \\"x\\"}'), bilanSession.MASQUE);
+  assert.equal(bilanSession.expurger('{\\"api_key\\":\\"x\\"}'), bilanSession.MASQUE);
+  for (const l of [JSON.stringify(JSON.stringify({ user: 'x', count: 3 })), 'le mot \\"password\\" seul', '{\\"cookies_acceptes\\" \\"non\\"}']) {
+    assert.equal(bilanSession.expurger(l), l, l);
+    assert.equal(O.masquerSecrets(l), l, `page : ${l}`);
+  }
+  // Dans un diff du miroir, préfixe gardé ; une ligne coupée avant la fin d'un secret est masquée en entier.
+  const coupee = `+${'a '.repeat(480)}https://${'u'}:${'motdepasse'.repeat(12)}@example.com/x`;
+  const diff = ['diff --git a/a.js b/a.js', '+const corps = "{\\"password\\": \\"x\\"}";', coupee].join('\n');
+  assert.equal(miroirContexte.expurgerDiff(diff, new Set(['a.js'])), ['diff --git a/a.js b/a.js', '+(ligne masquée)', '+(ligne masquée)'].join('\n'));
+  const pieges = ['password' + '\\'.repeat(1e5), 'password\\\\'.repeat(12e3), ('token' + '\\'.repeat(8) + ' '.repeat(80)).repeat(1100),
+    'cookie\\"'.repeat(12e3), 'authorization' + '\\'.repeat(1e5), 'api_key\\\\\\"'.repeat(8e3), 'secret' + ' '.repeat(1e5), 'Bearer' + ' '.repeat(1e5)];
+  for (const l of pieges) {
+    const t0 = process.hrtime.bigint();
+    bilanSession.expurger(l, 1e7);
+    O.masquerSecrets(l);
+    const ms = Number(process.hrtime.bigint() - t0) / 1e6;
+    assert.ok(ms < 1500, `${JSON.stringify(l.slice(0, 16))} : ${ms.toFixed(0)} ms`);
+  }
 });

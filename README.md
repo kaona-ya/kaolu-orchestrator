@@ -188,6 +188,7 @@ Rules, all checked by the server and again by the relay:
 That folder holds the following, and **nothing from it is ever inside the Git repository**:
 
 - `config.json` (repositories, accounts, language, address, modules);
+- the settings and file list of the context mirror, if you use it (`miroir.json`, `miroir-registre.json`);
 - personal orders (`ordres.json`);
 - pasted screenshots (`captures/`);
 - one-time task files and logs (`taches/`, with `lanceur.log`, `bureau.log` and `mise-a-jour.log`);
@@ -218,6 +219,10 @@ If `config.json` becomes invalid, Settings says why and refuses to overwrite it.
   - A second session in a repository that already has one requires a worktree.
 - **What leaves the machine.** Summaries copied for the web orchestrator go through a secret filter (tokens, keys,
   passwords, private addresses).
+- **Context mirror (Beta, off by default).** *Settings → Sanitised context mirror* writes a snapshot of the sessions and
+  configured repositories (status, recent commits, diffs of text files, end of terminal output, coordination document if
+  its module is on) into a local folder you choose, and never reads that folder back. The same secret filter applies; it
+  cannot catch everything, so check the folder before sharing or syncing it.
 - **What the repository contains.** No telemetry. The only outside page is the web orchestrator, which you open
   yourself. The only network call of its own is *Settings → Updates*, on your click: `git fetch` / `git pull
   --ff-only` towards the `origin` remote, run by the local server (never by the window).
@@ -371,7 +376,7 @@ Le dossier de données :
 - Windows : `%LOCALAPPDATA%\KaonaOrchestrator\`
 - Mac : `~/Library/Application Support/KaonaOrchestrator/`
 
-Il contient `config.json`, les ordres perso, les captures, les tâches, les journaux et, si tu en crées, les fichiers
+Il contient `config.json`, les réglages du miroir de contexte (Bêta, éteint par défaut), les ordres perso, les captures, les tâches, les journaux et, si tu en crées, les fichiers
 de clé des comptes par clé API (`cles/<id>.txt`). Il est protégé (ACL sous
 Windows, `0700` sur Mac) et n'est jamais dans le dépôt Git.
 

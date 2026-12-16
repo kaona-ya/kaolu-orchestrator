@@ -48,6 +48,7 @@ const ordresLocaux = require('./ordres-locaux');
 const configModule = require('./config');
 const capturesLocales = require('./captures-locales');
 const bilanSession = require('./bilan-session');
+const miroirContexte = require('./miroir-contexte');
 const misesAJourModule = require('./mises-a-jour');
 const relance = require('./relance');
 const accesMobileModule = require('./acces-mobile');
@@ -134,6 +135,7 @@ const ROUTES_POST = [
   '/api/preferences/gemini', '/api/captures/ajouter', '/api/captures/supprimer',
   '/api/orchestrateur-claude/apercu', '/api/orchestrateur-claude/lancer', '/api/orchestrateur-claude/lot',
   '/api/preferences/langue', '/api/preferences/theme', '/api/preferences/accent', '/api/preferences/raccourcis', '/api/preferences/largeurs', '/api/preferences/modules',
+  '/api/preferences/miroir', '/api/miroir/exporter',
   '/api/mises-a-jour/verifier', '/api/mises-a-jour/installer', '/api/mises-a-jour/redemarrer',
   ...Object.keys(ROUTES_CONFIG),
   // (09/12) Accès mobile (Paramètres) : interrupteur, droits du téléphone, code d'appairage, révocation. Jamais sur le
@@ -142,6 +144,9 @@ const ROUTES_POST = [
 ];
 // Orchestrateur Claude (lecture seule) : les images collées dans son panneau (8 au plus) et les sessions lancées depuis ce
 // cockpit, gardées en mémoire pour relire leur réponse (jamais écrites sur le disque).
+// (Bêta) Miroir de contexte : objectifs des sessions gardés en mémoire (la phrase « Objectif : … » du prompt), jamais
+// écrits ailleurs que dans le miroir, et seulement s'il est actif.
+const OBJECTIFS_MAX = 64;
 const ORCH_IMAGES_MAX = 8;
 const ORCH_MEMOIRE_MAX = 20;
 const CLES_ORCHESTRATEUR = ['cible', 'compte', 'modele', 'effort', 'demande', 'captures'];
@@ -360,6 +365,9 @@ function demarrer({
   // Accès mobile : pour les tests seulement (jamais depuis une requête) : interfaces réseau, adresse et port d'écoute,
   // contrôle de l'appelant (voir acces-mobile.creerAccesMobile).
   accesMobile: optionsMobile = {},
+  // (Bêta) Miroir de contexte : registre, validation du dossier et git, pour les tests seulement (jamais depuis une
+  // requête). Les réglages et le registre sont à côté de config.json.
+  optionsMiroir = {},
 } = {}) {
   // Cloisonnement : jamais sur un serveur, dans une image ou en production, même par erreur.
   const refus = noyau.refusModeLocal();
@@ -396,6 +404,28 @@ function demarrer({
   const ordres = ordresLocaux.creerStockage({ fichier: fichierOrdresLocaux, profils: depots });
   const captures = capturesLocales.creerCaptures({ dossier: dossierCaptures });
   const misesAJour = misesAJourModule.creerMisesAJour({ dossier: dossierApplication, essai, journal, ...(gitMisesAJour ? { git: gitMisesAJour } : {}) });
+  // (Bêta) Miroir de contexte sanitisé : inactif tant que Paramètres ne l'a pas allumé avec un dossier valide (aucune
+  // minuterie sinon). Écriture seule : le dossier miroir n'est jamais lu.
+  const objectifs = new Map();
+  const prefsMiroir = miroirContexte.creerPreferencesMiroir({ fichier: path.join(path.dirname(fichierConfig), miroirContexte.NOM_PREFS) });
+  const miroir = miroirContexte.creerMiroir({
+    lirePrefs: () => prefsMiroir.lire(),
+    chargerProfils: depots,
+    sessions: () => terminaux.liste(),
+    tampon: (id) => terminaux.tampon(id),
+    sessionsActives: () => sessionsActives(),
+    objectifDe: (id) => objectifs.get(id) || null,
+    // Module « Docs de coordination » éteint : le document n'est pas lu.
+    lireEtat: () => noyau.lireEtat(docsActifs()),
+    fichierRegistre: path.join(path.dirname(fichierConfig), miroirContexte.NOM_REGISTRE),
+    journal,
+    ...optionsMiroir,
+  });
+  function noterObjectif(id, texte) {
+    if (!id || !texte) return;
+    objectifs.set(id, texte);
+    while (objectifs.size > OBJECTIFS_MAX) objectifs.delete(objectifs.keys().next().value);
+  }
   const vueRelance = () => ({ relance: Boolean(relancer) && !essai, plateforme: process.platform });
   // (09/12) Accès mobile : ce que le téléphone peut faire, rien de plus (voir acces-mobile.js), selon les droits cochés
   // dans Paramètres. Lancer : une carte du lot, dans un terminal intégré seulement, par les mêmes vérifications que
@@ -478,6 +508,7 @@ function demarrer({
     if (arrete) return Promise.resolve();
     arrete = true;
     clearTimeout(minuterieArret);
+    miroir.arreter();
     journal(`[lanceur] arrêt : ${raison}`);
     const finir = () => {
       if (pont) pont.fermer();
@@ -621,6 +652,7 @@ function demarrer({
         throw new noyau.ErreurLanceur(`le terminal intégré n'a pas démarré : ${e.message}`, 500);
       }
       enAttente.delete(nomTache);
+      noterObjectif(session.id, miroirContexte.objectifDuPrompt(prompt) || titre || null);
       journal(`[lanceur] ${new Date().toLocaleTimeString('fr-FR')} ${profil.id} lancé dans le cockpit, compte ${compte.id}, ${profil.modele}/${profil.effort}${profil.worktree ? '/worktree' : ''} (prompt de ${prompt.length} caractères)`);
       return { terminal: 'cockpit', session: session.id, claude, args, env, essai: false };
     }
@@ -759,6 +791,7 @@ function demarrer({
       if (e instanceof noyau.ErreurLanceur) throw e;
       throw new noyau.ErreurLanceur(`l'orchestrateur n'a pas démarré : ${e.message}`, 500);
     }
+    if (session) noterObjectif(session.id, `${noyau.ORCH_NOM} (lecture seule)`);
     orchestrations.push({ sessionId, compte: compte.id, dossier: profil.dossier, debut: Date.now(), cible });
     if (orchestrations.length > ORCH_MEMOIRE_MAX) orchestrations.shift();
     journal(`[lanceur] ${new Date().toLocaleTimeString('fr-FR')} Orchestrateur Claude (lecture seule) lancé ${cible === 'cockpit' ? 'dans le cockpit' : `en console (${terminal.type})`}, compte ${compte.id}, ${profil.modele}/${profil.effort} (contexte de ${prompt.length} caractères)`);
@@ -962,6 +995,11 @@ function demarrer({
       return repondreJson(res, 200, noyau.construireAmorcageGemini(config.depots, comptes(), langue, noyau.modelesDisponibles(config)));
     }
 
+    // (Bêta) Miroir de contexte : réglages, prêt ou pourquoi, heure et fichiers du dernier export.
+    if (req.method === 'GET' && url.pathname === '/api/miroir') {
+      return repondreJson(res, 200, miroir.etat());
+    }
+
     // Accès mobile : état de l'écoute Tailscale, appareils appairés (sans jeton), code en cours (son échéance seulement).
     if (req.method === 'GET' && url.pathname === '/api/mobile') {
       return repondreJson(res, 200, mobile.etat());
@@ -1086,6 +1124,24 @@ function demarrer({
       if (url.pathname === '/api/preferences/raccourcis') return repondreJson(res, 200, parametres.changerRaccourcis(lireJson(corps)));
       // Modules du cockpit : { docs } (booléen), gardés dans config.json.
       if (url.pathname === '/api/preferences/modules') return repondreJson(res, 200, parametres.changerModules(lireJson(corps)));
+      // (Bêta) Miroir de contexte : { miroirBetaActif?, miroirBetaDossier?, miroirBetaIntervalleSec?, miroirBetaPause? }.
+      // Le dossier est vérifié sur le disque ici (chemin réel enregistré), puis avant chaque export ; "" le retire.
+      if (url.pathname === '/api/preferences/miroir') {
+        const d = lireJson(corps);
+        if (d && typeof d === 'object' && !Array.isArray(d) && typeof d.miroirBetaDossier === 'string') {
+          const net = d.miroirBetaDossier.replace(/^[ \t]+|[ \t]+$/g, '');
+          d.miroirBetaDossier = net ? miroir.validerDossier(net) : '';
+        }
+        prefsMiroir.changer(d);
+        miroir.replanifier();
+        return repondreJson(res, 200, miroir.etat());
+      }
+      // « Exporter maintenant » : refusé (409) tant que le miroir n'est pas actif avec un dossier valide ; permis en pause.
+      if (url.pathname === '/api/miroir/exporter') {
+        noyau.clesExactes(lireJson(corps), [], 'requête');
+        await miroir.exporter();
+        return repondreJson(res, 200, miroir.etat());
+      }
       // Paramètres : dépôts, comptes, modèles, dépôt de l'orchestrateur Claude, document de coordination (clés exactes).
       if (Object.prototype.hasOwnProperty.call(ROUTES_CONFIG, url.pathname)) return repondreJson(res, 200, parametres[ROUTES_CONFIG[url.pathname]](lireJson(corps)));
       // Images des consignes : { type, donnees } (base64), ou { id } pour en retirer une.
@@ -1178,6 +1234,8 @@ function demarrer({
       // pourquoi et la surveillance réessaie toutes les 15 secondes).
       if (parametres.mobile().actif) mobile.demarrer().catch((e) => journal(`[mobile] accès mobile non démarré : ${e.message}`));
       mobile.surveiller();
+      // (Bêta) Miroir : une minuterie seulement s'il est allumé avec un dossier valide et pas en pause.
+      miroir.demarrer();
       if (ouvrirNavigateur) {
         ouvrirFenetre(adresseOuverture(), {
           journal,
@@ -1186,7 +1244,7 @@ function demarrer({
           surFermeture: fenetre ? (type) => planifierArret(graceFermetureMs, `fenêtre ${type} fermée`) : null,
         });
       }
-      ok({ serveur, port, origine, jeton, arreter, terminaux, adresseOuverture, mobile });
+      ok({ serveur, port, origine, jeton, arreter, terminaux, adresseOuverture, mobile, miroir });
     });
   });
 }

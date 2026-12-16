@@ -642,6 +642,33 @@
       </div>
       <p class="aide">Les ordres perso, les dépôts et les sessions restent toujours. Les lignes qui ressemblent à un secret sont masquées avant toute copie.</p>
     </section>
+    <!-- (Bêta) Miroir de contexte sanitisé (miroir-contexte.js) : éteint par défaut, aucun dossier par défaut. Écriture seule :
+         le serveur vérifie le dossier (chemin réel) et n'y relit jamais rien. -->
+    <section class="parametres-section" id="parametres-miroir">
+      <div class="kad-block__head">
+        <h3>Miroir de contexte sanitisé</h3>
+        <span class="kad-chip kad-chip--subtle">Bêta</span>
+      </div>
+      <label class="parametres-module" for="miroir-actif">
+        <input type="checkbox" id="miroir-actif">
+        <span><strong>Activer le miroir</strong> <span class="kad-muted">Écrit un instantané expurgé des sessions et des dépôts dans un dossier de ce poste. Écriture seule : le cockpit ne relit jamais ce dossier.</span></span>
+      </label>
+      <label class="kad-label" for="miroir-dossier">Dossier cible (chemin absolu)</label>
+      <input type="text" id="miroir-dossier" class="kad-input" maxlength="500" spellcheck="false" autocomplete="off" placeholder="Aucun dossier choisi">
+      <label class="kad-label" for="miroir-intervalle">Intervalle entre deux exports (secondes, de 30 à 3600)</label>
+      <input type="number" id="miroir-intervalle" class="kad-input miroir-intervalle" min="30" max="3600" step="1" value="60">
+      <label class="parametres-module" for="miroir-pause">
+        <input type="checkbox" id="miroir-pause">
+        <span><strong>Pause export</strong></span>
+      </label>
+      <div class="ligne">
+        <button type="button" id="miroir-enregistrer" class="k-liquid k-liquid--sm k-liquid--accent"><span class="k-lab">Enregistrer</span></button>
+        <button type="button" id="miroir-exporter" class="k-liquid k-liquid--sm" disabled><span class="k-lab">Exporter maintenant</span></button>
+      </div>
+      <p class="aide miroir-etat" id="miroir-etat" role="status">Inactif : rien n'est écrit.</p>
+      <p class="aide miroir-fichiers" id="miroir-fichiers" data-i18n-non hidden></p>
+      <p class="aide">Refusés : la racine d'un disque, les dossiers système, les liens et jonctions, un dossier dans un dépôt Git ou dans un dépôt configuré. Le miroir n'écrit que ses propres fichiers et ne supprime aucun fichier déjà là. Les fichiers .env, les clés et les binaires sont écartés ; les lignes qui ressemblent à un secret sont masquées, sans garantie : relis le dossier avant de le partager.</p>
+    </section>
     <section class="parametres-section">
       <h3>Gemini Web</h3>
       <button type="button" id="parametres-guide" class="k-liquid k-liquid--sm"><span class="k-lab">Guide Gemini Web</span></button>

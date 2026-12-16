@@ -28,15 +28,17 @@ const MASQUE = '(ligne masquée)';
 // privées, jetons base64).
 const MOTIFS_EN_PLUS = [
   // Une ligne de .env : NOM_EN_MAJUSCULES=valeur (éventuellement après « export »).
-  /^\s*(?:export\s+)?[A-Z][A-Z0-9_]{1,80}\s*=\s*\S/,
-  // (Audit P2-3) Mot-clé collé à « _ » ou « - » (db_password=, my_token:, aws_secret_access_key =) : pas de \b.
-  /(?<![A-Za-z0-9])(?:api[_-]?key|secret|token|password|passwd|pwd|mot de passe|client[_-]?secret|access[_-]?key)[A-Za-z0-9_-]{0,40}["']?\s*[:=]\s*\S/i,
+  /^\s*(?:export\s{1,80})?[A-Z][A-Z0-9_]{1,80}\s{0,80}=\s{0,80}\S/,
+  // Mot-clé, même collé à un autre mot (db_password, accessToken, smtp_pass), suivi de « : » ou « = ». JSON imbriqué : le
+  // guillemet qui ferme la clé peut être échappé, d'où la suite bornée d'antislashs avant lui.
+  /(?:api[_-]?key|secret|token|password|passwd|pwd|passphrase|mot de passe|client[_-]?secret|access[_-]?key|[_-]pass)[A-Za-z0-9_-]{0,40}\\{0,8}["']?\s{0,80}[:=]\s{0,80}\S/i,
   // Valeur après une option (--password hunter2) ou dans une phrase (« password is hunter2 », « le mot de passe est … »).
-  /(?:^|\s)--?(?:password|passwd|pass|pwd|token|secret|api-?key)(?:=|\s+)\S/i,
-  /(?<![A-Za-z0-9])(?:password|passwd|passphrase|mot de passe|token|secret)\s+(?:is|was|est|était)\s+\S/i,
-  /\bBearer\s+[A-Za-z0-9._~+/=-]{8,}/i,
-  // En-tête Authorization, quel que soit le schéma (Basic, Digest, Token…).
-  /\bAuthorization\s*:\s*[A-Za-z][\w-]*\s+\S/i,
+  /(?:^|\s)--?(?:password|passwd|pass|pwd|token|secret|api-?key)(?:=|\s{1,80})\S/i,
+  /--(?:password|passwd|pass|token|secret|api-key)(?:\s{1,8}|=)\S/i,
+  /(?<![A-Za-z0-9])(?:password|passwd|passphrase|mot de passe|token|secret)\s{1,80}(?:is|was|est|était)\s{1,80}\S/i,
+  /\bBearer\s{1,80}[A-Za-z0-9._~+/=-]{8,}/i,
+  // En-tête Authorization, quel que soit le schéma, clé JSON comprise.
+  /\bauthorization\\{0,8}["']?\s{0,8}:/i,
   // JWT (même court), préfixes de jetons absents de noyau.js, codes à usage unique.
   /\beyJ[A-Za-z0-9_-]{4,}\.eyJ[A-Za-z0-9_-]{4,}\./,
   /(?<![A-Za-z0-9])(?:glpat-[A-Za-z0-9_-]{16,}|hf_[A-Za-z0-9]{30,}|whsec_[A-Za-z0-9+/=]{16,}|npm_[A-Za-z0-9]{30,}|pypi-[A-Za-z0-9_-]{16,})/,
@@ -44,18 +46,39 @@ const MOTIFS_EN_PLUS = [
   /-----BEGIN [A-Z ]*PRIVATE KEY-----/,
   // Identifiant dans une adresse : https://nom:motdepasse@hote
   /\b[a-z][a-z0-9+.-]{1,20}:\/\/[^\s/:@]+:[^\s/@]+@/i,
+  // En-tête Cookie ou Set-Cookie (jetons de session).
+  /\b(?:set-)?cookie\\{0,8}["']?\s{0,8}:/i,
+  // curl -u / --user : identifiant et mot de passe sur la ligne de commande.
+  /\bcurl\b[^\n]{0,500}?\s(?:-u|--user)(?:\s{1,8}|=)?\S/i,
+  // -p <secret> : le mot de passe de mysql, mariadb, sshpass…, ou un -p suivi d'un mot qui ressemble à un secret (8 à
+  // 128 caractères, lettres et chiffres mêlés, ni / ni \ ni point) : mkdir -p, ssh -p 22 et git add -p restent lisibles.
+  /\b(?:mysql|mysqldump|mysqladmin|mariadb|mariadb-dump|sshpass)\b[^\n]{0,500}?\s-p\s?[^\s-]/i,
+  /(?:^|\s)-p\s?["']?(?=[^\s/\\.'"]{0,128}\d)(?=[^\s/\\.'"]{0,128}[A-Za-z])[^\s/\\.'"]{8,128}(?=[\s'"]|$)/,
+  // Adresse ou nom d'un réseau privé (100.64.0.0/10, *.ts.net).
+  /\b100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d{1,3}\.\d{1,3}\b/,
+  /\b[\w-]{1,63}\.ts\.net\b/i,
 ];
+
+// Chemins du dossier personnel, remplacés par « ~ » (la ligne reste lisible) : C:\Users\<nom>, C:\\Users\\<nom> (JSON),
+// C:/Users/<nom>, /c/Users/<nom> (Git Bash), /mnt/c/Users/<nom> (WSL), /Users/<nom> (Mac), /home/<nom>. Sans lettre de
+// lecteur, le chemin doit commencer là (début, espace, guillemet…) : src/users/x.js et /api/users/42 restent tels quels.
+// Le nom d'un dossier de projet de Claude (C--Users-<nom>-…) devient « ~-… ».
+const CHEMIN_PERSONNEL = /(?:\b[A-Za-z]:|(?<![\w.~-])\/mnt\/[A-Za-z]|(?<![\w.~-])\/[A-Za-z](?=\/(?:Users|home)\/)|(?<![\w.~:\\/-]))(?:\\{1,4}|\/)(?:Users|home)(?:\\{1,4}|\/)[^\\/\s"'`<>|:*?;,()[\]{}]{1,64}|(?<![A-Za-z])[A-Za-z]--Users-[^-\s\\/"'`<>|:*?;,()[\]{}]{1,64}/gi;
+
+function anonymiserChemins(ligne) {
+  return String(ligne).replace(CHEMIN_PERSONNEL, '~');
+}
 
 function ligneSecrete(ligne) {
   return noyau.MOTIFS_SECRETS.some((m) => m.test(ligne)) || noyau.ressembleAUnJeton(ligne) || MOTIFS_EN_PLUS.some((m) => m.test(ligne));
 }
 
 // Masque ligne par ligne ce qui ressemble à un secret (un bloc de clé privée entier), retire les caractères de contrôle,
-// puis coupe à `max` caractères.
+// remplace les chemins du dossier personnel par « ~ », puis coupe à `max` caractères.
 function expurger(texte, max = RESUME_MAX) {
   let dansCle = false;
   const lignes = String(texte || '').replace(/\r\n?/g, '\n').split('\n').map((brute) => {
-    const l = brute.replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '');
+    const l = anonymiserChemins(brute.replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, ''));
     if (/-----BEGIN [A-Z ]*PRIVATE KEY-----/.test(l)) dansCle = true;
     if (dansCle) {
       if (/-----END [A-Z ]*PRIVATE KEY-----/.test(l)) dansCle = false;
@@ -244,4 +267,4 @@ function creerLecteurBilans({ maison = os.homedir(), horloge = Date.now, charger
   };
 }
 
-module.exports = { creerLecteurBilans, expurger, ligneSecrete, dernierMessageJournal, lireFin, chercherPr, brancheGit, ciGithub, sousDossier, RESUME_MAX, MASQUE };
+module.exports = { creerLecteurBilans, expurger, ligneSecrete, anonymiserChemins, dernierMessageJournal, lireFin, chercherPr, brancheGit, ciGithub, sousDossier, RESUME_MAX, MASQUE };

@@ -10,6 +10,8 @@ node_modules/
 config.json
 config.json.*.bak
 ordres.json
+miroir.json
+miroir-registre.json
 captures/
 taches/
 *.log

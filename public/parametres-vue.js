@@ -68,6 +68,8 @@
     }
     rendre();
     await lireMobile();
+    await lireMiroir();
+    suivreMiroir();
     return vue;
   }
 
@@ -468,6 +470,102 @@
     rendreModeles();
   }
 
+  // ---------------------------------------------------------------------------
+  // (Bêta) Miroir de contexte sanitisé : éteint par défaut. Le serveur vérifie le dossier (chemin réel : ni racine, ni
+  // dossier système, ni lien, ni dépôt Git) et n'y fait qu'écrire ; la page montre l'état, l'heure du dernier instantané
+  // et les fichiers écrits. Relu toutes les 5 s tant que Paramètres est ouvert.
+
+  let miroir = null;
+  let minuterieMiroir = null;
+
+  const heureMiroir = (t) => new Date(t).toLocaleTimeString(window.KaonaLangue.locale(), { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+  function rendreMiroir() {
+    const m = miroir;
+    if (!m) return;
+    $('miroir-actif').checked = Boolean(m.actif);
+    $('miroir-pause').checked = Boolean(m.pause);
+    // Un champ en cours de saisie, ou modifié et pas encore enregistré, n'est pas écrasé par la relecture.
+    for (const [id, valeur] of [['miroir-dossier', m.dossier || ''], ['miroir-intervalle', String(m.intervalleSec)]]) {
+      const champ = $(id);
+      if (document.activeElement !== champ && champ.dataset.modifie !== '1') champ.value = valeur;
+    }
+    $('miroir-exporter').disabled = !m.pret || m.enCours;
+    let etat;
+    if (!m.actif) etat = tx('Inactif : rien n\'est écrit.');
+    else if (!m.dossier) etat = tx('Inactif : choisis un dossier cible.');
+    else if (!m.pret) etat = tx('Inactif : {raison}', { raison: m.raison || '?' });
+    else if (m.pause) etat = tx('En pause : aucun export automatique (« Exporter maintenant » reste possible).');
+    else etat = tx('Actif : un instantané toutes les {n} s.', { n: m.intervalleSec });
+    const d = m.dernier;
+    if (d && d.erreur) etat = `${etat} ${tx('Dernier export refusé ({heure}) : {raison}', { heure: heureMiroir(d.quand), raison: d.erreur })}`;
+    else if (d) etat = `${etat} ${tx('Dernier instantané : {heure}, {n} {n|fichier écrit|fichiers écrits}.', { heure: heureMiroir(d.quand), n: d.fichiers.length })}`;
+    else etat = `${etat} ${tx('Aucun instantané pour l\'instant.')}`;
+    $('miroir-etat').textContent = etat;
+    $('miroir-etat').classList.toggle('ko', Boolean(d && d.erreur));
+    const lignes = d && !d.erreur ? [...d.fichiers] : [];
+    if (d && Array.isArray(d.ignores)) lignes.push(...d.ignores.map((i) => `${i.fichier} : ${i.raison}`));
+    $('miroir-fichiers').textContent = lignes.join(' · ');
+    $('miroir-fichiers').hidden = !lignes.length;
+  }
+
+  async function lireMiroir() {
+    try {
+      miroir = await window.KaonaApi('/api/miroir');
+      rendreMiroir();
+    } catch (e) {
+      $('miroir-etat').textContent = tx('Miroir illisible : {raison}', { raison: e.message });
+    }
+  }
+
+  function suivreMiroir() {
+    clearInterval(minuterieMiroir);
+    minuterieMiroir = setInterval(() => {
+      if ($('parametres-dialogue').open) lireMiroir();
+      else clearInterval(minuterieMiroir);
+    }, 5000);
+  }
+
+  async function changerMiroir(corps, succes) {
+    try {
+      miroir = await window.KaonaApi('/api/preferences/miroir', corps);
+      if ('miroirBetaDossier' in corps) for (const id of ['miroir-dossier', 'miroir-intervalle']) delete $(id).dataset.modifie;
+      rendreMiroir();
+      message(succes);
+    } catch (e) {
+      message(tx('Miroir non enregistré : {raison}', { raison: e.message }), true);
+      lireMiroir();
+    }
+  }
+
+  async function exporterMiroir() {
+    $('miroir-exporter').disabled = true;
+    try {
+      miroir = await window.KaonaApi('/api/miroir/exporter', {});
+      rendreMiroir();
+      message(tx('Instantané écrit.'));
+    } catch (e) {
+      message(tx('Export refusé : {raison}', { raison: e.message }), true);
+      lireMiroir();
+    }
+  }
+
+  function brancherMiroir() {
+    $('miroir-actif').addEventListener('change', () => {
+      const allume = $('miroir-actif').checked;
+      changerMiroir({ miroirBetaActif: allume }, allume ? tx('Miroir allumé (Bêta).') : tx('Miroir éteint : plus rien n\'est écrit.'));
+    });
+    $('miroir-pause').addEventListener('change', () => {
+      const pause = $('miroir-pause').checked;
+      changerMiroir({ miroirBetaPause: pause }, pause ? tx('Export automatique en pause.') : tx('Export automatique repris.'));
+    });
+    for (const id of ['miroir-dossier', 'miroir-intervalle']) $(id).addEventListener('input', () => { $(id).dataset.modifie = '1'; });
+    $('miroir-enregistrer').addEventListener('click', () => {
+      changerMiroir({ miroirBetaDossier: $('miroir-dossier').value, miroirBetaIntervalleSec: Number($('miroir-intervalle').value) }, tx('Réglages du miroir enregistrés.'));
+    });
+    $('miroir-exporter').addEventListener('click', exporterMiroir);
+  }
+
   function initialiser(r) {
     rappels = { ...rappels, ...r };
     $('depot-label').addEventListener('input', () => {
@@ -502,9 +600,11 @@
     $('mobile-droit-lancer').addEventListener('change', changerDroitsMobile);
     $('mobile-appairer').addEventListener('click', appairerMobile);
     $('mobile-revoquer').addEventListener('click', revoquerMobile);
+    brancherMiroir();
     window.KaonaLangue.surChangement(() => {
       rendre();
       rendreMobile();
+      rendreMiroir();
       compterAppairage();
       $('depot-formulaire-titre').textContent = depotEnEdition ? tx('Modifier le dépôt « {label} »', { label: $('depot-label').value }) : tx('Ajouter un dépôt');
       $('depot-enregistrer').textContent = depotEnEdition ? tx('Enregistrer') : tx('Ajouter le dépôt');

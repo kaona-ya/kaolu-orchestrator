@@ -869,9 +869,9 @@ test('chantiers : jeton exigé, document de coordination lu seulement si le modu
   // (Audit P2-3) git par chemin absolu : emplacements connus d'abord, dossiers absolus du PATH ensuite, jamais un nom nu.
   const gitWin = chantiers.candidatsGit({ plateforme: 'win32', env: { PATH: 'C:\\outils;relatif', ProgramFiles: 'C:\\Program Files', 'ProgramFiles(x86)': 'C:\\Program Files (x86)', LOCALAPPDATA: 'C:\\Users\\l\\AppData\\Local' }, maison: 'C:\\Users\\l' });
   assert.deepEqual(gitWin, ['C:\\Program Files\\Git\\cmd\\git.exe', 'C:\\Program Files (x86)\\Git\\cmd\\git.exe', 'C:\\Users\\l\\AppData\\Local\\Programs\\Git\\cmd\\git.exe', 'C:\\outils\\git.exe']);
-  assert.deepEqual(chantiers.candidatsGit({ plateforme: 'darwin', env: { PATH: '/usr/bin:rel' }, maison: '/Users/moi' }), ['/opt/homebrew/bin/git', '/usr/local/bin/git', '/usr/bin/git']);
-  assert.equal(chantiers.trouverGit({ plateforme: 'darwin', env: {}, maison: '/Users/moi', existe: () => false }), null);
-  assert.equal(chantiers.trouverGit({ plateforme: 'darwin', env: {}, maison: '/Users/moi', existe: (c) => c === '/usr/bin/git' }), '/usr/bin/git');
+  assert.deepEqual(chantiers.candidatsGit({ plateforme: 'darwin', env: { PATH: '/usr/bin:rel' }, maison: '/Users/user' }), ['/opt/homebrew/bin/git', '/usr/local/bin/git', '/usr/bin/git']);
+  assert.equal(chantiers.trouverGit({ plateforme: 'darwin', env: {}, maison: '/Users/user', existe: () => false }), null);
+  assert.equal(chantiers.trouverGit({ plateforme: 'darwin', env: {}, maison: '/Users/user', existe: (c) => c === '/usr/bin/git' }), '/usr/bin/git');
   // Aucun fetch, aucune commande réseau dans le module.
   assert.doesNotMatch(fs.readFileSync(path.join(__dirname, 'chantiers.js'), 'utf8'), /'(fetch|pull|push|clone|remote)'|https?:\/\//);
 });
@@ -3089,7 +3089,7 @@ test('images des consignes : routes du serveur (jeton, Origin, corps borné), pu
   const source = app.slice(app.indexOf('function consignesAvecImages'), app.indexOf('function brancherCaptures'));
   const compose = new Function('jointes', `${source}; return consignesAvecImages;`);
   assert.equal(compose([])('Objectif : x.'), 'Objectif : x.');
-  const chemin = 'C:\\Users\\moi\\AppData\\Local\\KaonaOrchestrator\\captures\\capture-20261204-213005-0123456789ab.png';
+  const chemin = 'C:\\Users\\user\\AppData\\Local\\KaonaOrchestrator\\captures\\capture-20261204-213005-0123456789ab.png';
   assert.equal(compose([{ chemin }])('Objectif : x.\n\n'), `Objectif : x.\n\nImages jointes (captures gardées sur ce poste ; lis-les avec l'outil Read avant de commencer) :\n- ${chemin}`);
 });
 
@@ -3144,9 +3144,9 @@ test('autorisations : un dossier hérite de son parent, jamais d\'un préfixe de
   const racine = noyau.projetsAutorises(fauxClaudeJson({ 'D:/': { hasTrustDialogAccepted: true } }), 'win32');
   assert.equal(noyau.dossierAutorise('D:\\Projets\\outils', racine, 'win32'), true);
   assert.equal(noyau.dossierAutorise('C:\\Projets\\outils', racine, 'win32'), false);
-  const m = noyau.projetsAutorises(fauxClaudeJson({ '/Users/moi/Projets/api': { hasTrustDialogAccepted: true } }), 'darwin');
-  assert.equal(noyau.dossierAutorise('/Users/moi/Projets/api/.claude/worktrees/w', m, 'darwin'), true);
-  assert.equal(noyau.dossierAutorise('/Users/moi/projets/api', m, 'darwin'), false, 'macOS : casse comparée telle quelle');
+  const m = noyau.projetsAutorises(fauxClaudeJson({ '/Users/user/Projets/api': { hasTrustDialogAccepted: true } }), 'darwin');
+  assert.equal(noyau.dossierAutorise('/Users/user/Projets/api/.claude/worktrees/w', m, 'darwin'), true);
+  assert.equal(noyau.dossierAutorise('/Users/user/projets/api', m, 'darwin'), false, 'macOS : casse comparée telle quelle');
 });
 
 test('autorisations : commande copiée, par compte et par système, chemin bien cité', () => {
@@ -3155,8 +3155,8 @@ test('autorisations : commande copiée, par compte et par système, chemin bien 
     'Push-Location -LiteralPath \'C:\\Projets\\outils\'; $kaonaAvant = $env:CLAUDE_CONFIG_DIR; $env:CLAUDE_CONFIG_DIR = "$env:USERPROFILE\\.claude-second"; claude; $env:CLAUDE_CONFIG_DIR = $kaonaAvant; Pop-Location');
   assert.match(noyau.commandeAutorisation('C:\\Projets\\outils', principal, 'win32'), /\$env:CLAUDE_CONFIG_DIR = \$null; claude;/);
   assert.match(noyau.commandeAutorisation("C:\\Projets\\l'appli", principal, 'win32'), /-LiteralPath 'C:\\Projets\\l''appli';/);
-  assert.equal(noyau.commandeAutorisation('/Users/moi/Projets/api', second, 'darwin'), '(cd \'/Users/moi/Projets/api\' && CLAUDE_CONFIG_DIR="$HOME/.claude-second" claude)');
-  assert.equal(noyau.commandeAutorisation("/Users/moi/l'appli", principal, 'darwin'), '(cd \'/Users/moi/l\'\\\'\'appli\' && env -u CLAUDE_CONFIG_DIR claude)');
+  assert.equal(noyau.commandeAutorisation('/Users/user/Projets/api', second, 'darwin'), '(cd \'/Users/user/Projets/api\' && CLAUDE_CONFIG_DIR="$HOME/.claude-second" claude)');
+  assert.equal(noyau.commandeAutorisation("/Users/user/l'appli", principal, 'darwin'), '(cd \'/Users/user/l\'\\\'\'appli\' && env -u CLAUDE_CONFIG_DIR claude)');
   for (const c of [principal, second]) for (const p of ['win32', 'darwin']) {
     const cmd = noyau.commandeAutorisation('C:\\Projets\\outils', c, p);
     for (const f of noyau.FLAGS_INTERDITS) assert.ok(!cmd.includes(f), `${cmd} : ${f}`);
@@ -3839,13 +3839,13 @@ test('audit P1-2 : tâches, marqueurs, instance et journaux hors de %TEMP%, dans
   assert.equal(noyau.DOSSIER_TACHES, path.join(process.env.KAONA_ORCHESTRATOR_DATA_DIR, 'taches'));
   assert.equal(noyau.FICHIER_CONFIG, path.join(process.env.KAONA_ORCHESTRATOR_DATA_DIR, 'config.json'));
   assert.equal(path.dirname(serveurCockpit.FICHIER_JOURNAL), noyau.DOSSIER_TACHES);
-  assert.equal(noyau.dossierDonneesAppli({ plateforme: 'win32', env: { LOCALAPPDATA: 'C:\\Users\\moi\\AppData\\Local' }, maison: 'C:\\Users\\moi' }), 'C:\\Users\\moi\\AppData\\Local\\KaonaOrchestrator');
-  assert.equal(noyau.dossierDonneesAppli({ plateforme: 'win32', env: {}, maison: 'C:\\Users\\moi' }), 'C:\\Users\\moi\\AppData\\Local\\KaonaOrchestrator');
-  assert.equal(noyau.dossierDonneesAppli({ plateforme: 'darwin', env: {}, maison: '/Users/moi' }), '/Users/moi/Library/Application Support/KaonaOrchestrator');
+  assert.equal(noyau.dossierDonneesAppli({ plateforme: 'win32', env: { LOCALAPPDATA: 'C:\\Users\\user\\AppData\\Local' }, maison: 'C:\\Users\\user' }), 'C:\\Users\\user\\AppData\\Local\\KaonaOrchestrator');
+  assert.equal(noyau.dossierDonneesAppli({ plateforme: 'win32', env: {}, maison: 'C:\\Users\\user' }), 'C:\\Users\\user\\AppData\\Local\\KaonaOrchestrator');
+  assert.equal(noyau.dossierDonneesAppli({ plateforme: 'darwin', env: {}, maison: '/Users/user' }), '/Users/user/Library/Application Support/KaonaOrchestrator');
   // La variable d'essai : un chemin absolu seulement, sinon le dossier normal.
-  assert.equal(noyau.dossierDonneesAppli({ plateforme: 'darwin', env: { KAONA_ORCHESTRATOR_DATA_DIR: '/tmp/essai' }, maison: '/Users/moi' }), '/tmp/essai');
+  assert.equal(noyau.dossierDonneesAppli({ plateforme: 'darwin', env: { KAONA_ORCHESTRATOR_DATA_DIR: '/tmp/essai' }, maison: '/Users/user' }), '/tmp/essai');
   for (const force of ['relatif', '', 'C:\\x\n']) {
-    assert.equal(noyau.dossierDonneesAppli({ plateforme: 'win32', env: { KAONA_ORCHESTRATOR_DATA_DIR: force, LOCALAPPDATA: 'C:\\L' }, maison: 'C:\\Users\\moi' }), 'C:\\L\\KaonaOrchestrator', JSON.stringify(force));
+    assert.equal(noyau.dossierDonneesAppli({ plateforme: 'win32', env: { KAONA_ORCHESTRATOR_DATA_DIR: force, LOCALAPPDATA: 'C:\\L' }, maison: 'C:\\Users\\user' }), 'C:\\L\\KaonaOrchestrator', JSON.stringify(force));
   }
   // icacls et whoami par leur chemin absolu ; héritage retiré ; l'utilisateur et SYSTEM, par SID.
   assert.ok(/\\System32\\icacls\.exe$/i.test(noyau.ICACLS) && path.win32.isAbsolute(noyau.ICACLS));
@@ -4877,11 +4877,11 @@ test('comptes par clé API : fichier <dossier de données>/cles/<id>.txt, lu en 
   assert.equal(noyau.dossierClesApi(), dossier);
   assert.equal(noyau.dossierClesApi(), path.join(noyau.dossierDonneesAppli(), 'cles'));
   assert.equal(noyau.fichierCleApi(api), path.join(dossier, 'mon-compte-api.txt'));
-  assert.equal(noyau.dossierClesApi({ plateforme: 'win32', env: { LOCALAPPDATA: 'C:\\L' }, maison: 'C:\\Users\\moi' }), 'C:\\L\\KaonaOrchestrator\\cles');
-  assert.equal(noyau.fichierCleApi(api, { plateforme: 'win32', env: { LOCALAPPDATA: 'C:\\L' }, maison: 'C:\\Users\\moi' }), 'C:\\L\\KaonaOrchestrator\\cles\\mon-compte-api.txt');
-  assert.equal(noyau.dossierClesApi({ plateforme: 'win32', env: {}, maison: 'C:\\Users\\moi' }), noyau.dossierDonneesAppli({ plateforme: 'win32', env: {}, maison: 'C:\\Users\\moi' }) + '\\cles');
-  assert.equal(noyau.fichierCleApi(api, { plateforme: 'darwin', env: {}, maison: '/Users/moi' }), '/Users/moi/Library/Application Support/KaonaOrchestrator/cles/mon-compte-api.txt');
-  assert.equal(noyau.dossierClesApi({ plateforme: 'darwin', env: { KAONA_ORCHESTRATOR_DATA_DIR: '/tmp/essai' }, maison: '/Users/moi' }), '/tmp/essai/cles');
+  assert.equal(noyau.dossierClesApi({ plateforme: 'win32', env: { LOCALAPPDATA: 'C:\\L' }, maison: 'C:\\Users\\user' }), 'C:\\L\\KaonaOrchestrator\\cles');
+  assert.equal(noyau.fichierCleApi(api, { plateforme: 'win32', env: { LOCALAPPDATA: 'C:\\L' }, maison: 'C:\\Users\\user' }), 'C:\\L\\KaonaOrchestrator\\cles\\mon-compte-api.txt');
+  assert.equal(noyau.dossierClesApi({ plateforme: 'win32', env: {}, maison: 'C:\\Users\\user' }), noyau.dossierDonneesAppli({ plateforme: 'win32', env: {}, maison: 'C:\\Users\\user' }) + '\\cles');
+  assert.equal(noyau.fichierCleApi(api, { plateforme: 'darwin', env: {}, maison: '/Users/user' }), '/Users/user/Library/Application Support/KaonaOrchestrator/cles/mon-compte-api.txt');
+  assert.equal(noyau.dossierClesApi({ plateforme: 'darwin', env: { KAONA_ORCHESTRATOR_DATA_DIR: '/tmp/essai' }, maison: '/Users/user' }), '/tmp/essai/cles');
   assert.throws(() => noyau.fichierCleApi(principal), /pas un compte par clé API/);
   assert.equal(noyau.verifierFichierCleApi(principal), null, 'un compte abonnement n\'a pas de fichier de clé');
   assert.throws(() => noyau.lireCleApi(principal), /pas un compte par clé API/);

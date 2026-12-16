@@ -219,23 +219,23 @@ test('bureau : Node du serveur trouvé à des chemins fixes d\'abord (Windows : 
   assert.equal(politique.trouverNode({ plateforme: 'win32', env: { PATH: 'C:\\outils', ProgramFiles: 'C:\\Program Files' }, maison: 'C:\\Users\\l', existe }), 'C:\\Program Files\\nodejs\\node.exe');
   assert.equal(politique.trouverNode({ plateforme: 'win32', env: { PATH: 'C:\\outils', ProgramFiles: 'C:\\Program Files' }, maison: 'C:\\Users\\l', existe: (c) => c === 'C:\\outils\\node.exe' }), 'C:\\outils\\node.exe');
   assert.ok(!win.some((c) => c.startsWith('relatif')));
-  const mac = politique.candidatsNode({ plateforme: 'darwin', env: { PATH: '/usr/bin:/bin' }, maison: '/Users/moi' });
+  const mac = politique.candidatsNode({ plateforme: 'darwin', env: { PATH: '/usr/bin:/bin' }, maison: '/Users/user' });
   assert.deepEqual(mac.slice(0, 2), ['/opt/homebrew/bin/node', '/usr/local/bin/node']);
   assert.ok(mac.every((c) => c.endsWith('/node')));
-  assert.equal(politique.trouverNode({ plateforme: 'darwin', env: {}, maison: '/Users/moi', existe: (c) => c === '/usr/local/bin/node' }), '/usr/local/bin/node');
-  assert.throws(() => politique.trouverNode({ plateforme: 'darwin', env: {}, maison: '/Users/moi', existe: () => false }), /Node\.js introuvable/);
+  assert.equal(politique.trouverNode({ plateforme: 'darwin', env: {}, maison: '/Users/user', existe: (c) => c === '/usr/local/bin/node' }), '/usr/local/bin/node');
+  assert.throws(() => politique.trouverNode({ plateforme: 'darwin', env: {}, maison: '/Users/user', existe: () => false }), /Node\.js introuvable/);
 });
 
 test('bureau : Node 22.12 minimum, Node de creer-app-macos.sh (KAONA_NODE) en premier et son dossier dans le PATH des sessions (audit P2-1, P2-5)', () => {
   for (const [v, ok] of [['v22.12.0', true], ['22.12.0', true], ['v22.11.9', false], ['v20.18.0', false], ['v23.0.0', true], ['v24.1.2', true], ['v22.13.1', true], ['n’importe quoi', false]]) {
     assert.equal(politique.versionNodeSuffisante(v), ok, v);
   }
-  const env = { PATH: '/usr/bin:/bin', KAONA_NODE: '/Users/moi/.nvm/versions/node/v22.14.0/bin/node' };
-  assert.equal(politique.candidatsNode({ plateforme: 'darwin', env, maison: '/Users/moi' })[0], env.KAONA_NODE);
-  assert.equal(politique.trouverNode({ plateforme: 'darwin', env, maison: '/Users/moi', existe: (c) => c === env.KAONA_NODE }), env.KAONA_NODE);
-  assert.ok(!politique.candidatsNode({ plateforme: 'darwin', env: { KAONA_NODE: 'relatif/node' }, maison: '/Users/moi' }).includes('relatif/node'), 'chemin relatif refusé');
+  const env = { PATH: '/usr/bin:/bin', KAONA_NODE: '/Users/user/.nvm/versions/node/v22.14.0/bin/node' };
+  assert.equal(politique.candidatsNode({ plateforme: 'darwin', env, maison: '/Users/user' })[0], env.KAONA_NODE);
+  assert.equal(politique.trouverNode({ plateforme: 'darwin', env, maison: '/Users/user', existe: (c) => c === env.KAONA_NODE }), env.KAONA_NODE);
+  assert.ok(!politique.candidatsNode({ plateforme: 'darwin', env: { KAONA_NODE: 'relatif/node' }, maison: '/Users/user' }).includes('relatif/node'), 'chemin relatif refusé');
   const sess = politique.envServeur(env, env.KAONA_NODE, 'darwin');
-  assert.equal(sess.PATH, '/Users/moi/.nvm/versions/node/v22.14.0/bin:/usr/bin:/bin');
+  assert.equal(sess.PATH, '/Users/user/.nvm/versions/node/v22.14.0/bin:/usr/bin:/bin');
   assert.equal(politique.envServeur({ PATH: '/a:/b' }, '/a/node', 'darwin').PATH, '/a:/b', 'sans doublon');
   assert.equal(politique.envServeur({ Path: 'C:\\x' }, 'C:\\Program Files\\nodejs\\node.exe', 'win32').Path, 'C:\\Program Files\\nodejs;C:\\x');
 });
@@ -244,11 +244,11 @@ test('bureau : Node 22.12 minimum, Node de creer-app-macos.sh (KAONA_NODE) en pr
 // Chemins des dépôts sur chaque système (dossier tapé dans Paramètres)
 
 test('dépôts : chemin tapé dans Paramètres, Mac et Windows (absolu ou ~/, normalisé, jamais réseau ni variable)', () => {
-  const mac = { plateforme: 'darwin', maison: '/Users/moi' };
-  const win = { plateforme: 'win32', maison: 'C:\\Users\\moi' };
-  assert.equal(noyau.cheminLocal('~/code/appli', 'dossier', mac), '/Users/moi/code/appli');
+  const mac = { plateforme: 'darwin', maison: '/Users/user' };
+  const win = { plateforme: 'win32', maison: 'C:\\Users\\user' };
+  assert.equal(noyau.cheminLocal('~/code/appli', 'dossier', mac), '/Users/user/code/appli');
   assert.equal(noyau.cheminLocal('/Volumes/Travail/appli/', 'dossier', mac), '/Volumes/Travail/appli');
-  assert.equal(noyau.cheminLocal('~\\code\\appli', 'dossier', win), 'C:\\Users\\moi\\code\\appli');
+  assert.equal(noyau.cheminLocal('~\\code\\appli', 'dossier', win), 'C:\\Users\\user\\code\\appli');
   assert.equal(noyau.cheminLocal('d:/depots/appli', 'dossier', win), 'D:\\depots\\appli');
   assert.equal(noyau.cheminLocal('  C:\\Projets\\appli  ', 'dossier', win), 'C:\\Projets\\appli');
   for (const [brut, opts, motif] of [
@@ -257,35 +257,35 @@ test('dépôts : chemin tapé dans Paramètres, Mac et Windows (absolu ou ~/, no
     ['relatif\\x', win, /absolu/], ['C:\\Projets\\.\\x', win, /normalisé/], ['C:\\a"b', win, /interdit/],
   ]) assert.throws(() => noyau.cheminLocal(brut, 'dossier', opts), motif, JSON.stringify(brut));
   // Forme gardée dans config.json : un chemin local de ce système, jamais un partage réseau ni la racine d'un disque.
-  for (const [d, opts] of [['\\\\serveur\\partage\\x', win], ['C:\\', win], ['/', mac], ['/Users/moi/', mac]]) {
+  for (const [d, opts] of [['\\\\serveur\\partage\\x', win], ['C:\\', win], ['/', mac], ['/Users/user/', mac]]) {
     assert.throws(() => noyau.verifierFormeDossier(d, 'dossier', opts), noyau.ErreurLanceur, d);
   }
-  assert.doesNotThrow(() => noyau.verifierFormeDossier('/Users/moi/code/appli', 'dossier', mac));
+  assert.doesNotThrow(() => noyau.verifierFormeDossier('/Users/user/code/appli', 'dossier', mac));
   assert.doesNotThrow(() => noyau.verifierFormeDossier('C:\\Projets\\appli', 'dossier', win));
   // Sur le disque (le Mac simulé) : dossier réel, avec .git ; un lien qui mène ailleurs est refusé.
   const disque = { ...mac, realpath: (d) => d, estDossier: () => true, existe: (c) => c.endsWith('/.git') };
-  assert.doesNotThrow(() => noyau.verifierDossier('/Users/moi/code/appli', 'appli', disque));
-  assert.throws(() => noyau.verifierDossier('/Users/moi/code/appli', 'appli', { ...disque, realpath: () => '/Users/moi/ailleurs' }), /mène ailleurs/);
-  assert.throws(() => noyau.verifierDossier('/Users/moi/code/appli', 'appli', { ...disque, realpath: () => { throw new Error('ENOENT'); } }), /introuvable/);
-  assert.throws(() => noyau.verifierDossier('/Users/moi/code/appli', 'appli', { ...disque, existe: () => false }), /pas un dépôt Git/);
+  assert.doesNotThrow(() => noyau.verifierDossier('/Users/user/code/appli', 'appli', disque));
+  assert.throws(() => noyau.verifierDossier('/Users/user/code/appli', 'appli', { ...disque, realpath: () => '/Users/user/ailleurs' }), /mène ailleurs/);
+  assert.throws(() => noyau.verifierDossier('/Users/user/code/appli', 'appli', { ...disque, realpath: () => { throw new Error('ENOENT'); } }), /introuvable/);
+  assert.throws(() => noyau.verifierDossier('/Users/user/code/appli', 'appli', { ...disque, existe: () => false }), /pas un dépôt Git/);
   // Le macOS compare la casse telle quelle ; Windows sans tenir compte de la casse.
   assert.doesNotThrow(() => noyau.verifierDossier('C:\\Projets\\Appli', 'appli', { plateforme: 'win32', realpath: () => 'C:\\projets\\appli', estDossier: () => true, existe: () => true }));
   // Un dépôt écrit pour l'autre système est refusé à la lecture de config.json.
   assert.throws(() => noyau.validerProfil({ id: 'appli', label: 'Appli', dossier: 'C:\\Projets\\appli', modele: 'opus', effort: 'high', worktree: false }, ['opus'], mac), /absolu/);
-  assert.throws(() => noyau.validerProfil({ id: 'appli', label: 'Appli', dossier: '/Users/moi/appli', modele: 'opus', effort: 'high', worktree: false }, ['opus'], win), /chemin/);
+  assert.throws(() => noyau.validerProfil({ id: 'appli', label: 'Appli', dossier: '/Users/user/appli', modele: 'opus', effort: 'high', worktree: false }, ['opus'], win), /chemin/);
 });
 
 // ---------------------------------------------------------------------------
 // Compatibilité macOS : claude, console, ouverture d'adresse, node-pty
 
 test('macOS : claude cherché aux chemins du Mac, pas de console externe, ouverture par open, cockpit accepté', () => {
-  const cands = noyau.candidatsClaude({ plateforme: 'darwin', maison: '/Users/moi' });
-  assert.deepEqual(cands.slice(0, 4), ['/Users/moi/.local/bin/claude', '/Users/moi/.claude/local/claude', '/opt/homebrew/bin/claude', '/usr/local/bin/claude']);
+  const cands = noyau.candidatsClaude({ plateforme: 'darwin', maison: '/Users/user' });
+  assert.deepEqual(cands.slice(0, 4), ['/Users/user/.local/bin/claude', '/Users/user/.claude/local/claude', '/opt/homebrew/bin/claude', '/usr/local/bin/claude']);
   // Installations npm globales et Volta, après les chemins de l'installateur officiel ; toujours des chemins absolus.
-  assert.deepEqual(cands.slice(4), ['/Users/moi/.npm-global/bin/claude', '/Users/moi/.volta/bin/claude']);
+  assert.deepEqual(cands.slice(4), ['/Users/user/.npm-global/bin/claude', '/Users/user/.volta/bin/claude']);
   assert.ok(cands.every((c) => c.startsWith('/')));
-  assert.equal(noyau.trouverClaude({ plateforme: 'darwin', maison: '/Users/moi', existe: (c) => c === '/opt/homebrew/bin/claude' }), '/opt/homebrew/bin/claude');
-  assert.throws(() => noyau.trouverClaude({ plateforme: 'darwin', maison: '/Users/moi', existe: () => false }), /claude introuvable/);
+  assert.equal(noyau.trouverClaude({ plateforme: 'darwin', maison: '/Users/user', existe: (c) => c === '/opt/homebrew/bin/claude' }), '/opt/homebrew/bin/claude');
+  assert.throws(() => noyau.trouverClaude({ plateforme: 'darwin', maison: '/Users/user', existe: () => false }), /claude introuvable/);
   assert.ok(noyau.candidatsClaude({ plateforme: 'win32', maison: 'C:\\Users\\l' }).every((c) => c.endsWith('claude.exe')));
   assert.throws(() => noyau.trouverTerminal({ plateforme: 'darwin' }), (e) => e.statut === 501 && /terminal intégré/.test(e.message));
   assert.deepEqual(noyau.commandeOuvrir('https://gemini.google.com/app', 'darwin'), { exe: '/usr/bin/open', args: ['https://gemini.google.com/app'] });

@@ -1,0 +1,38 @@
+# Réglages gitleaks du dépôt : les règles par défaut, plus des exceptions ciblées (règle + fichier + valeur).
+# Chaque exception porte sur une valeur inventée ou publique ; une vraie valeur se corrige, elle ne s'ajoute pas ici.
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "xterm.js minifié (bibliothèque tierce) : noms de propriétés pris pour des clés"
+targetRules = ["generic-api-key"]
+paths = ['''^public/vendor/xterm/''']
+
+[[allowlists]]
+description = "Nonce d'exemple de la RFC 6455 (Sec-WebSocket-Key) dans les tests"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = ['''^test(-mobile)?\.js$''']
+regexes = ['''^dGhlIHNhbXBsZSBub25jZQ==$''']
+
+[[allowlists]]
+description = "Faux identifiants inventés pour les tests du masquage (aucun n'est réel)"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = ['''^test\.js$''']
+regexes = ['''SECRET''']
+
+[[allowlists]]
+description = "Clé AWS d'exemple inventée (AKIA + alphabet) pour les tests du masquage"
+condition = "AND"
+targetRules = ["aws-access-token"]
+paths = ['''^test-mobile\.js$''']
+regexes = ['''^AKIAABCDEFGHIJKLMNOP$''']
+
+[[allowlists]]
+description = "Bloc PEM fabriqué (motif répété) pour les tests du masquage"
+condition = "AND"
+targetRules = ["private-key"]
+paths = ['''^test-mobile\.js$''']
+regexes = ['''\.\.\.corps, 'q7Zx9Pw2Ab==', ''']

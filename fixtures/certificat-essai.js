@@ -41,7 +41,8 @@ function certificatEssai(nom, { debut = new Date(Date.now() - 24 * 3600 * 1000),
   const algorithme = sequence(oid('1.2.840.10045.4.3.2'));
   const sujet = sequence(ensemble(sequence(oid('2.5.4.3'), utf8(nom))));
   const serie = crypto.randomBytes(12);
-  serie[0] &= 0x7f;
+  // Premier octet entre 0x40 et 0x7f : entier DER positif et sans octet nul en tête (encodage minimal exigé).
+  serie[0] = (serie[0] & 0x3f) | 0x40;
   const extensions = element(0xa3, sequence(
     // Noms : le nom DNS seul.
     sequence(oid('2.5.29.17'), element(0x04, sequence(element(0x82, Buffer.from(nom, 'ascii'))))),

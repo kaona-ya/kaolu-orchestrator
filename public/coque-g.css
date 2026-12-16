@@ -6,7 +6,7 @@
 :root {
   --kg-base: #0c0d12;                 /* fond plat de la fenêtre, sans lueur */
   --kg-details-w: 300px;
-  --kg-wc-w: 112px;                   /* place des boutons de la fenêtre, en haut à droite */
+  --kg-wc-w: 120px;                   /* place des boutons de la fenêtre, en haut à droite */
 
   /* Jetons du cockpit rebranchés sur ceux de la suite */
   --k-accent: var(--kg-tint);
@@ -131,7 +131,7 @@ html[data-os] .kg-details__fermer { display: none; }
   z-index: 70;
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: 6px;
   -webkit-app-region: no-drag;
   app-region: no-drag;
 }
@@ -389,10 +389,19 @@ html[data-theme="clair"] .kad-case input[type="checkbox"], html[data-theme="clai
 
 .parametres-section > h3, .parametres-section > .kad-block__head h3 { color: var(--kg-tint-ink); }
 
-.k-seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
-.k-seg::-webkit-scrollbar { display: none; }
+/* Une rangée de choix ne défile jamais : trop étroite, elle passe à la ligne (la pastille active est alors teintée). */
+.k-seg { max-width: 100%; }
 .k-seg > button { flex: none; }
-.k-seg--defile { -webkit-mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 14px), transparent); mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 14px), transparent); }
+.k-seg--pile { flex-wrap: wrap; gap: 2px; }
+.k-seg--pile > .k-seg__th { display: none; }
+.k-seg--pile > button[aria-checked="true"], .k-seg--pile > button[aria-pressed="true"] { background: rgba(255, 255, 255, .1); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .1); border-radius: 9px; }
+html[data-theme="clair"] .k-seg--pile > button[aria-checked="true"], html[data-theme="clair"] .k-seg--pile > button[aria-pressed="true"] { background: rgba(255, 255, 255, .85); box-shadow: inset 0 0 0 1px rgba(20, 24, 34, .08); }
+
+/* Tableaux de l'appli : les cellules passent à la ligne, le bouton de la dernière colonne reste entier. */
+.kad-table-wrap:not(.etat-md .kad-table-wrap) .kad-tbl thead th { white-space: normal; }
+.kad-table-wrap:not(.etat-md .kad-table-wrap) .kad-tbl td { overflow-wrap: anywhere; }
+.kad-table-wrap:not(.etat-md .kad-table-wrap) .kad-tbl td:last-child { white-space: nowrap; overflow-wrap: normal; }
+.kad-table-wrap:not(.etat-md .kad-table-wrap) .kad-tbl th, .kad-table-wrap:not(.etat-md .kad-table-wrap) .kad-tbl td { padding-inline: 8px; }
 
 /* Police des boutons : le kit lit --kg-font dans un raccourci « font » ; sans valeur il retombe sur « inherit »,
    ce qui invalide toute la déclaration (13 px, graisse 500) au lieu de n'hériter que de la famille. */

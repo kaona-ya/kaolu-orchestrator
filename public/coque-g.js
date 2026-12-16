@@ -333,12 +333,19 @@
   // Groupe trop large : il défile au lieu d'être coupé, avec un fondu sur le bord qui cache du contenu.
   function segmentsLarges() {
     const maj = (seg) => {
-      seg.classList.toggle("k-seg--defile", seg.scrollWidth > seg.clientWidth + 1);
+      seg.classList.remove("k-seg--pile");
+      if (seg.scrollWidth > seg.clientWidth + 1) seg.classList.add("k-seg--pile");
     };
+    const vus = new WeakSet();
+    const obs = new ResizeObserver((es) => es.forEach((e) => e.target.querySelectorAll(":scope .k-seg").forEach(maj)));
     let attente = 0;
     const tout = () => {
       cancelAnimationFrame(attente);
-      attente = requestAnimationFrame(() => document.querySelectorAll(".k-seg").forEach(maj));
+      attente = requestAnimationFrame(() => document.querySelectorAll(".k-seg").forEach((seg) => {
+        maj(seg);
+        const parent = seg.parentElement;
+        if (parent && !vus.has(parent)) { vus.add(parent); obs.observe(parent); }
+      }));
     };
     window.addEventListener("resize", tout);
     new MutationObserver(tout).observe(document.body, { childList: true, subtree: true });

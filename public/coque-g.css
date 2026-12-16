@@ -322,7 +322,6 @@ label.k-aura { margin: 0; }
 .k-seg > button:disabled { cursor: default; }
 html[data-theme="clair"] .k-seg { background: rgba(255, 255, 255, .35); box-shadow: inset 0 0 0 1px rgba(20, 24, 34, .08); }
 html[data-theme="clair"] .k-seg__th { background: rgba(255, 255, 255, .85); box-shadow: inset 0 0 0 1px rgba(20, 24, 34, .08), 0 2px 6px -3px rgba(20, 24, 34, .25); }
-html[data-theme="clair"] .k-liquid { box-shadow: inset 3px 3px .5px -3px rgba(255,255,255,.7), inset -3px -3px .5px -3px rgba(0,0,0,.1), inset 1px 1px 1px -.5px rgba(255,255,255,.6), inset -1px -1px 1px -.5px rgba(0,0,0,.08), inset 0 0 0 1px rgba(20,24,34,.06), 0 4px 12px -8px rgba(30,35,55,.25); }
 
 /* ---- Raccourcis : menu du clic droit, fenêtre d'enregistrement, liste des réglages ---- */
 .raccourci-menu { position: fixed; z-index: 60; left: var(--menu-x, 0); top: var(--menu-y, 0); min-width: 200px; padding: 6px; border-radius: 14px; background: var(--kg-menu); -webkit-backdrop-filter: var(--kg-menu-blur); backdrop-filter: var(--kg-menu-blur); box-shadow: var(--kg-menu-edge); }
@@ -344,11 +343,10 @@ html[data-theme="clair"] .k-liquid { box-shadow: inset 3px 3px .5px -3px rgba(25
 .raccourci-ligne__aucun { color: var(--kg-muted); }
 .raccourci-zone .kad-muted { margin: 0; }
 
-/* ---- Verre liquide « Goutte » (.k-liquid) : réglages de l'appli ---- */
-html[data-theme="clair"] .k-liquid { color: #1c1e24; background: rgba(255, 255, 255, .5);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .9), inset 0 -1px 0 rgba(20, 24, 34, .12), inset 0 0 0 1px rgba(20, 24, 34, .06), 0 1px 2px rgba(20, 24, 34, .12); }
-html[data-theme="clair"] .k-liquid:hover { background: rgba(255, 255, 255, .7); }
-html[data-theme="clair"] .k-liquid--accent { background: color-mix(in srgb, var(--kg-tint) 14%, rgba(255, 255, 255, .5)); }
+/* ---- Verre « Givré » (.k-liquid) : variante claire de l'appli (thème « clair ») ---- */
+html[data-theme="clair"] .k-liquid { color: #1c1e24; background: rgba(255, 255, 255, .55); box-shadow: inset 0 0 0 1px rgba(20, 24, 34, .07); }
+html[data-theme="clair"] .k-liquid:hover { background: rgba(255, 255, 255, .72); }
+html[data-theme="clair"] .k-liquid--accent { background: color-mix(in srgb, var(--kg-tint) 14%, rgba(255, 255, 255, .55)); }
 html[data-theme="clair"] .k-liquid--accent:hover { background: color-mix(in srgb, var(--kg-tint) 20%, rgba(255, 255, 255, .6)); }
 .k-liquid { font-family: inherit; }
 .k-liquid--danger { color: var(--kad-alert); }

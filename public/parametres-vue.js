@@ -382,7 +382,7 @@
       const connexion = el('div', 'parametres-connexion');
       if (c.cleApi) {
         // Compte par clé API : où poser le fichier de clé, jamais la clé (le serveur ne la lit pas).
-        tete.append(el('span', 'kad-pill', tx('clé API')));
+        tete.append(el('span', 'kad-muted', tx('clé API')));
         connexion.append(el('span', 'kad-muted', tx('Clé API : fichier local, une ligne, la clé seule (lu au lancement, jamais affiché) :')), el('code', null, c.cleApi.fichier));
         connexion.append(el('span', c.cleApi.present ? 'kad-muted' : 'kad-pill kad-pill--warn', c.cleApi.present ? tx('fichier présent') : tx('fichier absent')));
         connexion.append(bouton(tx('Copier'), () => copier(c.cleApi.fichier, tx('Chemin du fichier de clé'))));

@@ -1,0 +1,8 @@
+infra-tailscale | *.js | Tailscale nomme la fonctionnalité d'accès mobile de l'application (documentée dans le README), pas une machine
+infra-tailscale | public/*.js | même raison : nom de la fonctionnalité d'accès mobile de l'application, pas une machine
+infra-tailscale | public/*.html | même raison : nom de la fonctionnalité d'accès mobile de l'application, pas une machine
+infra-tailscale | fixtures/*.js | même raison : nom de la fonctionnalité d'accès mobile de l'application, pas une machine
+infra-tailnet | test-mobile.js | « tailnet » décrit le réseau de l'utilisateur dans un test de l'accès mobile, aucun nom réel
+infra-tailnet | fixtures/certificat-essai.js | nom MagicDNS d'exemple inventé pour les tests
+ip-192-168-1 | test-mobile.js | adresse inventée d'un test qui exige une adresse de réseau local (refus hors Tailscale, masquage)
+chemin-perso-* | test-mobile.js | « quelquun » est un nom inventé : les tests vérifient justement que ce nom disparaît au masquage

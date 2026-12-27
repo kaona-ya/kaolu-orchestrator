@@ -54,7 +54,7 @@ launch with one click.
 ### 2. Get the code and install
 
 ```bash
-git clone https://github.com/kaonaya-studio/kaona-orchestrator.git
+git clone https://github.com/kaona-ya/kaona-orchestrator.git
 cd kaona-orchestrator
 npm install
 ```
@@ -303,7 +303,7 @@ lances d'un clic.
    - **Claude Code CLI installé et connecté** : lance `claude` une fois dans un terminal, puis `/login`.
 2. **Récupérer et installer** :
    ```bash
-   git clone https://github.com/kaonaya-studio/kaona-orchestrator.git
+   git clone https://github.com/kaona-ya/kaona-orchestrator.git
    cd kaona-orchestrator
    npm install
    ```

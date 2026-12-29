@@ -651,7 +651,7 @@ function assurerDossierConfig(compte, maison = os.homedir()) {
 function commandeConnexion(compte, plateforme = process.platform) {
   if (plateforme === 'win32') {
     const valeur = compte.dossierConfig === null ? '$null' : `"$env:USERPROFILE\\${compte.dossierConfig}"`;
-    return `$kaonaAvant = $env:${VARIABLE_CONFIG}; $env:${VARIABLE_CONFIG} = ${valeur}; claude; $env:${VARIABLE_CONFIG} = $kaonaAvant`;
+    return `$kaoluAvant = $env:${VARIABLE_CONFIG}; $env:${VARIABLE_CONFIG} = ${valeur}; claude; $env:${VARIABLE_CONFIG} = $kaoluAvant`;
   }
   return compte.dossierConfig === null ? `env -u ${VARIABLE_CONFIG} claude` : `${VARIABLE_CONFIG}="$HOME/${compte.dossierConfig}" claude`;
 }
@@ -805,7 +805,7 @@ function commandeAutorisation(dossier, compte, plateforme = process.platform) {
   if (plateforme === 'win32') {
     const lit = `'${String(dossier).replace(/'/g, "''")}'`;
     const valeur = compte.dossierConfig === null ? '$null' : `"$env:USERPROFILE\\${compte.dossierConfig}"`;
-    return `Push-Location -LiteralPath ${lit}; $kaonaAvant = $env:${VARIABLE_CONFIG}; $env:${VARIABLE_CONFIG} = ${valeur}; claude; $env:${VARIABLE_CONFIG} = $kaonaAvant; Pop-Location`;
+    return `Push-Location -LiteralPath ${lit}; $kaoluAvant = $env:${VARIABLE_CONFIG}; $env:${VARIABLE_CONFIG} = ${valeur}; claude; $env:${VARIABLE_CONFIG} = $kaoluAvant; Pop-Location`;
   }
   const lit = `'${String(dossier).replace(/'/g, "'\\''")}'`;
   const lancer = compte.dossierConfig === null ? `env -u ${VARIABLE_CONFIG} claude` : `${VARIABLE_CONFIG}="$HOME/${compte.dossierConfig}" claude`;

@@ -3152,7 +3152,7 @@ test('autorisations : un dossier hérite de son parent, jamais d\'un préfixe de
 test('autorisations : commande copiée, par compte et par système, chemin bien cité', () => {
   const [principal, second] = noyau.chargerComptes().liste;
   assert.equal(noyau.commandeAutorisation('C:\\Projets\\outils', second, 'win32'),
-    'Push-Location -LiteralPath \'C:\\Projets\\outils\'; $kaonaAvant = $env:CLAUDE_CONFIG_DIR; $env:CLAUDE_CONFIG_DIR = "$env:USERPROFILE\\.claude-second"; claude; $env:CLAUDE_CONFIG_DIR = $kaonaAvant; Pop-Location');
+    'Push-Location -LiteralPath \'C:\\Projets\\outils\'; $kaoluAvant = $env:CLAUDE_CONFIG_DIR; $env:CLAUDE_CONFIG_DIR = "$env:USERPROFILE\\.claude-second"; claude; $env:CLAUDE_CONFIG_DIR = $kaoluAvant; Pop-Location');
   assert.match(noyau.commandeAutorisation('C:\\Projets\\outils', principal, 'win32'), /\$env:CLAUDE_CONFIG_DIR = \$null; claude;/);
   assert.match(noyau.commandeAutorisation("C:\\Projets\\l'appli", principal, 'win32'), /-LiteralPath 'C:\\Projets\\l''appli';/);
   assert.equal(noyau.commandeAutorisation('/Users/user/Projets/api', second, 'darwin'), '(cd \'/Users/user/Projets/api\' && CLAUDE_CONFIG_DIR="$HOME/.claude-second" claude)');
@@ -4405,9 +4405,9 @@ test('paramètres : comptes Claude Code (dossier .claude-<nom>, jamais de clé),
     assert.equal(compte.present, false, 'rien de créé : la connexion se fait dans la CLI');
     assert.equal(fs.existsSync(path.join(maison, '.claude-travail')), false);
     assert.equal(compte.connexion, ESTWIN
-      ? '$kaonaAvant = $env:CLAUDE_CONFIG_DIR; $env:CLAUDE_CONFIG_DIR = "$env:USERPROFILE\\.claude-travail"; claude; $env:CLAUDE_CONFIG_DIR = $kaonaAvant'
+      ? '$kaoluAvant = $env:CLAUDE_CONFIG_DIR; $env:CLAUDE_CONFIG_DIR = "$env:USERPROFILE\\.claude-travail"; claude; $env:CLAUDE_CONFIG_DIR = $kaoluAvant'
       : 'CLAUDE_CONFIG_DIR="$HOME/.claude-travail" claude');
-    assert.equal(noyau.commandeConnexion({ dossierConfig: '.claude-travail' }, 'win32'), '$kaonaAvant = $env:CLAUDE_CONFIG_DIR; $env:CLAUDE_CONFIG_DIR = "$env:USERPROFILE\\.claude-travail"; claude; $env:CLAUDE_CONFIG_DIR = $kaonaAvant');
+    assert.equal(noyau.commandeConnexion({ dossierConfig: '.claude-travail' }, 'win32'), '$kaoluAvant = $env:CLAUDE_CONFIG_DIR; $env:CLAUDE_CONFIG_DIR = "$env:USERPROFILE\\.claude-travail"; claude; $env:CLAUDE_CONFIG_DIR = $kaoluAvant');
     assert.equal(noyau.commandeConnexion({ dossierConfig: '.claude-travail' }, 'darwin'), 'CLAUDE_CONFIG_DIR="$HOME/.claude-travail" claude');
     assert.equal(noyau.commandeConnexion({ dossierConfig: null }, 'darwin'), 'env -u CLAUDE_CONFIG_DIR claude');
     for (const nom of ['Travail', '../x', 'a b', '', 'x'.repeat(31), null]) {

@@ -1,5 +1,5 @@
 'use strict';
-// Briques Electron de l'application de bureau « Kaona Orchestrator » : la fenêtre du cockpit et l'application des règles
+// Briques Electron de l'application de bureau « Kaolu Orchestrator » : la fenêtre du cockpit et l'application des règles
 // de politique.js. Utilisées par main.js et par l'essai de sécurité (essai-bureau.js), pour que les tests vérifient le
 // vrai câblage.
 // Fenêtre sans cadre : la page dessine elle-même la barre de titre et les boutons de la fenêtre (preload-cockpit.js
@@ -169,8 +169,8 @@ function creerFenetreCockpit({ origine, jeton, icone = undefined, journal = () =
   });
   const wc = fenetre.webContents;
   langues.set(fenetre, politique.langueDuTitre(politique.titreDe(langue)));
-  // Le titre de la fenêtre suit celui de la page seulement s'il est l'un des deux noms de l'application (« Kaona
-  // Orchestrateur », « Kaona Orchestrator ») ; tout autre titre est refusé et la fenêtre garde le sien.
+  // Le titre de la fenêtre suit celui de la page seulement s'il est l'un des deux noms de l'application (« Kaolu
+  // Orchestrateur », « Kaolu Orchestrator ») ; tout autre titre est refusé et la fenêtre garde le sien.
   fenetre.on('page-title-updated', (e, titre) => {
     const l = politique.langueDuTitre(titre);
     if (!l) {

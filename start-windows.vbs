@@ -1,6 +1,6 @@
-' Kaona Orchestrator (Windows) : double-clic pour ouvrir le cockpit, sans console.
+' Kaolu Orchestrator (Windows) : double-clic pour ouvrir le cockpit, sans console.
 ' - Application de bureau (Electron installe par npm install) : node_modules\electron\dist\electron.exe ouvre la fenetre
-'   "Kaona Orchestrator" ; elle demarre elle-meme le serveur local (127.0.0.1) et l'arrete a sa fermeture. Deja
+'   "Kaolu Orchestrator" ; elle demarre elle-meme le serveur local (127.0.0.1) et l'arrete a sa fermeture. Deja
 '   ouverte : la fenetre revient au premier plan.
 ' - Repli (Electron absent, ou --navigateur) : node serveur.js --fenetre tourne cache, sur 127.0.0.1 et un port
 '   ephemere, et ouvre une fenetre d'application (Edge --app, sinon Chrome --app, sinon le navigateur par defaut). Le
@@ -30,7 +30,7 @@ electron = dossier & "\node_modules\electron\dist\electron.exe"
 If Not fso.FolderExists(dossier & "\node_modules") Then
   MsgBox "Les dependances ne sont pas installees." & vbCrLf & vbCrLf & _
     "Ouvre un terminal dans ce dossier et lance :" & vbCrLf & "  npm install" & vbCrLf & vbCrLf & _
-    "(Node.js 22.12 ou plus requis : https://nodejs.org)", vbExclamation, "Kaona Orchestrator"
+    "(Node.js 22.12 ou plus requis : https://nodejs.org)", vbExclamation, "Kaolu Orchestrator"
   WScript.Quit 1
 End If
 
@@ -43,7 +43,7 @@ If Not navigateur And fso.FileExists(electron) Then
   sh.Run commande, 1, False
   If Err.Number <> 0 Then
     MsgBox "L'application de bureau n'a pas demarre : " & Err.Description & vbCrLf & _
-      "Repli : start-windows.vbs --navigateur", vbCritical, "Kaona Orchestrator"
+      "Repli : start-windows.vbs --navigateur", vbCritical, "Kaolu Orchestrator"
     WScript.Quit 1
   End If
   WScript.Quit 0
@@ -57,7 +57,7 @@ If Not fso.FileExists(nodeExe) Then nodeExe = "node"
 On Error Resume Next
 verif = sh.Run("""" & nodeExe & """ -e ""const [a,b]=process.versions.node.split('.').map(Number);process.exit(a>22||(a===22&&b>=12)?0:1)""", 0, True)
 If Err.Number = 0 And verif = 1 Then
-  MsgBox "Ce cockpit demande Node.js 22.12 ou plus (Electron 45)." & vbCrLf & "Installe la version actuelle : https://nodejs.org", vbCritical, "Kaona Orchestrator"
+  MsgBox "Ce cockpit demande Node.js 22.12 ou plus (Electron 45)." & vbCrLf & "Installe la version actuelle : https://nodejs.org", vbCritical, "Kaolu Orchestrator"
   WScript.Quit 1
 End If
 Err.Clear
@@ -69,12 +69,12 @@ On Error Resume Next
 ' 0 = fenetre cachee, True = attendre la fin du serveur (wscript reste invisible lui aussi).
 code = sh.Run(commande, 0, True)
 If Err.Number <> 0 Then
-  MsgBox "Node.js est introuvable : installe Node.js 22.12 ou plus (https://nodejs.org), ou ajoute-le au PATH." & vbCrLf & Err.Description, vbCritical, "Kaona Orchestrator"
+  MsgBox "Node.js est introuvable : installe Node.js 22.12 ou plus (https://nodejs.org), ou ajoute-le au PATH." & vbCrLf & Err.Description, vbCritical, "Kaolu Orchestrator"
   WScript.Quit 1
 End If
 On Error GoTo 0
 
 If code <> 0 Then
   MsgBox "Le cockpit n'a pas demarre (code " & code & ")." & vbCrLf & _
-    "Details : " & journal & "\lanceur.log", vbExclamation, "Kaona Orchestrator"
+    "Details : " & journal & "\lanceur.log", vbExclamation, "Kaolu Orchestrator"
 End If

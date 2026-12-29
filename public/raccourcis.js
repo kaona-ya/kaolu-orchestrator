@@ -133,7 +133,7 @@
       if (autre !== id && l.combo === combo) return tx('Déjà utilisé par « {nom} ».', { nom: tx(parId.get(autre).libelle) });
     }
     const suite = partout ? R.conflitSuite(combo) : null;
-    if (suite) return tx('Réservé par défaut dans une autre application Kaona ({nom}).', { nom: suite });
+    if (suite) return tx('Réservé par défaut dans une autre application Kaolu ({nom}).', { nom: suite });
     return null;
   }
 

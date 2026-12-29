@@ -1,5 +1,5 @@
 'use strict';
-// Tests de Kaona Orchestrator : `node --test test.js`. Rien n'est lancé pour de vrai : les terminaux intégrés font
+// Tests de Kaolu Orchestrator : `node --test test.js`. Rien n'est lancé pour de vrai : les terminaux intégrés font
 // tourner un faux relais (écrit dans un dossier temporaire) dans un vrai pseudo-terminal (ConPTY ou PTY Unix). Sans
 // node-pty ni ws (npm install pas fait), les tests qui en ont besoin sont sautés et le disent ; les autres passent.
 // Tests hermétiques : le dossier de données de l'application (config.json, tâches, ordres, captures) est un dossier
@@ -1333,9 +1333,9 @@ test('démarrage caché : raccourci wscript, script sans console, aucun processu
   assert.doesNotMatch(vbs.replace(/^'.*$/gm, ''), /cmd(\.exe)?\b|lancer\.cmd|cscript|powershell/i);
   // Le raccourci : wscript.exe (hôte graphique), jamais cscript.exe, vers le script de ce dossier, copié sur le Bureau.
   const lnk = fs.readFileSync(path.join(__dirname, 'creer-raccourci.vbs'), 'utf8');
-  assert.match(lnk, /source = dossier & "\\Kaona Orchestrator\.lnk"/);
+  assert.match(lnk, /source = dossier & "\\Kaolu Orchestrator\.lnk"/);
   assert.match(lnk, /Set lnk = sh\.CreateShortcut\(source\)/);
-  assert.match(lnk, /fso\.CopyFile source, bureau & "\\Kaona Orchestrator\.lnk", True/);
+  assert.match(lnk, /fso\.CopyFile source, bureau & "\\Kaolu Orchestrator\.lnk", True/);
   // Electron installé : le raccourci est écrit par l'application (cible electron.exe, AppUserModelID), caché, attendu.
   assert.match(lnk, /code = sh\.Run\("""" & electron & """ """ & dossier & """ --creer-raccourci", 0, True\)/);
   const main = fs.readFileSync(path.join(__dirname, 'electron', 'main.js'), 'utf8');
@@ -1891,7 +1891,7 @@ test('CSP : nonce de style tiré à chaque page, WebSocket nommé, xterm.js serv
 });
 
 // ---------------------------------------------------------------------------
-// Kaona Orchestrator : titre des chantiers, suivi de la sortie (étape, dernière action, attente), réponse rapide,
+// Kaolu Orchestrator : titre des chantiers, suivi de la sortie (étape, dernière action, attente), réponse rapide,
 // Arrêter & fermer, Fermer les terminés, orchestrateur Web.
 
 test('titre : clé facultative du lot, une ligne de 80 caractères au plus, repli sur « Objectif : … » du prompt', () => {
@@ -2237,12 +2237,12 @@ test('Accès mobile : lancer, suivre, lire, répondre et fermer un vrai terminal
   }
 });
 
-test('interface Kaona Orchestrator : trois onglets dans l\'ordre, marque et icône, Paramètres, rien d\'extérieur', async () => {
+test('interface Kaolu Orchestrator : trois onglets dans l\'ordre, marque et icône, Paramètres, rien d\'extérieur', async () => {
   const html = fs.readFileSync(path.join(__dirname, 'public', 'index.html'), 'utf8');
-  // Marque : « Kaona » en gras puis « Orchestrateur » en léger (« Orchestrator » en anglais), l'icône de l'application.
-  assert.match(html, /<title>Kaona Orchestrator<\/title>/);
-  assert.match(html, /<img src="\/icone\.png"[^>]*>\s*<span class="kad-brand__nom"><span class="kad-brand__fort">Kaona<\/span> <span class="kad-brand__leger">Orchestrateur<\/span>/);
-  assert.doesNotMatch(html, /KAONA/);
+  // Marque : « Kaolu » en gras puis « Orchestrateur » en léger (« Orchestrator » en anglais), l'icône de l'application.
+  assert.match(html, /<title>Kaolu Orchestrator<\/title>/);
+  assert.match(html, /<img src="\/icone\.png"[^>]*>\s*<span class="kad-brand__nom"><span class="kad-brand__fort">Kaolu<\/span> <span class="kad-brand__leger">Orchestrateur<\/span>/);
+  assert.doesNotMatch(html, /KAONA|KAOLU/);
   const css = fs.readFileSync(path.join(__dirname, 'public', 'style.css'), 'utf8');
   const regle = (sel) => [...css.matchAll(new RegExp(`${sel.replace(/[.]/g, '\\.')}\\s*\\{([^}]*)\\}`, 'g'))].map((m) => m[1]).join(';');
   assert.match(regle('.kad-brand__fort'), /font-weight:\s*800/);
@@ -2336,7 +2336,7 @@ test('relais : --integre seul permis, il sort avec le code de Claude Code au lie
 });
 
 // ---------------------------------------------------------------------------
-// Ergonomie de Kaona Orchestrateur : sessions terminées et vraies questions distinguées sur de vraies sorties de Claude
+// Ergonomie de Kaolu Orchestrateur : sessions terminées et vraies questions distinguées sur de vraies sorties de Claude
 // Code (fixtures/*.json, capturées dans ConPTY le 04/12), jauge des cinq étapes, bilan final, textes copiés pour Gemini
 // (option FERMER), ordres perso (ordres-locaux.json).
 
@@ -2644,7 +2644,7 @@ test('Gemini : la question et les bilans copiés autorisent « FERMER », « Que
   assert.match(q2, /Réponds seulement par ce que je dois taper dans le terminal/);
   assert.match(q2, /Si le chantier est terminé et qu'aucune action bloquante ne reste .* réponds exactement « FERMER »/);
   const bilan = O.bilanComplet({ ...T, sessions: () => [finie, enAttente] }, '04/12/2026 22:00');
-  assert.match(bilan, /^Bilan du cockpit Kaona Orchestrator, 04\/12\/2026 22:00 : 2 sessions\./);
+  assert.match(bilan, /^Bilan du cockpit Kaolu Orchestrator, 04\/12\/2026 22:00 : 2 sessions\./);
   assert.match(bilan, /- Statut : tour fini/);
   assert.match(bilan, /- Bilan de Claude : J'ai créé test\.js/);
   assert.match(bilan, /- EN ATTENTE \(question posée\) : Veux-tu que je supprime note\.txt \?/);
@@ -2791,7 +2791,7 @@ test('langue : POST /api/preferences/langue (jeton, Origin, Host, liste fermée)
   try {
     let html = await page();
     assert.match(html, /<html lang="fr" data-theme="sombre">/);
-    assert.match(html, /<title>Kaona Orchestrateur<\/title>/);
+    assert.match(html, /<title>Kaolu Orchestrateur<\/title>/);
     let r = await poster(s, '/api/preferences/langue', { langue: 'en' }, { ...bonsEntetes(s), Origin: 'https://evil.example' });
     assert.equal(r.statut, 403, 'Origin exacte exigée');
     r = await poster(s, '/api/preferences/langue', { langue: 'en' }, { ...bonsEntetes(s), 'X-Lanceur-Jeton': 'x'.repeat(43) });
@@ -2808,7 +2808,7 @@ test('langue : POST /api/preferences/langue (jeton, Origin, Host, liste fermée)
     assert.equal(JSON.parse(r.texte).langue, 'en');
     html = await page();
     assert.match(html, /<html lang="en" data-theme="sombre">/);
-    assert.match(html, /<title>Kaona Orchestrator<\/title>/);
+    assert.match(html, /<title>Kaolu Orchestrator<\/title>/);
     assert.doesNotMatch(html, /__JETON__|__NONCE__/);
     // Le titre ne peut prendre que les deux noms de l'application (liste fermée de la coquille de bureau).
     assert.equal((html.match(/<title>/g) || []).length, 1);
@@ -3636,7 +3636,7 @@ test('langue : moteur i18n.js (variables, pluriels FR n > 1 / EN n !== 1, textes
   assert.deepEqual([...en.manquants()], []);
   en.t('Un texte oublié du dictionnaire');
   assert.deepEqual([...en.manquants()], ['Un texte oublié du dictionnaire'], 'les oublis sont relevés');
-  assert.deepEqual({ ...en.TITRES }, { fr: 'Kaona Orchestrateur', en: 'Kaona Orchestrator' });
+  assert.deepEqual({ ...en.TITRES }, { fr: 'Kaolu Orchestrateur', en: 'Kaolu Orchestrator' });
   for (const f of ['i18n.js', 'i18n-en.js']) {
     const code = fs.readFileSync(path.join(__dirname, 'public', f), 'utf8').replace(/^\s*\/\/.*$/gm, '');
     assert.doesNotMatch(code, /innerHTML|outerHTML|insertAdjacentHTML|eval\(|new Function|\bfetch\(|\.style\./, f);
@@ -5107,8 +5107,8 @@ test('raccourcis : règles de validation, conflits et conversion Electron', () =
   assert.equal(R.valider('Alt+K', { plateforme: 'win32' }).ok, true);
   assert.equal(R.valider('Ctrl+C').ok, false);
   assert.equal(R.valider('Alt+F4').ok, false);
-  assert.match(R.conflitSuite('Ctrl+Meta+Espace'), /Flow/);
-  assert.match(R.conflitSuite('ImprÉcran'), /Capture/);
+  assert.match(R.conflitSuite('Ctrl+Meta+Espace'), /Kaolu Voice/);
+  assert.match(R.conflitSuite('ImprÉcran'), /Kaolu Capture/);
   assert.equal(R.conflitSuite('Ctrl+Maj+K'), null);
   assert.equal(R.versElectron('Ctrl+Maj+Espace'), 'Ctrl+Shift+Space');
   assert.equal(R.versElectron('Alt+Meta+K'), 'Alt+Super+K');

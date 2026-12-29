@@ -1,4 +1,4 @@
-/* Kaona — boutons « Aura », et sélecteur à bulle (.k-seg).
+/* Kaolu — boutons « Aura », et sélecteur à bulle (.k-seg).
    Un seul écouteur de chaque sorte pour toute la page. */
 (function () {
   // Aura : position du curseur sur le bouton (--mx, --my).

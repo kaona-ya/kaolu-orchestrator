@@ -1,4 +1,4 @@
-/* Kaona Orchestrator : coque de la suite Kaona (direction G). Chargé après style.css : il rebranche les jetons --kad-* sur
+/* Kaolu Orchestrator : coque de la suite Kaolu (direction G). Chargé après style.css : il rebranche les jetons --kad-* sur
    les jetons communs --kg-* de theme-g.css, puis dessine la fenêtre en trois îlots (barre latérale, contenu, panneau de
    détails). Les îlots sont de simples fonds translucides, sans flou : un menu ne floute ce qu'il recouvre que si aucun de
    ses parents n'a de backdrop-filter. */

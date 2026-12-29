@@ -1,5 +1,5 @@
 'use strict';
-// Bascule Français / English de Kaona Orchestrator (« Kaona Orchestrateur » en français).
+// Bascule Français / English de Kaolu Orchestrator (« Kaolu Orchestrateur » en français).
 // - Le français reste la langue des sources : chaque texte français sert de clé, et le dictionnaire EN (i18n-en.js)
 //   donne sa traduction. Les vues appellent tx('Texte français', { variables }) au moment de dessiner.
 // - Variables : « {nom} ». Pluriels : « {n|carte|cartes} » (règle française n > 1, anglaise n !== 1).
@@ -15,7 +15,7 @@
 
 (function () {
   const LANGUES = ['fr', 'en'];
-  const TITRES = { fr: 'Kaona Orchestrateur', en: 'Kaona Orchestrator' };
+  const TITRES = { fr: 'Kaolu Orchestrateur', en: 'Kaolu Orchestrator' };
   const NOMS = { fr: 'Orchestrateur', en: 'Orchestrator' };
   let langue = document.documentElement.lang === 'en' ? 'en' : 'fr';
   // Rempli par i18n-en.js (chargé juste après) : { 'texte français': 'English text' }.

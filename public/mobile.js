@@ -1,5 +1,5 @@
 'use strict';
-// Accès mobile de Kaona Orchestrator (servi par acces-mobile.js, sur l'adresse Tailscale du poste seulement).
+// Accès mobile de Kaolu Orchestrator (servi par acces-mobile.js, sur l'adresse Tailscale du poste seulement).
 // - Appairage : le lien du code QR porte un secret dans le fragment (#a=…, jamais envoyé par le navigateur, retiré de la
 //   barre d'adresse aussitôt), échangé par POST /m/api/appairer ; ou le code court tapé à la main. Le serveur répond par
 //   un cookie HttpOnly : cette page ne voit jamais le jeton et ne garde rien (ni localStorage, ni sessionStorage).

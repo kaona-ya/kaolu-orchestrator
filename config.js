@@ -1,5 +1,5 @@
 'use strict';
-// Paramètres de Kaona Orchestrator : config.json, dans le dossier de données de l'application (hors du dépôt Git) :
+// Paramètres de Kaolu Orchestrator : config.json, dans le dossier de données de l'application (hors du dépôt Git) :
 // %LOCALAPPDATA%\KaonaOrchestrator\config.json (Windows), ~/Library/Application Support/KaonaOrchestrator/config.json
 // (macOS). Le dossier est protégé (ACL de l'utilisateur et de SYSTEM sous Windows, 0700 sur le Mac), le fichier écrit en
 // 0600. Rien n'est à écrire à la main : chaque changement passe par une route du serveur (onglet Paramètres).

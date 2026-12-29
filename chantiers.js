@@ -1,5 +1,5 @@
 'use strict';
-// Onglet « Chantiers » de Kaona Orchestrator : ordres perso (ordres-locaux.js), dépôts de ce poste (statut Git des
+// Onglet « Chantiers » de Kaolu Orchestrator : ordres perso (ordres-locaux.js), dépôts de ce poste (statut Git des
 // dossiers configurés dans Paramètres), document de coordination (module « Docs de coordination », éteint par défaut)
 // et sessions Claude Code lancées par le cockpit.
 // Rien ne sort de ce poste : aucun `git fetch`, aucune requête réseau. Les dossiers viennent seulement de config.json

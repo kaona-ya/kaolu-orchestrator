@@ -1,5 +1,5 @@
 #!/bin/bash
-# Kaona Orchestrator (macOS) : double-clic dans le Finder pour ouvrir le cockpit.
+# Kaolu Orchestrator (macOS) : double-clic dans le Finder pour ouvrir le cockpit.
 # - Premier lancement : installe les dépendances (npm install) si elles manquent, puis ouvre l'application de bureau
 #   (Electron). Pour une vraie application dans ~/Applications et le Dock : bash creer-app-macos.sh (ou npm run app:mac).
 # - Node.js 20 ou plus est requis (le serveur local tourne sous le Node du système). Avec Homebrew : brew install node.
@@ -30,7 +30,7 @@ fi
 export PATH="$(dirname "$NODE"):$PATH"
 
 if [ ! -d "$ICI/node_modules/electron" ] || [ ! -d "$ICI/node_modules/node-pty" ]; then
-  echo "[kaona] npm install dans $ICI…"
+  echo "[kaolu] npm install dans $ICI…"
   npm install
 fi
 
@@ -43,4 +43,4 @@ done
 
 # L'application se détache du Terminal : cette fenêtre peut être fermée.
 nohup "$ICI/node_modules/.bin/electron" "$ICI" "$@" >/dev/null 2>&1 &
-echo "Kaona Orchestrator s'ouvre. Tu peux fermer cette fenêtre du Terminal."
+echo "Kaolu Orchestrator s'ouvre. Tu peux fermer cette fenêtre du Terminal."

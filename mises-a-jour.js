@@ -1,5 +1,5 @@
 'use strict';
-// Mises à jour de Kaona Orchestrator (Paramètres > Mises à jour), Windows et macOS : le dossier de l'application est un
+// Mises à jour de Kaolu Orchestrator (Paramètres > Mises à jour), Windows et macOS : le dossier de l'application est un
 // clone Git ; se mettre à jour, c'est avancer sa branche sur celle du dépôt « origin », en avance rapide seulement.
 // - Tout se passe ici, dans le serveur Node local, par `git` (chemin absolu, sans shell, caché, sans invite de mot de
 //   passe). La fenêtre Electron ne fait aucune requête : elle demande au serveur, comme pour le reste (politique.js).

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Icônes de Kaona Orchestrator, au gabarit des autres applications de la suite Kaona.
+"""Icônes de Kaolu Orchestrator, au gabarit des autres applications de la suite Kaolu.
 
 Source : assets/icone-source.png (1024 x 1024, fond anthracite mat et halo blanc radial centré, sans métadonnées).
 Masque : rectangle aux coins arrondis, rayon 22,37 % du côté, suréchantillonné 4 fois (bords lisses à toutes les
-tailles), le même que kaona-capture et kaona-flow.
+tailles), le même que Kaolu Capture et Kaolu Voice.
 
 Produit :
   - icone.ico                 Windows (fenêtre, barre des tâches, raccourci) : 16 à 256 px, pleine taille ;

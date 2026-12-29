@@ -1,5 +1,5 @@
 'use strict';
-// Onglet « Accueil » de Kaona Orchestrator (id « orchestrateur ») (option A : abonnement Gemini Web, aucune clé API, rien ne part sans un clic) :
+// Onglet « Accueil » de Kaolu Orchestrator (id « orchestrateur ») (option A : abonnement Gemini Web, aucune clé API, rien ne part sans un clic) :
 // toutes les sessions intégrées d'un coup d'œil, en trois groupes (en attente de réponse, actives, terminées). Le reste
 // de l'onglet (import du lot, cartes à lancer, nouvelle carte) est rendu par app.js.
 // - Une session silencieuse qui attend une vraie réponse (menu, question) passe en tête, en jaune-orange, avec l'extrait
@@ -165,7 +165,7 @@
       '```',
     ].filter((l) => l !== null).join('\n'));
     return masquerSecrets([
-      `Bilan du cockpit Kaona Orchestrator, ${maintenant} : ${vues.length} session${vues.length > 1 ? 's' : ''}.`,
+      `Bilan du cockpit Kaolu Orchestrator, ${maintenant} : ${vues.length} session${vues.length > 1 ? 's' : ''}.`,
       '',
       ...blocs,
       '',

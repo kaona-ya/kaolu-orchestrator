@@ -166,7 +166,7 @@ app.whenReady().then(async () => {
     await pause(200);
     r.titrePirate = fenetre.getTitle();
     // Rechargement : la page arrive directement en anglais (langue gardée par le serveur, pas par la page).
-    await wc.executeJavaScript("document.title = 'Kaona Orchestrator'");
+    await wc.executeJavaScript("document.title = 'Kaolu Orchestrator'");
     wc.reload();
     await new Promise((ok) => wc.once('did-finish-load', ok));
     await pause(1200);

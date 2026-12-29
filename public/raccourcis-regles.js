@@ -12,14 +12,14 @@
 
   // Valeurs par défaut des autres applications de la suite : un raccourci global ne peut pas les reprendre.
   const DEFAUTS_SUITE = [
-    ['Ctrl+Meta+Espace', 'Flow : mains libres'],
-    ['ImprÉcran', 'Capture : capturer une zone'],
-    ['Maj+ImprÉcran', 'Capture : enregistrer une zone en vidéo'],
-    ['Ctrl+ImprÉcran', 'Capture : sauver le replay'],
-    ['Meta+Maj+2', 'Capture : capturer une zone'],
-    ['Meta+Maj+7', 'Capture : enregistrer une zone en vidéo'],
-    ['Meta+Maj+8', 'Capture : sauver le replay'],
-    ['Alt+Espace', 'Wheel : afficher la roue'],
+    ['Ctrl+Meta+Espace', 'Kaolu Voice : mains libres'],
+    ['ImprÉcran', 'Kaolu Capture : capturer une zone'],
+    ['Maj+ImprÉcran', 'Kaolu Capture : enregistrer une zone en vidéo'],
+    ['Ctrl+ImprÉcran', 'Kaolu Capture : sauver le replay'],
+    ['Meta+Maj+2', 'Kaolu Capture : capturer une zone'],
+    ['Meta+Maj+7', 'Kaolu Capture : enregistrer une zone en vidéo'],
+    ['Meta+Maj+8', 'Kaolu Capture : sauver le replay'],
+    ['Alt+Espace', 'Kaolu Ring : afficher la roue'],
   ];
 
   // Combinaisons que le système ou le navigateur gardent pour eux.

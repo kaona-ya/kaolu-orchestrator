@@ -306,5 +306,5 @@ thèmes sombre et clair, bandeau « Lecture seule ») et ne propose plus de rép
 nouvelle vérification visuelle sur un vrai téléphone, avec un vrai certificat `tailscale cert`, reste à faire** avant
 la fusion.
 
-Captures (anciennes, HTTP) : `docs/screenshots/mobile-sessions.png` et `docs/screenshots/mobile-import.png` (sans
+Captures (29 décembre 2026, données d'essai) : `docs/screenshots/mobile-sessions.png` et `docs/screenshots/mobile-import.png` (sans
 adresse réelle).

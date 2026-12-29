@@ -1,5 +1,5 @@
 'use strict';
-// Serveur local de Kaona Orchestrator : onglets Accueil (sessions, import du lot, cartes à lancer), Chantiers (dépôts,
+// Serveur local de Kaolu Orchestrator : onglets Accueil (sessions, import du lot, cartes à lancer), Chantiers (dépôts,
 // ordres perso d'ordres-locaux.js, document de coordination) et Terminaux (Claude Code), plus Paramètres (config.js).
 // - Refuse de démarrer hors d'un poste Windows ou macOS (autre système, conteneur, NODE_ENV=production).
 // - Écoute seulement sur 127.0.0.1, port éphémère choisi par le système ; un appelant qui ne vient pas
@@ -77,7 +77,7 @@ const FICHIERS = {
   '/vendor/xterm/xterm.js': { fichier: 'vendor/xterm/xterm.js', type: 'text/javascript; charset=utf-8' },
   '/vendor/xterm/addon-fit.js': { fichier: 'vendor/xterm/addon-fit.js', type: 'text/javascript; charset=utf-8' },
   '/vendor/xterm/xterm.css': { fichier: 'vendor/xterm/xterm.css', type: 'text/css; charset=utf-8' },
-  // (09/12) Police Inter de la suite Kaona (variable 100-900, latin et latin étendu ; licence SIL OFL 1.1,
+  // (09/12) Police Inter de la suite Kaolu (variable 100-900, latin et latin étendu ; licence SIL OFL 1.1,
   // public/fonts/OFL.txt) : copiée ici, jamais chargée d'ailleurs.
   '/fonts/inter-latin.woff2': { fichier: 'fonts/inter-latin.woff2', type: 'font/woff2', binaire: true },
   '/fonts/inter-latin-ext.woff2': { fichier: 'fonts/inter-latin-ext.woff2', type: 'font/woff2', binaire: true },
@@ -923,7 +923,7 @@ function demarrer({
           .replace(`<meta name="theme-color" content="${noyau.COULEURS_THEME.sombre}">`, `<meta name="theme-color" content="${noyau.COULEURS_THEME[theme]}">`)
           .replace('<meta name="accent" content="#a99bff">', `<meta name="accent" content="${noyau.ACCENTS.includes(parametres.accent()) ? parametres.accent() : noyau.ACCENT_DEFAUT}">`)
           .replace('<meta name="largeurs" content="">', `<meta name="largeurs" content="${Object.entries(parametres.largeurs()).map(([k, v]) => `${k}=${v}`).join(';')}">`)
-          .replace('<title>Kaona Orchestrator</title>', `<title>${langue === 'en' ? 'Kaona Orchestrator' : 'Kaona Orchestrateur'}</title>`);
+          .replace('<title>Kaolu Orchestrator</title>', `<title>${langue === 'en' ? 'Kaolu Orchestrator' : 'Kaolu Orchestrateur'}</title>`);
         res.writeHead(200, entetes(f.type, { nonce, ws: `ws://${hote}` }));
         return res.end(contenu);
       }
@@ -1334,7 +1334,7 @@ async function principal() {
   if (!fenetre) {
     const s = await demarrer({ essai, ouvrirNavigateur });
     surveillerSortie(s);
-    console.log(`Kaona Orchestrator prêt sur ${s.origine}/${essai ? ' (mode essai : rien ne sera lancé)' : ''}`);
+    console.log(`Kaolu Orchestrator prêt sur ${s.origine}/${essai ? ' (mode essai : rien ne sera lancé)' : ''}`);
     // Sans fenêtre ouverte par le cockpit : une adresse d'ouverture à usage unique (2 minutes), pour une seule fenêtre.
     if (!ouvrirNavigateur) console.log(`Adresse d'ouverture (une seule fois, 2 minutes) : ${s.adresseOuverture()}`);
     console.log('Ferme cette fenêtre (ou « Quitter ») pour arrêter le cockpit.');

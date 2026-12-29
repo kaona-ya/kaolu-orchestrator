@@ -34,7 +34,7 @@ function terminer(message, code) {
 function principal() {
   // Ctrl+C appartient à Claude Code : le relais l'ignore pour ne pas mourir avant lui.
   process.on('SIGINT', () => {});
-  process.title = 'Kaona Orchestrator';
+  process.title = 'Kaolu Orchestrator';
   if (argumentsEnTrop) throw new noyau.ErreurLanceur('arguments du relais hors liste');
 
   const tache = noyau.lireTache(process.argv[2]);
@@ -62,7 +62,7 @@ function principal() {
 
   process.title = `Claude - ${profil.label} - ${compte.id}`;
   process.stdout.write(
-    `Kaona Orchestrator : ${orchestrateur ? noyau.ORCH_NOM : profil.label}${integre ? ' (terminal intégré au cockpit)' : ''}\n` +
+    `Kaolu Orchestrator : ${orchestrateur ? noyau.ORCH_NOM : profil.label}${integre ? ' (terminal intégré au cockpit)' : ''}\n` +
     `  dossier  ${profil.dossier}\n` +
     `  worktree ${profil.worktree && !orchestrateur ? 'oui' : 'non'}\n` +
     (orchestrateur ? `  droits   lecture seule (mode plan, outils ${noyau.ORCH_OUTILS})\n` : '') +

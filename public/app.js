@@ -1,5 +1,5 @@
 'use strict';
-// Interface de Kaona Orchestrator, en trois onglets : Accueil (id « orchestrateur » : les sessions, rendues par
+// Interface de Kaolu Orchestrator, en trois onglets : Accueil (id « orchestrateur » : les sessions, rendues par
 // orchestrateur-vue.js, puis l'import du lot, les cartes à lancer et la nouvelle carte, rendus ici), Chantiers (dont les
 // ordres perso d'ordres.json) et Terminaux (terminaux-vue.js), plus Paramètres (parametres-vue.js et ici).
 // Tout texte venu de l'utilisateur, d'un lot, d'un ordre ou du document de coordination passe par textContent, jamais
@@ -70,13 +70,13 @@
     try {
       res = await fetch(chemin, options);
     } catch (e) {
-      signalerArret(tx('Le cockpit est arrêté. Relance-le depuis son raccourci « Kaona Orchestrator », puis ferme cette fenêtre.'));
+      signalerArret(tx('Le cockpit est arrêté. Relance-le depuis son raccourci « Kaolu Orchestrator », puis ferme cette fenêtre.'));
       throw new Error(tx('cockpit injoignable'));
     }
     const donnees = await res.json().catch(() => ({ erreur: tx('réponse illisible ({statut})', { statut: res.status }) }));
     // Session absente (adresse d'ouverture déjà servie, cookie perdu, page ouverte à la main) : le dire une fois.
     if (res.status === 403 && donnees.erreur === 'jeton refusé') {
-      signalerArret(tx('Session du cockpit non ouverte dans cette fenêtre. Rouvre le cockpit depuis son raccourci « Kaona Orchestrator », puis ferme cette fenêtre.'));
+      signalerArret(tx('Session du cockpit non ouverte dans cette fenêtre. Rouvre le cockpit depuis son raccourci « Kaolu Orchestrator », puis ferme cette fenêtre.'));
     }
     if (!res.ok) {
       const e = new Error(donnees.erreur || tx('erreur {statut}', { statut: res.status }));
@@ -1373,7 +1373,7 @@
       }
       quitte = true;
       fermerParametres();
-      signalerArret(tx('Redémarrage de Kaona Orchestrator…'));
+      signalerArret(tx('Redémarrage de Kaolu Orchestrator…'));
     } catch (e) {
       bouton.disabled = false;
       if (e.statut === 409 && e.donnees && e.donnees.terminauxActifs) {

@@ -1,4 +1,4 @@
-/* Kaona Orchestrator : design de la suite Kaona (mêmes jetons que les autres applications de la suite), barre latérale à gauche,
+/* Kaolu Orchestrator : design de la suite Kaolu (mêmes jetons que les autres applications de la suite), barre latérale à gauche,
    police Inter locale, thème Sombre par défaut et thème Clair (Paramètres), sans aucune ressource extérieure. */
 
 /* (09/12) Police Inter de la suite (variable 100-900), servie par le cockpit (/fonts/, licence SIL OFL 1.1 :
@@ -167,7 +167,7 @@ html.i18n-attente body { visibility: hidden; }
 ::-webkit-scrollbar-corner { background: transparent; }
 
 /* ---------------------------------------------------------------------------
-   Barre latérale (suite Kaona) : la marque en haut, les trois modes au milieu, les actions utilitaires en bas.
+   Barre latérale (suite Kaolu) : la marque en haut, les trois modes au milieu, les actions utilitaires en bas.
    Dans l'application de bureau, sa tête fait glisser la fenêtre ; sur le Mac, les feux tricolores y sont incrustés en
    haut à gauche (env(titlebar-area-x) > 0 seulement là) et la marque passe juste en dessous. */
 .kad-side {

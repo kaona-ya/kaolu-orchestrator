@@ -135,7 +135,7 @@
     if (v.action) return tx('Dernière action : {action}', { action: v.action });
     return v.fin === null ? tx('Démarrage…') : '';
   }
-  // (09/12) Thèmes de la suite Kaona : Sombre (par défaut) et Clair, choisis dans Paramètres. Le fond est celui du cadre
+  // (09/12) Thèmes de la suite Kaolu : Sombre (par défaut) et Clair, choisis dans Paramètres. Le fond est celui du cadre
   // du terminal (--kad-term-bg de style.css) ; le thème de la page (<html data-theme>) choisit, et un changement de thème
   // repeint tous les terminaux ouverts (appliquerTheme).
   const THEMES = {

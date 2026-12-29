@@ -713,7 +713,7 @@ function creerMiroir({
       }
     }
     // Le marqueur d'abord : un marqueur tiers (dossier d'un autre outil) arrête tout.
-    const marqueur = ecrireAtomique(cible, MARQUEUR, `${JSON.stringify({ v: 1, outil: 'Kaona Orchestrateur, miroir de contexte (Bêta)', sensUnique: true, ecrit: new Date(horloge()).toISOString(), note: 'Dossier écrit par le cockpit, jamais relu par lui. Ne rien y déposer pour lui.' }, null, 2)}\n`, connus);
+    const marqueur = ecrireAtomique(cible, MARQUEUR, `${JSON.stringify({ v: 1, outil: 'Kaolu Orchestrateur, miroir de contexte (Bêta)', sensUnique: true, ecrit: new Date(horloge()).toISOString(), note: 'Dossier écrit par le cockpit, jamais relu par lui. Ne rien y déposer pour lui.' }, null, 2)}\n`, connus);
     if (!marqueur.ecrit) {
       throw erreur(`${MARQUEUR} : ${marqueur.raison} (dossier d'un autre outil, ou registre du cockpit perdu : choisis un autre dossier, ou retire ce fichier si ce dossier est bien celui du miroir)`, 409);
     }

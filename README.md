@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="public/icone.png" alt="Kaona Orchestrator" width="112" height="112">
+  <img src="public/icone.png" alt="Kaolu Orchestrator" width="112" height="112">
 </p>
 
-<h1 align="center">Kaona Orchestrator</h1>
+<h1 align="center">Kaolu Orchestrator</h1>
 
 <p align="center">
   Run several Claude Code sessions side by side, planned by a web orchestrator. Local only.
@@ -54,8 +54,8 @@ launch with one click.
 ### 2. Get the code and install
 
 ```bash
-git clone https://github.com/kaona-ya/kaona-orchestrator.git
-cd kaona-orchestrator
+git clone https://github.com/kaona-ya/kaolu-orchestrator.git
+cd kaolu-orchestrator
 npm install
 ```
 
@@ -70,11 +70,11 @@ npm start
 Or without a terminal:
 
 - **Windows:** double-click `start-windows.vbs`. To get a shortcut, run `npm run shortcut` (or double-click
-  `creer-raccourci.vbs`): it creates `Kaona Orchestrator.lnk` in the folder **and on your Desktop**. Right-click it,
+  `creer-raccourci.vbs`): it creates `Kaolu Orchestrator.lnk` in the folder **and on your Desktop**. Right-click it,
   then *Pin to taskbar*.
 - **macOS:** double-click `start-macos.command`. The first time, macOS may block it: right-click it, choose *Open*,
   then *Open* again. If the file isn't executable after a download, run `chmod +x start-macos.command`.
-  `npm run app:mac` builds `~/Applications/Kaona Orchestrator.app` for the Dock and Launchpad.
+  `npm run app:mac` builds `~/Applications/Kaolu Orchestrator.app` for the Dock and Launchpad.
 
 ---
 
@@ -268,9 +268,9 @@ npm test
 
 `assets/icone-source.png` (1024 px) is the source. `python scripts/creer-icones.py` (Pillow) rebuilds `icone.ico`
 (Windows, 16 to 256 px), `public/icone.png` (favicon and sidebar) and `electron/icone-mac.png` (macOS: an 824 px body
-on a 1024 px canvas, like other Dock icons), with the same rounded mask as the other Kaona apps.
+on a 1024 px canvas, like other Dock icons), with the same rounded mask as the other Kaolu apps.
 
-The interface uses the Kaona design tokens and the Inter typeface, served by the app itself from `public/fonts/`
+The interface uses the Kaolu design tokens and the Inter typeface, served by the app itself from `public/fonts/`
 (SIL Open Font License 1.1, `public/fonts/OFL.txt`): the page loads nothing from outside.
 
 ## License
@@ -303,8 +303,8 @@ lances d'un clic.
    - **Claude Code CLI installé et connecté** : lance `claude` une fois dans un terminal, puis `/login`.
 2. **Récupérer et installer** :
    ```bash
-   git clone https://github.com/kaona-ya/kaona-orchestrator.git
-   cd kaona-orchestrator
+   git clone https://github.com/kaona-ya/kaolu-orchestrator.git
+   cd kaolu-orchestrator
    npm install
    ```
 3. **Lancer** : `npm start`. Sans terminal :

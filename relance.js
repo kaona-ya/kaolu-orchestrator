@@ -1,13 +1,13 @@
 'use strict';
-// Relance de Kaona Orchestrator après une mise à jour (Paramètres > Mises à jour > Redémarrer). Lancé par le serveur,
+// Relance de Kaolu Orchestrator après une mise à jour (Paramètres > Mises à jour > Redémarrer). Lancé par le serveur,
 // détaché, juste avant qu'il s'arrête : `node relance.js --attendre <pid> [--attendre <pid>] [--npm-ci] [--raccourci]
 // --mode bureau|fenetre`. Arguments en liste fermée ; rien ne vient d'une page.
 // 1. Attend la fin des processus donnés (le serveur, et l'application de bureau qui le portait) : sous Windows,
 //    node_modules (electron.exe, node-pty) reste verrouillé tant qu'ils tournent.
 // 2. --npm-ci (package-lock.json a changé) : `npm ci` dans le dossier de l'application, par le Node du système et le
 //    npm-cli.js installé avec lui (chemin absolu, sans shell).
-// 3. --raccourci (icône changée) : Windows, le raccourci « Kaona Orchestrator.lnk » est refait s'il existait
-//    (creer-raccourci.vbs, par cscript) ; Mac, ~/Applications/Kaona Orchestrator.app est refaite si elle existait.
+// 3. --raccourci (icône changée) : Windows, le raccourci « Kaolu Orchestrator.lnk » est refait s'il existait
+//    (creer-raccourci.vbs, par cscript) ; Mac, ~/Applications/Kaolu Orchestrator.app est refaite si elle existait.
 // 4. Rouvre l'application : bureau = l'Electron de node_modules sur ce dossier ; fenetre = `node serveur.js --fenetre`.
 // Le dossier de données (KAONA_ORCHESTRATOR_DATA_DIR) suit par l'environnement. Journal : taches/mise-a-jour.log.
 
@@ -97,11 +97,11 @@ async function principal() {
   }
 
   if (a.raccourci) {
-    if (process.platform === 'win32' && fs.existsSync(path.join(ICI, 'Kaona Orchestrator.lnk'))) {
+    if (process.platform === 'win32' && fs.existsSync(path.join(ICI, 'Kaolu Orchestrator.lnk'))) {
       const cscript = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'cscript.exe');
       const r = await lancer(cscript, ['//nologo', path.join(ICI, 'creer-raccourci.vbs')], { timeout: 60000 });
       journal(r.ok ? '[relance] raccourci refait' : `[relance] raccourci non refait : ${r.message}`);
-    } else if (process.platform === 'darwin' && fs.existsSync(path.join(os.homedir(), 'Applications', 'Kaona Orchestrator.app'))) {
+    } else if (process.platform === 'darwin' && fs.existsSync(path.join(os.homedir(), 'Applications', 'Kaolu Orchestrator.app'))) {
       const r = await lancer('/bin/bash', [path.join(ICI, 'creer-app-macos.sh')], { timeout: 5 * 60 * 1000 });
       journal(r.ok ? '[relance] application du Mac refaite' : `[relance] application du Mac non refaite : ${r.message}`);
     }

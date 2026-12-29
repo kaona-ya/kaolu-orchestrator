@@ -174,12 +174,12 @@ test('bureau : fenêtre sans cadre (boutons dessinés par la page), fond du thè
   assert.match(fs.readFileSync(path.join(__dirname, 'public', 'style.css'), 'utf8'), /--barre-h: 48px;/, 'même hauteur que la barre du haut');
   assert.ok(Object.isFrozen(politique.optionsBarre('win32')));
   // Le titre de la fenêtre : les deux noms de l'application seulement ; la page n'en impose aucun autre.
-  assert.equal(politique.titreDe('fr'), 'Kaona Orchestrateur');
-  assert.equal(politique.titreDe('en'), 'Kaona Orchestrator');
-  assert.equal(politique.titreDe('de'), 'Kaona Orchestrateur');
-  assert.equal(politique.langueDuTitre('Kaona Orchestrator'), 'en');
-  assert.equal(politique.langueDuTitre('Kaona Orchestrateur'), 'fr');
-  for (const t of ['', 'kaona orchestrator', 'Kaona Orchestrator ', 'Mise à jour urgente', null, 42, {}]) assert.equal(politique.langueDuTitre(t), null, String(t));
+  assert.equal(politique.titreDe('fr'), 'Kaolu Orchestrateur');
+  assert.equal(politique.titreDe('en'), 'Kaolu Orchestrator');
+  assert.equal(politique.titreDe('de'), 'Kaolu Orchestrateur');
+  assert.equal(politique.langueDuTitre('Kaolu Orchestrator'), 'en');
+  assert.equal(politique.langueDuTitre('Kaolu Orchestrateur'), 'fr');
+  for (const t of ['', 'kaona orchestrator', 'Kaolu Orchestrator ', 'Mise à jour urgente', null, 42, {}]) assert.equal(politique.langueDuTitre(t), null, String(t));
   // Textes natifs (menu contextuel, menu du Mac, dialogues) dans les deux langues, mêmes clés.
   const fr = politique.textesNatifs('fr');
   const en = politique.textesNatifs('en');
@@ -556,7 +556,7 @@ test('bureau : fichiers de l\'application (aucun shell, processus cachés, insta
   assert.match(code, /e\.sender === wc/);
   assert.match(code, /BORDS = \/\^\(n\|s\|e\|w\|ne\|nw\|se\|sw\)\$\//);
   // Le dossier de données de l'application n'est jamais dans le dépôt.
-  const ignore = spawnSync('git', ['check-ignore', '-q', path.join(__dirname, 'Kaona Orchestrateur.lnk')], { cwd: __dirname, windowsHide: true });
+  const ignore = spawnSync('git', ['check-ignore', '-q', path.join(__dirname, 'Kaolu Orchestrateur.lnk')], { cwd: __dirname, windowsHide: true });
   assert.equal(ignore.status, 0, 'le raccourci reste hors de git');
   // Le script macOS reste en LF (bash refuse les CRLF), forcé par .gitattributes.
   const attributs = fs.readFileSync(path.join(__dirname, '.gitattributes'), 'utf8');
@@ -637,7 +637,7 @@ test('Electron : essai réel (isolation, une seule page sans pont, session limit
     assert.deepEqual(r.restants, []);
     // (08/12) Fenêtre sans cadre : la barre du haut fait 48 px, se glisse, et laisse la place des boutons de la fenêtre ; un seul
     // cadre défile, sous elle.
-    assert.equal(r.titreFenetre, 'Kaona Orchestrateur');
+    assert.equal(r.titreFenetre, 'Kaolu Orchestrateur');
     assert.equal(r.barre.hauteur, 48);
     assert.equal(r.barre.glisser, 'drag');
     assert.equal(r.barre.defile, 'hidden/auto');
@@ -647,13 +647,13 @@ test('Electron : essai réel (isolation, une seule page sans pont, session limit
     // rechargement (serveur), puis retour au français.
     assert.deepEqual(r.anglais.manquants, []);
     assert.equal(r.anglais.lang, 'en');
-    assert.equal(r.anglais.titre, 'Kaona Orchestrator');
+    assert.equal(r.anglais.titre, 'Kaolu Orchestrator');
     assert.equal(r.anglais.onglet, 'Home');
     assert.equal(r.anglais.tout, 'Launch all');
-    assert.equal(r.titreFenetreEn, 'Kaona Orchestrator');
+    assert.equal(r.titreFenetreEn, 'Kaolu Orchestrator');
     assert.equal(r.langueFenetre, 'en');
     assert.equal(r.preferenceEcrite, 'en');
-    assert.equal(r.titrePirate, 'Kaona Orchestrator');
+    assert.equal(r.titrePirate, 'Kaolu Orchestrator');
     assert.equal(r.recharge.lang, 'en');
     assert.equal(r.recharge.onglet, 'Home');
     assert.equal(r.recharge.attente, false);
@@ -661,7 +661,7 @@ test('Electron : essai réel (isolation, une seule page sans pont, session limit
     assert.equal(r.francais.lang, 'fr');
     assert.equal(r.francais.onglet, 'Accueil');
     assert.equal(r.francais.tout, 'Tout lancer');
-    assert.equal(r.titreFenetreFr, 'Kaona Orchestrateur');
+    assert.equal(r.titreFenetreFr, 'Kaolu Orchestrateur');
     assert.deepEqual(r.languesVues, ['en', 'fr']);
     assert.deepEqual(r.erreursLangue, []);
     // Une donnée égale à une traduction (l'effort « medium » d'une carte) n'est jamais reprise pour sa clé française.

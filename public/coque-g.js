@@ -1,5 +1,5 @@
 'use strict';
-// Coque de la suite Kaona (direction G) : boutons de la fenêtre de bureau. Dans un navigateur, window.kaonaFenetre
+// Coque de la suite Kaolu (direction G) : boutons de la fenêtre de bureau. Dans un navigateur, window.kaonaFenetre
 // n'existe pas et rien n'est ajouté.
 (() => {
   const pont = window.kaonaFenetre;

@@ -301,7 +301,7 @@ Routes ajoutées au cockpit (`127.0.0.1`, jeton du bureau, `Host`, `Origin`, JSO
 ## Vérification visuelle
 
 La vérification de bout en bout (390 x 844, Chrome headless, sur la vraie adresse Tailscale) a été faite le
-9 décembre 2026 sur l'état du commit `8c46217`, en HTTP. Depuis, la page mobile a pris le style Kaona (police Inter,
+9 décembre 2026 sur l'état du commit `8c46217`, en HTTP. Depuis, la page mobile a pris le style Kaolu (police Inter,
 thèmes sombre et clair, bandeau « Lecture seule ») et ne propose plus de réponse libre ; l'accès est en HTTPS. **Une
 nouvelle vérification visuelle sur un vrai téléphone, avec un vrai certificat `tailscale cert`, reste à faire** avant
 la fusion.

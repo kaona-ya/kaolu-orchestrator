@@ -1,5 +1,5 @@
 'use strict';
-// Politique de sécurité de l'application de bureau « Kaona Orchestrator » (Electron), sans aucune dépendance à Electron :
+// Politique de sécurité de l'application de bureau « Kaolu Orchestrator » (Electron), sans aucune dépendance à Electron :
 // ces règles sont testées telles quelles par `node --test` (test-bureau.js), puis appliquées par coquille.js.
 //
 // Une seule page : la fenêtre du cockpit, qui charge la page du serveur local (http://127.0.0.1:<port>/) dans sa propre
@@ -15,18 +15,18 @@
 const path = require('path');
 
 const PARTITION_COCKPIT = 'persist:cockpit';
-const TITRE = 'Kaona Orchestrator';
+const TITRE = 'Kaolu Orchestrator';
 // (08/12) Bascule Français / English : le nom de l'application suit la langue de la page. Liste fermée : la page ne peut
 // donner à la fenêtre que l'un de ces deux titres (document.title), jamais un autre texte ; la coquille en déduit la
 // langue de ses textes natifs (menu contextuel, confirmation de fermeture, menu du Mac), sans preload ni canal IPC.
 const LANGUES = Object.freeze(['fr', 'en']);
-const TITRES = Object.freeze({ fr: 'Kaona Orchestrateur', en: TITRE });
+const TITRES = Object.freeze({ fr: 'Kaolu Orchestrateur', en: TITRE });
 // Barre de titre intégrée : la barre du haut de la page (48 px, filet du bas compris : .kad-top de style.css) remplace
 // celle du système. Mêmes couleurs que le fond du cockpit ; sous Windows, les boutons du système (réduire, agrandir,
 // fermer) sont dessinés par-dessus le coin droit de la page, au-dessus du filet ; sur le Mac, les feux tricolores à
 // gauche (hiddenInset).
 const BARRE_HAUTEUR = 48;
-// (09/12) Design de la suite Kaona : thème Sombre (par défaut, fond --k-bg #0b0c10) ou Clair (#f3f4f8), choisi dans
+// (09/12) Design de la suite Kaolu : thème Sombre (par défaut, fond --k-bg #0b0c10) ou Clair (#f3f4f8), choisi dans
 // Paramètres. Les contrôles de Windows prennent le fond et les symboles du thème : la page annonce sa couleur par
 // <meta name="theme-color"> (did-change-theme-color, côté coquille), et seules ces deux couleurs sont acceptées.
 const THEMES = Object.freeze(['sombre', 'clair']);

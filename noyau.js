@@ -1,5 +1,5 @@
 'use strict';
-// Noyau de Kaona Orchestrator : configuration (dépôts, comptes, modèles), arguments de claude, fichiers de tâche.
+// Noyau de Kaolu Orchestrator : configuration (dépôts, comptes, modèles), arguments de claude, fichiers de tâche.
 // Partagé par serveur.js (le serveur local), config.js (Paramètres), terminaux.js (terminaux intégrés) et relais.js (le
 // petit script lancé dans la console ou dans le pseudo-terminal). Aucune dépendance npm, aucun shell : tout ce qui part
 // vers un processus est un tableau d'arguments.
@@ -221,7 +221,7 @@ const DEPOTS_MAX = 50;
 const COMPTES_MAX = 10;
 const ID_COMPTE_DEFAUT = 'default';
 const LANGUES = ['fr', 'en'];
-// (09/12) Thème de l'interface (design de la suite Kaona) : Sombre par défaut, Clair au choix dans Paramètres.
+// (09/12) Thème de l'interface (design de la suite Kaolu) : Sombre par défaut, Clair au choix dans Paramètres.
 const THEMES = ['sombre', 'clair'];
 const THEME_DEFAUT = 'sombre';
 // Couleur d'accent de l'interface (liste fermée ; la première est celle par défaut).
@@ -1037,7 +1037,7 @@ function construireContexteClaude({ profils, comptes, modeles = [...MODELES_STAN
       ? `DOCUMENT DE COORDINATION (résumé ; ${etat.masquees} ligne(s) masquée(s) ; le fichier complet : ${fichierEtat}) :\n${etat.texte || '(rien à montrer)'}`
       : etat ? `DOCUMENT DE COORDINATION : résumé trop long pour ce contexte ; lis ${fichierEtat} avec l'outil Read.` : 'DOCUMENT DE COORDINATION : aucun.');
   const lignes = en ? [
-    `You are the read-only Claude orchestrator of the Kaona Orchestrator cockpit.`,
+    `You are the read-only Claude orchestrator of the Kaolu Orchestrator cockpit.`,
     `Read-only session: plan mode, tools ${outils} only. You never modify a file or run a command: you read, analyse and propose.`,
     'Your tasks will be reviewed, then launched by hand by the user, one click per launch, from "Cards to launch".',
     '',
@@ -1063,7 +1063,7 @@ function construireContexteClaude({ profils, comptes, modeles = [...MODELES_STAN
     'MY REQUEST:',
     demande.trim() || 'Review the coordination document and the terminals, then propose the next useful tasks.',
   ] : [
-    `Tu es l'${ORCH_NOM} du cockpit Kaona Orchestrator.`,
+    `Tu es l'${ORCH_NOM} du cockpit Kaolu Orchestrator.`,
     `Session en lecture seule : mode plan, outils ${outils} seulement. Tu ne modifies aucun fichier et ne lances aucune commande : tu lis, tu analyses, tu proposes.`,
     'Tes chantiers seront relus puis lancés à la main par l\'utilisateur, un clic par lancement, depuis « Cartes à lancer ».',
     '',
@@ -1554,7 +1554,7 @@ function construireContexte(profils, etatBrut, comptes = chargerComptes(), { mod
   const liste = profils.map((p) => `- ${p.id} : ${p.label}`).join('\n');
   const listeComptes = comptes.liste.map((c) => `- ${c.id} : ${c.label}${c.id === comptes.defaut ? (en ? ' (default)' : ' (par défaut)') : ''}`).join('\n');
   const lignes = en ? [
-    'You prepare tasks for my local Claude Code launcher (Kaona Orchestrator).',
+    'You prepare tasks for my local Claude Code launcher (Kaolu Orchestrator).',
     'Each task will be reviewed, then launched by hand (one by one, or together with "Launch all"), in the folder of the chosen profile.',
     '',
     'VALID PROFILES (copy the id exactly; no other is accepted):',
@@ -1577,7 +1577,7 @@ function construireContexte(profils, etatBrut, comptes = chargerComptes(), { mod
     'MY REQUEST:',
     '',
   ] : [
-    'Tu prépares des chantiers pour mon lanceur local de Claude Code (Kaona Orchestrator).',
+    'Tu prépares des chantiers pour mon lanceur local de Claude Code (Kaolu Orchestrator).',
     'Chaque chantier sera relu puis lancé à la main (un par un, ou ensemble avec « Tout lancer »), dans le dossier du profil choisi.',
     '',
     'PROFILS VALIDES (recopie l\'id exactement, aucun autre n\'est accepté) :',
@@ -1631,7 +1631,7 @@ function construireAmorcageGemini(profils, comptes = chargerComptes(), langue = 
       : 'Objectif : corriger le bouton de connexion qui reste grisé. Fichiers : public/login.js. Tests : npm test. Fini quand les tests passent et qu\'une PR est ouverte.',
   }]);
   const fr = [
-    'Tu es l\'orchestrateur externe de mon cockpit « Kaona Orchestrator ». Le cockpit lance et suit plusieurs sessions Claude Code (CLI) sur mon ordinateur, chacune dans son terminal. Tu ne lances rien toi-même : tu proposes, je relis, je clique.',
+    'Tu es l\'orchestrateur externe de mon cockpit « Kaolu Orchestrator ». Le cockpit lance et suit plusieurs sessions Claude Code (CLI) sur mon ordinateur, chacune dans son terminal. Tu ne lances rien toi-même : tu proposes, je relis, je clique.',
     '',
     'TON RÔLE',
     '1. Je te décris un objectif et je colle parfois des contextes (état d\'un dépôt, notes, erreurs). Tu le découpes en chantiers indépendants et tu me rends un lot JSON, que j\'importe dans le cockpit (« Importer le lot »).',
@@ -1691,7 +1691,7 @@ function construireAmorcageGemini(profils, comptes = chargerComptes(), langue = 
     'Pour commencer, réponds seulement « Prêt », puis une ligne qui résume ton rôle. Je t\'enverrai ensuite mon objectif.',
   ];
   const anglais = [
-    'You are the external orchestrator of my "Kaona Orchestrator" cockpit. The cockpit launches and monitors several Claude Code (CLI) sessions on my computer, each in its own terminal. You never launch anything yourself: you propose, I review, I click.',
+    'You are the external orchestrator of my "Kaolu Orchestrator" cockpit. The cockpit launches and monitors several Claude Code (CLI) sessions on my computer, each in its own terminal. You never launch anything yourself: you propose, I review, I click.',
     '',
     'YOUR ROLE',
     '1. I describe a goal and sometimes paste context (repository state, notes, errors). You split it into independent tasks and give me a JSON batch, which I import into the cockpit ("Import batch").',

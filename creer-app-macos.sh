@@ -1,5 +1,5 @@
 #!/bin/bash
-# Kaona Orchestrator sur le Mac : crée (ou recrée) « Kaona Orchestrator.app » dans ~/Applications (ou le dossier donné
+# Kaolu Orchestrator sur le Mac : crée (ou recrée) « Kaolu Orchestrator.app » dans ~/Applications (ou le dossier donné
 # en argument), avec son icône. Ensuite : un double-clic, ou la garder dans le Dock.
 # - L'application est une copie de l'Electron installé par npm install (node_modules/electron), renommée : son nom, son
 #   identifiant (local.kaona.orchestrator) et son icône, puis signée localement (signature ad hoc, rien n'est envoyé). Elle ne contient pas le cockpit : elle charge electron/main.js de CE dossier, qui reste la seule source.
@@ -18,7 +18,7 @@ fi
 
 ICI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 DESTINATION="${1:-$HOME/Applications}"
-NOM="Kaona Orchestrator"
+NOM="Kaolu Orchestrator"
 APPLI="$DESTINATION/$NOM.app"
 IDENTIFIANT="local.kaona.orchestrator"
 
@@ -38,7 +38,7 @@ fi
 
 # Dépendances (node-pty, ws, Electron) : npm install, seulement s'il n'a pas encore été fait.
 if [ ! -d "$ICI/node_modules/electron" ] || [ ! -d "$ICI/node_modules/node-pty" ]; then
-  echo "[kaona] npm install dans $ICI…"
+  echo "[kaolu] npm install dans $ICI…"
   (cd "$ICI" && PATH="$(dirname "$NODE"):$PATH" npm install)
 fi
 
@@ -66,8 +66,8 @@ mkdir -p "$APP"
 "$NODE" -e '
   const fs = require("fs");
   const [app, main, node] = process.argv.slice(1);
-  fs.writeFileSync(`${app}/package.json`, JSON.stringify({ name: "kaona-orchestrator", productName: "Kaona Orchestrator", version: "1.0.0", private: true, main: "index.js" }, null, 2) + "\n");
-  fs.writeFileSync(`${app}/index.js`, `"use strict";\n// Point d entree de Kaona Orchestrator.app : le cockpit reste dans son dossier.\n// Application ouverte depuis le Finder ou le Dock : pas de PATH du shell. Le Node trouvé à la création de cette application\n// (nvm, fnm, asdf, mise, Homebrew…) est transmis à electron/politique.js (trouverNode) et ajouté au PATH des sessions.\nif (!process.env.KAONA_NODE) process.env.KAONA_NODE = ${JSON.stringify(node)};\nrequire(${JSON.stringify(main)});\n`);
+  fs.writeFileSync(`${app}/package.json`, JSON.stringify({ name: "kaolu-orchestrator", productName: "Kaolu Orchestrator", version: "1.0.0", private: true, main: "index.js" }, null, 2) + "\n");
+  fs.writeFileSync(`${app}/index.js`, `"use strict";\n// Point d entree de Kaolu Orchestrator.app : le cockpit reste dans son dossier.\n// Application ouverte depuis le Finder ou le Dock : pas de PATH du shell. Le Node trouvé à la création de cette application\n// (nvm, fnm, asdf, mise, Homebrew…) est transmis à electron/politique.js (trouverNode) et ajouté au PATH des sessions.\nif (!process.env.KAONA_NODE) process.env.KAONA_NODE = ${JSON.stringify(node)};\nrequire(${JSON.stringify(main)});\n`);
 ' "$APP" "$ICI/electron/main.js" "$NODE"
 
 # Nom, identifiant et icône de l'application.
@@ -94,7 +94,7 @@ iconutil -c icns "$JEU" -o "$APPLI/Contents/Resources/orchestrateur.icns"
 rm -rf "$(dirname "$JEU")"
 
 # Signature ad hoc (locale) : le Mac à puce Apple refuse une application modifiée sans signature valide.
-codesign --force --deep --sign - "$APPLI" >/dev/null 2>&1 || echo "[kaona] signature ad hoc impossible : l'application peut demander une autorisation au premier lancement."
+codesign --force --deep --sign - "$APPLI" >/dev/null 2>&1 || echo "[kaolu] signature ad hoc impossible : l'application peut demander une autorisation au premier lancement."
 # Le Finder relit l'icône.
 touch "$APPLI"
 

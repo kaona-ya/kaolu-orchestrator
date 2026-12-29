@@ -1,5 +1,5 @@
 'use strict';
-// Application de bureau « Kaona Orchestrator » (Electron, Windows et macOS) : une fenêtre à elle, son icône, ni barre
+// Application de bureau « Kaolu Orchestrator » (Electron, Windows et macOS) : une fenêtre à elle, son icône, ni barre
 // de navigateur ni console.
 // - Le serveur local du cockpit (serveur.js) tourne à part, sous le Node du système : `node serveur.js --coquille`, sur
 //   127.0.0.1 et port éphémère, avec tous ses garde-fous (jeton, Host, Origin, listes fermées). La fenêtre charge sa page,
@@ -10,7 +10,7 @@
 //   demande au serveur d'ouvrir l'adresse choisie dans le navigateur par défaut, comme en mode navigateur.
 // - Une seule instance : un second lancement ramène la fenêtre ouverte.
 // Arguments (liste fermée) : --essai (le cockpit ne lance rien), --creer-raccourci (Windows : écrit
-// « Kaona Orchestrator.lnk » dans le dossier de l'application, avec l'AppUserModelID de l'application, puis quitte).
+// « Kaolu Orchestrator.lnk » dans le dossier de l'application, avec l'AppUserModelID de l'application, puis quitte).
 // Le mode navigateur reste le repli : `start-windows.vbs --navigateur` (ou lancer.cmd --console).
 // Barre de titre intégrée (le header de la page la remplace) et bascule Français / English : la langue est gardée par le
 // serveur dans config.json ; la coquille la lit au démarrage (dialogues, titre, menu du Mac), puis la suit par le titre
@@ -27,7 +27,7 @@ const { demarrerServeur, fermerProprement } = require('./serveur-local');
 const ICI = path.join(__dirname, '..');
 const ICONE_WINDOWS = path.join(ICI, 'icone.ico');
 const ICONE_MAC = path.join(__dirname, 'icone-mac.png');
-const RACCOURCI = path.join(ICI, 'Kaona Orchestrator.lnk');
+const RACCOURCI = path.join(ICI, 'Kaolu Orchestrator.lnk');
 // (Audit P1-2) Journaux dans le dossier des tâches (%LOCALAPPDATA%\KaonaOrchestrator\taches, ACL de l'utilisateur
 // seul), jamais dans %TEMP%.
 const JOURNAL = path.join(noyau.DOSSIER_TACHES, 'bureau.log');
@@ -86,7 +86,7 @@ if (creerRaccourci) {
         icon: ICONE_WINDOWS,
         iconIndex: 0,
         appUserModelId: politique.ID_APPLICATION,
-        description: 'Kaona Orchestrator : sessions Claude Code, cartes et chantiers (127.0.0.1)',
+        description: 'Kaolu Orchestrator : sessions Claude Code, cartes et chantiers (127.0.0.1)',
       });
     }
     journal(`[bureau] raccourci ${ok ? 'écrit' : 'non écrit'} : ${RACCOURCI}`);

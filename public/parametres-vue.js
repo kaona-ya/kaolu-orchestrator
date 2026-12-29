@@ -1,5 +1,5 @@
 'use strict';
-// Paramètres de Kaona Orchestrator, partie configuration (config.json, dans le dossier de données de l'application) :
+// Paramètres de Kaolu Orchestrator, partie configuration (config.json, dans le dossier de données de l'application) :
 // dépôts, comptes Claude Code, modèles en plus, dépôt de l'Orchestrateur Claude et document de coordination. La langue,
 // l'adresse de l'orchestrateur Web, les modules et le guide restent branchés par app.js, dans la même fenêtre.
 // - Tout passe par le serveur local (routes POST /api/config/…, clés exactes, fichier entier revalidé) : la page ne

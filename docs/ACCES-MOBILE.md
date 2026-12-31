@@ -1,6 +1,4 @@
-# Accès mobile distant (Tailscale) : conception et points d'audit
-
-Branche `feat/mobile-tailscale`. Pas fusionnée : à contre-auditer avant toute fusion sur `main`.
+# Accès mobile distant (Tailscale) : conception et modèle de menace
 
 ## En bref
 
@@ -23,7 +21,7 @@ un lot JSON.
 
 ## Démarrage et écoute (`acces-mobile.js`)
 
-1. **Interface (audit P1-2).** `detecterTailscale(os.networkInterfaces(), { plateforme, ipsConfirmees })` ne regarde que
+1. **Interface.** `detecterTailscale(os.networkInterfaces(), { plateforme, ipsConfirmees })` ne regarde que
    l'interface de Tailscale, par son nom exact :
    - Windows : `Tailscale` ; Linux : `tailscale0` ;
    - macOS : `utunN`, et seulement si Tailscale confirme l'adresse (les autres VPN utilisent aussi `utunN`).
@@ -34,7 +32,7 @@ un lot JSON.
 2. **Confirmation par Tailscale.** `tailscale status --json` (binaire à un chemin fixe et absolu, `execFile` sans shell,
    délai de 10 secondes) doit répondre `BackendState: Running`, lister l'adresse de l'interface dans
    `Self.TailscaleIPs` et donner un nom MagicDNS `*.ts.net` (`Self.DNSName`). Sinon : 409.
-3. **Certificat (audit P1-1).** `tailscale cert --cert-file - --key-file - <nom>` délivre le certificat et sa clé sur la
+3. **Certificat.** `tailscale cert --cert-file - --key-file - <nom>` délivre le certificat et sa clé sur la
    sortie standard : la clé ne touche jamais le disque, et reste en mémoire. Le serveur vérifie avec
    `crypto.X509Certificate` que le certificat est bien pour ce nom, que la clé va avec, et qu'il n'est pas expiré.
    - En cas d'échec (HTTPS Certificates éteint dans la console Tailscale, MagicDNS absent, Tailscale introuvable…), la
@@ -50,7 +48,7 @@ un lot JSON.
    - Si elle revient alors que l'accès est toujours voulu, l'écoute redémarre (avec la même confirmation et le même
      certificat exigés). Les appareils devront être appairés à nouveau. Un échec de réouverture attend 5 minutes avant
      le prochain essai.
-   - **(Audit P3-4)** La surveillance ne rouvre qu'une écoute qu'elle a elle-même fermée : jamais une écoute que ni le
+   - La surveillance ne rouvre qu'une écoute qu'elle a elle-même fermée : jamais une écoute que ni le
      lancement du cockpit ni Paramètres n'ont demandée, ni une écoute éteinte dans Paramètres.
 6. L'interrupteur `POST /api/mobile/activer { actif: true }` démarre d'abord l'écoute. Il n'écrit `actif: true` qu'une
    fois l'écoute démarrée : sans adresse Tailscale ou sans certificat, il répond 409 et rien n'est enregistré.
@@ -120,11 +118,11 @@ CORS préalable, à laquelle ce serveur ne répond jamais (pas d'en-tête `Acces
   `__Host-` interdit au navigateur d'accepter ce cookie sans `Secure`, avec un `Domain` ou hors de `Path=/`. Le serveur
   ne garde que son empreinte SHA-256, en mémoire. Le jeton n'apparaît jamais dans `config.json`, le journal, `etat()`
   ni la page.
-- **Jeton lié à l'adresse (audit P2-2).** Chaque appareil garde l'adresse Tailscale depuis laquelle il s'est appairé, et
+- **Jeton lié à l'adresse.** Chaque appareil garde l'adresse Tailscale depuis laquelle il s'est appairé, et
   le nom de son nœud (`tailscale whois`, à titre d'information). Paramètres affiche les deux. Un jeton présenté depuis
   une autre adresse est refusé, **et l'appareil est révoqué** : un cookie volé ne sert ni au voleur ni, ensuite, au
   téléphone légitime, qui devra s'appairer à nouveau. L'événement apparaît dans Paramètres et au journal.
-- **Nom du cookie par port (audit P3-2).** Les cookies ne sont pas isolés par port dans les navigateurs : le port fait
+- **Nom du cookie par port.** Les cookies ne sont pas isolés par port dans les navigateurs : le port fait
   partie du nom. Seul un cookie de ce nom exact compte ; un cookie d'un autre port, l'ancien nom sans `__Host-` ou un
   doublon n'est jamais compté comme un échec et ne bloque jamais l'appelant. Avec un doublon, le bon jeton passe.
 - **Limites.** Il y a 4 appareils au plus, chacun valable 24 heures. Un redémarrage du cockpit révoque tout.
@@ -137,7 +135,7 @@ CORS préalable, à laquelle ce serveur ne répond jamais (pas d'en-tête `Acces
   le cookie mobile, qui porte un autre nom et dont la valeur n'est connue de personne d'autre. Les tests vérifient les
   deux sens.
 
-## Droits du téléphone (audit P2-1)
+## Droits du téléphone
 
 | Droit (`config.json`, Paramètres) | Défaut | Ce qu'il ouvre |
 | --- | --- | --- |
@@ -203,16 +201,16 @@ Routes ajoutées au cockpit (`127.0.0.1`, jeton du bureau, `Host`, `Origin`, JSO
   (`bilan-session.js`) : jetons, clés, mots de passe (`db_password=`, `--password x`, « password is x »), lignes de
   `.env`, en-têtes `Authorization` (Bearer, Basic…), JWT, jetons GitLab/Hugging Face/npm/PyPI/webhooks, codes à usage
   unique, blocs de clé privée, identifiants dans une adresse, adresses IP privées. Un test vérifie que les deux
-  implémentations donnent le même résultat, et que les faux négatifs relevés par l'audit sont masqués.
-- **Anonymisation (audit P3-5).** Ensuite, les chemins de dossier personnel deviennent `~`, les adresses e-mail
+  implémentations donnent le même résultat, et que les faux négatifs connus sont masqués.
+- **Anonymisation.** Ensuite, les chemins de dossier personnel deviennent `~`, les adresses e-mail
   `(e-mail)` et les adresses 100.x `100.x.x.x`. Les messages d'erreur envoyés au téléphone perdent leurs chemins et
   les listes de profils ou de comptes valides.
 - **Dernières lignes.**
   1. Le serveur prend la fin du tampon (96 Ko).
   2. `suivi.nettoyer` retire les séquences d'échappement, ce qui recolle un secret coupé par un code de couleur.
-  3. Chaque ligne est coupée à 2 000 caractères. **(Audit P3-1)** Toutes les expressions sont linéaires (pas de `\s*`
+  3. Chaque ligne est coupée à 2 000 caractères. Toutes les expressions sont linéaires (pas de `\s*`
      voisins, pas de `/\s+$/`) : un test passe 96 Ko de blancs hostiles en moins d'une seconde.
-  4. **(Audit P2-3) Le serveur masque d'abord**, sur tout le texte lu, **puis** filtre le bruit : une ligne de spinner
+  4. **Le serveur masque d'abord**, sur tout le texte lu, **puis** filtre le bruit : une ligne de spinner
      qui porte un secret est masquée, jamais jetée avant le masquage. Une suite de lignes qui ressemblent à des
      morceaux de jeton est masquée en entier si un morceau ou une voisine l'est, ou si les morceaux recollés forment un
      secret (un jeton replié par le terminal, une clé coupée par un déplacement du curseur).
@@ -244,7 +242,7 @@ Routes ajoutées au cockpit (`127.0.0.1`, jeton du bureau, `Host`, `Origin`, JSO
 | Regard par-dessus l'épaule sur le code | 2 minutes, une seule fois, et l'appareil qui l'utilise apparaît dans Paramètres (adresse et nœud). |
 | Programme local sur le poste | Inchangé : il pouvait déjà joindre `127.0.0.1`. Il doit lui aussi s'appairer. |
 
-## Limites connues et points à auditer
+## Limites connues
 
 1. **Nom du poste rendu public.** `tailscale cert` obtient un certificat Let's Encrypt : le nom `<poste>.<tailnet>.ts.net`
    apparaît dans les journaux publics de transparence des certificats. C'est inhérent aux certificats de Tailscale ;
@@ -259,7 +257,7 @@ Routes ajoutées au cockpit (`127.0.0.1`, jeton du bureau, `Host`, `Origin`, JSO
    - TLS et le jeton lié à l'adresse ;
    - sous Linux, Tailscale ajoute en principe une règle de pare-feu (`ts-input`) contre ce cas.
 
-   Windows utilise le modèle d'hôte fort. **À évaluer par l'auditeur (audit P2-4)**, surtout pour le Mac. Ni la
+   Windows utilise le modèle d'hôte fort. Ce point concerne donc surtout le Mac. Ni la
    détection `utunN` confirmée ni l'écoute n'ont été essayées sur un vrai Mac : les tests les simulent.
 4. **Adresse IP refusée dans la barre.** Le `Host` doit être exactement `<nom>.ts.net:<port>`. Ouvrir
    `https://100.x.y.z:47821/` donne une erreur de certificat puis 403 ; il faut le lien affiché (ou le code QR).
@@ -288,11 +286,11 @@ Routes ajoutées au cockpit (`127.0.0.1`, jeton du bureau, `Host`, `Origin`, JSO
 | Exigence | Tests |
 | --- | --- |
 | 1. `127.0.0.1` par défaut | `cockpit : par défaut, 127.0.0.1 seulement, aucun serveur mobile…` ; `config.json : mobile…` ; `test.js` (clés de `config.json`, `mobile` éteint et en lecture seule) |
-| 2. Tailscale seulement (P1-2) | `100.64.0.0/10 seulement…` ; `détection stricte…` (Cellular, CloudflareWARP, wt0, Not-Tailscale-VPN, utunN confirmée) ; `sans adresse Tailscale, refus de démarrer…` ; `appelant hors 100.64.0.0/10…` ; `arrêt… l'adresse Tailscale qui disparaît` ; `adresse d'essai 127.0.0.1 seulement…` ; `vraie adresse Tailscale de ce poste` (sauté sans Tailscale) |
-| 3. HTTPS (P1-1) | `sans certificat HTTPS de Tailscale, l'activation est bloquée…` (consigne, autre nom, mauvaise clé, expiré, Tailscale muet, pas de `.ts.net`, adresse non confirmée, HTTP clair coupé) ; `mauvais nom TLS…` ; `cockpit : sans certificat Tailscale…` ; `surveillance… certificat renouvelé` |
-| 4. Authentification | `sans appareil appairé, tout est refusé en 401…` (HSTS, pas de CORS) ; `appairage par lien…` (cookie `__Host-`) ; `appairage par code court…` ; `rate-limit…` ; `jeton lié à l'adresse…` (P2-2) ; `seul le cookie de ce nom exact compte…` (P3-2) ; `révocation…` ; `cockpit : allumé, appairé, droits…, cloisonné…` |
-| 5. Droits (P2-1) | `lecture seule par défaut, « répondre » et « lancer » à part…` ; `cockpit : allumé, appairé, droits accordés puis retirés…` ; `cockpit : … les droits gardés valent dès le démarrage` |
-| 6. Masquage (P2-3, P3-1, P3-5) | `masquerSecrets du serveur identique…` ; `dernières lignes…` ; `masquer avant le filtre du bruit…` ; `expressions linéaires… chemins, e-mails et adresses retirés` ; `vue d'une session en liste fermée…` |
+| 2. Tailscale seulement | `100.64.0.0/10 seulement…` ; `détection stricte…` (Cellular, CloudflareWARP, wt0, Not-Tailscale-VPN, utunN confirmée) ; `sans adresse Tailscale, refus de démarrer…` ; `appelant hors 100.64.0.0/10…` ; `arrêt… l'adresse Tailscale qui disparaît` ; `adresse d'essai 127.0.0.1 seulement…` ; `vraie adresse Tailscale de ce poste` (sauté sans Tailscale) |
+| 3. HTTPS | `sans certificat HTTPS de Tailscale, l'activation est bloquée…` (consigne, autre nom, mauvaise clé, expiré, Tailscale muet, pas de `.ts.net`, adresse non confirmée, HTTP clair coupé) ; `mauvais nom TLS…` ; `cockpit : sans certificat Tailscale…` ; `surveillance… certificat renouvelé` |
+| 4. Authentification | `sans appareil appairé, tout est refusé en 401…` (HSTS, pas de CORS) ; `appairage par lien…` (cookie `__Host-`) ; `appairage par code court…` ; `rate-limit…` ; `jeton lié à l'adresse…` ; `seul le cookie de ce nom exact compte…` ; `révocation…` ; `cockpit : allumé, appairé, droits…, cloisonné…` |
+| 5. Droits | `lecture seule par défaut, « répondre » et « lancer » à part…` ; `cockpit : allumé, appairé, droits accordés puis retirés…` ; `cockpit : … les droits gardés valent dès le démarrage` |
+| 6. Masquage | `masquerSecrets du serveur identique…` ; `dernières lignes…` ; `masquer avant le filtre du bruit…` ; `expressions linéaires… chemins, e-mails et adresses retirés` ; `vue d'une session en liste fermée…` |
 | 7. Interface | `un appareil appairé (droits accordés) suit les sessions…` ; `test.js` : `Accès mobile : lancer, suivre, lire, répondre et fermer un vrai terminal intégré depuis le téléphone, sans orphelin` (HTTPS, faux relais dans un vrai pseudo-terminal) |
 | Bureau Electron | `test-bureau.js`, essai réel : le code QR (SVG en `data:`) s'affiche dans la fenêtre Electron (`naturalWidth > 0`) |
 | QR | `code QR (Reed-Solomon de référence…)` |
@@ -300,11 +298,10 @@ Routes ajoutées au cockpit (`127.0.0.1`, jeton du bureau, `Host`, `Origin`, JSO
 
 ## Vérification visuelle
 
-La vérification de bout en bout (390 x 844, Chrome headless, sur la vraie adresse Tailscale) a été faite le
-9 décembre 2026 sur l'état du commit `8c46217`, en HTTP. Depuis, la page mobile a pris le style Kaolu (police Inter,
-thèmes sombre et clair, bandeau « Lecture seule ») et ne propose plus de réponse libre ; l'accès est en HTTPS. **Une
-nouvelle vérification visuelle sur un vrai téléphone, avec un vrai certificat `tailscale cert`, reste à faire** avant
-la fusion.
+L'accès a été vérifié de bout en bout (390 x 844, Chrome headless, sur une vraie adresse Tailscale) quand il était encore
+en HTTP. Depuis, la page mobile a pris le style Kaolu (police Inter, thèmes sombre et clair, bandeau « Lecture seule »)
+et ne propose plus de réponse libre ; l'accès est en HTTPS. L'essai sur un vrai téléphone, avec un vrai certificat
+`tailscale cert`, n'a pas encore été fait.
 
 Captures (29 décembre 2026, données d'essai) : `docs/screenshots/mobile-sessions.png` et `docs/screenshots/mobile-import.png` (sans
 adresse réelle).

@@ -5,11 +5,11 @@
 //   127.0.0.1. Allumé dans Paramètres, il écoute en plus sur l'adresse IPv4 Tailscale de ce poste (100.64.0.0/10) et sur
 //   elle seule : jamais 0.0.0.0, jamais l'adresse du réseau local. Si l'adresse disparaît ou change, il s'arrête (et tous
 //   les appareils sont révoqués).
-// - (Audit P1-2) Détection stricte : l'interface nommée « Tailscale » (Windows) ou « tailscale0 » (Linux), une utunN
+// - Détection stricte : l'interface nommée « Tailscale » (Windows) ou « tailscale0 » (Linux), une utunN
 //   sous macOS ; l'adresse est ensuite confirmée par Tailscale lui-même (`tailscale status --json`, binaire par chemin
 //   fixe, sans shell). Une autre interface en 100.64.0.0/10 (modem d'opérateur, Cloudflare WARP, NetBird) n'est jamais
 //   prise, même seule.
-// - (Audit P1-1) HTTPS seulement, avec le certificat de `tailscale cert` pour le nom MagicDNS du poste (*.ts.net) :
+// - HTTPS seulement, avec le certificat de `tailscale cert` pour le nom MagicDNS du poste (*.ts.net) :
 //   sans certificat, l'accès reste éteint et Paramètres dit quoi faire. Il n'existe aucun HTTP en clair, ni en lecture
 //   ni en écriture. Cookie `__Host-` (Secure; HttpOnly; SameSite=Strict; Path=/), HSTS, SNI, Host et Origin exacts sur
 //   le nom *.ts.net et le port.
@@ -20,9 +20,9 @@
 //   l'appairage se fait depuis Paramètres (127.0.0.1 seulement) par un code QR / lien, ou un code court, à usage unique,
 //   valable 2 minutes, échangé par POST contre un jeton d'appareil (256 bits). Seule l'empreinte SHA-256 du jeton est
 //   gardée, en mémoire (jamais dans config.json ni le journal) : un redémarrage du cockpit révoque tout.
-// - (Audit P2-2) Le jeton est lié à l'adresse Tailscale de l'appareil qui l'a obtenu : présenté depuis une autre
+// - Le jeton est lié à l'adresse Tailscale de l'appareil qui l'a obtenu : présenté depuis une autre
 //   adresse, il est révoqué. Paramètres affiche cette adresse (et le nom du nœud quand Tailscale le donne).
-// - (Audit P2-1) Lecture seule par défaut : sessions et dernières lignes. Deux droits à part, éteints tant qu'ils ne
+// - Lecture seule par défaut : sessions et dernières lignes. Deux droits à part, éteints tant qu'ils ne
 //   sont pas cochés dans Paramètres : « répondre » (une option de menu réellement affichée, par son chiffre, et Fermer)
 //   et « lancer » (import d'un lot, lancement d'une carte dans un terminal intégré). Aucun texte libre n'est tapé dans
 //   un terminal depuis le téléphone ; un texte ou un prompt qui commence par « ! » ou « / » est refusé.
@@ -45,7 +45,7 @@ const qr = require('./qr');
 
 const PUBLIC = path.join(__dirname, 'public');
 const PORT_DEFAUT = 47821;
-// (Audit P1-1, P3-2) Préfixe __Host- : Secure, Path=/, sans Domain (le navigateur le refuse autrement) ; le port dans le
+// Préfixe __Host- : Secure, Path=/, sans Domain (le navigateur le refuse autrement) ; le port dans le
 // nom, et seul ce nom exact compte (un cookie d'un autre port ou d'un autre service est ignoré, jamais un échec).
 const PREFIXE_COOKIE = '__Host-kaona_mobile_';
 const ENTETE_MOBILE = 'x-kaona-mobile';
@@ -77,7 +77,7 @@ const CORPS_MAX = 256 * 1024;
 const LIGNES_DEFAUT = 40;
 const LIGNES_BORNES = [5, 120];
 const TAMPON_LU = 96 * 1024;
-// (Audit P3-1) Une ligne est bornée avant tout motif : aucune expression ne voit plus de 2000 caractères d'un coup.
+// Une ligne est bornée avant tout motif : aucune expression ne voit plus de 2000 caractères d'un coup.
 const LIGNE_MAX = 2000;
 const EVENEMENTS_MAX = 12;
 const ID_TERMINAL = /^[0-9a-f]{16}$/;
@@ -117,7 +117,7 @@ function estCgnat(adresse) {
   return o1 === 100 && o2 >= 64 && o2 <= 127;
 }
 
-// (Audit P1-2, P3-6) Les seuls noms d'interface pris pour Tailscale, en entier (jamais une sous-chaîne) : « Tailscale »
+// Les seuls noms d'interface pris pour Tailscale, en entier (jamais une sous-chaîne) : « Tailscale »
 // sous Windows, « tailscale0 » sous Linux ; sous macOS, une utunN, toujours confirmée par Tailscale.
 const UTUN = /^utun\d{1,3}$/;
 const nomsTailscale = (plateforme) => (plateforme === 'win32' ? ['Tailscale'] : ['tailscale0']);
@@ -246,7 +246,7 @@ function masquerSecrets(texte) {
 // Une adresse de réseau privé (100.64.0.0/10) ne masque pas toute la ligne pour le téléphone : elle est remplacée avant le filtre.
 const ADRESSE_TAILSCALE = /(?<![\d.])100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d{1,3}\.\d{1,3}(?!\d)/g;
 
-// (Audit P3-5) Ce que le téléphone n'a pas à lire, même sans secret : le dossier de l'utilisateur (remplacé par ~),
+// Ce que le téléphone n'a pas à lire, même sans secret : le dossier de l'utilisateur (remplacé par ~),
 // les e-mails, les adresses Tailscale. Motifs bornés, sans quantificateurs qui se chevauchent.
 function anonymiser(texte) {
   return String(texte)
@@ -256,7 +256,7 @@ function anonymiser(texte) {
     .replace(ADRESSE_TAILSCALE, '100.x.x.x');
 }
 
-// (Audit P3-5) Un message d'erreur pour le téléphone : sans chemin (remplacé), sans la liste des profils ou comptes
+// Un message d'erreur pour le téléphone : sans chemin (remplacé), sans la liste des profils ou comptes
 // valides, anonymisé, court.
 function messageMobile(message) {
   return anonymiser(String(message || '').slice(0, LIGNE_MAX)
@@ -271,7 +271,7 @@ const masque = (t) => (typeof t === 'string' ? anonymiser(masquerSecrets(t.repla
 // Le bruit des redessins de Claude Code, illisible sur un téléphone : images du spinner et compteurs (« ✻ Grooving… »,
 // « 416 thinking with low effort », « · 7s · ↓ 985 tokens », un chiffre ou une lettre seuls), pied de page et invite vide,
 // astuces. Restent les messages (●), les résultats d'outils (⎿), les options d'un menu (« 3. No ») et les fins de tour.
-// (Audit P3-1) Jamais deux \s* de suite ni « \s*.* » : les lignes arrivent sans blancs de fin (trimEnd).
+// Jamais deux \s* de suite ni « \s*.* » : les lignes arrivent sans blancs de fin (trimEnd).
 const BRUIT = [
   /^\s*(?:[✢✶✻✽*·]\s*)?[A-Z][a-z]+(?:ing|ed)…/,
   /thinking with \w+ effort|thought for \d+s\)/,
@@ -288,7 +288,7 @@ function bruit(l) {
   return lettres(l) < 2 || BRUIT.some((m) => m.test(l));
 }
 
-// (Audit P2-3) Un secret replié par le terminal, ou coupé par un déplacement de curseur, s'étale sur plusieurs lignes.
+// Un secret replié par le terminal, ou coupé par un déplacement de curseur, s'étale sur plusieurs lignes.
 // Une suite de lignes sans espace faites de caractères de jeton (avec un chiffre, une casse mêlée ou + / = _) est
 // masquée en entier si l'une d'elles l'est, si elle touche une ligne masquée, ou si ses morceaux recollés ressemblent à
 // un secret.
@@ -380,7 +380,7 @@ function normaliserCode(propose) {
   return String(propose).toUpperCase().replace(/[\s-]/g, '').replace(/[IL]/g, '1').replace(/O/g, '0').replace(/U/g, 'V');
 }
 
-// (Audit P3-2) Les valeurs des cookies de ce nom exact (10 au plus) ; les autres noms sont ignorés.
+// Les valeurs des cookies de ce nom exact (10 au plus) ; les autres noms sont ignorés.
 function cookiesNommes(entete, nom) {
   if (typeof entete !== 'string' || entete.length > 8192) return [];
   const valeurs = [];
@@ -469,13 +469,13 @@ function creerAccesMobile({
   let raison = null;
   let demarrage = null;
   let minuterie = null;
-  // (Audit P3-4) Écoute voulue : par un geste dans Paramètres ou au lancement du cockpit, jamais par la seule lecture
+  // Écoute voulue : par un geste dans Paramètres ou au lancement du cockpit, jamais par la seule lecture
   // de config.json. La surveillance ne rouvre que ce qu'elle a fermé elle-même (adresse disparue puis revenue).
   let voulu = false;
   let prochainEssai = 0;
   let renouvellement = null;
   let prochainRenouvellement = 0;
-  // (Audit P2-1) Droits du téléphone, lus au démarrage du cockpit puis changés par Paramètres seulement.
+  // Droits du téléphone, lus au démarrage du cockpit puis changés par Paramètres seulement.
   let droits = { repondre: false, lancer: false };
   try {
     const c = config();
@@ -524,7 +524,7 @@ function creerAccesMobile({
       const cle = empreinte(v);
       const a = appareils.get(cle);
       if (!a) continue;
-      // (Audit P2-2) Présenté depuis une autre adresse que celle de l'appairage : jeton volé, appareil révoqué.
+      // Présenté depuis une autre adresse que celle de l'appairage : jeton volé, appareil révoqué.
       if (a.ip !== distante) {
         appareils.delete(cle);
         noter('jeton-ailleurs', a, distante);
@@ -601,7 +601,7 @@ function creerAccesMobile({
     return id;
   };
 
-  // (Audit P2-1) Un droit coché dans Paramètres, sinon 403 : lecture seule.
+  // Un droit coché dans Paramètres, sinon 403 : lecture seule.
   function exiger(droit) {
     if (!droits[droit]) throw new noyau.ErreurLanceur(`${droit === 'repondre' ? 'répondre' : 'lancer'} depuis le téléphone : désactivé dans Paramètres (lecture seule)`, 403);
   }
@@ -627,7 +627,7 @@ function creerAccesMobile({
       return repondre(res, refus.statut, { erreur: refus.erreur }, refus.statut === 429 ? { 'Retry-After': String(BLOCAGE_MS / 1000) } : {});
     }
     const distante = ipAppelant(req);
-    // (Audit P3-7) Une cible illisible : 400, sans pile au journal.
+    // Une cible illisible : 400, sans pile au journal.
     let url;
     try { url = new URL(req.url, ecoute.origine); } catch { req.resume(); return repondre(res, 400, { erreur: 'adresse illisible' }); }
 
@@ -713,7 +713,7 @@ function creerAccesMobile({
     if (!String(req.headers['content-type'] || '').startsWith('application/json')) { req.resume(); return repondre(res, 415, { erreur: 'JSON attendu' }); }
     const d = lireJson(await lireCorps(req));
     if (url.pathname === '/m/api/repondre') {
-      // (Audit P2-1) Une option de menu réellement affichée, par son chiffre seul (sans Entrée) ; jamais de texte libre.
+      // Une option de menu réellement affichée, par son chiffre seul (sans Entrée) ; jamais de texte libre.
       exiger('repondre');
       noyau.clesExactes(d, ['id', 'option'], 'requête');
       const id = idTerminal(d.id);
@@ -905,7 +905,7 @@ function creerAccesMobile({
 
   // Toutes les 15 secondes : l'adresse Tailscale écoutée est-elle toujours sur son interface ? Disparue ou changée :
   // arrêt. Revenue (accès toujours voulu et allumé dans config.json) : réouverture, avec la confirmation par Tailscale.
-  // Éteint dans config.json : arrêt. Jamais d'ouverture sur la seule foi de config.json (audit P3-4).
+  // Éteint dans config.json : arrêt. Jamais d'ouverture sur la seule foi de config.json.
   function verifier() {
     let actif = false;
     try { actif = config().actif === true; } catch { actif = false; }
@@ -946,7 +946,7 @@ function creerAccesMobile({
     return arreter('cockpit arrêté');
   }
 
-  // (Audit P2-1) Droits du téléphone, depuis Paramètres seulement.
+  // Droits du téléphone, depuis Paramètres seulement.
   function changerDroits(d) {
     const avant = droits;
     droits = { repondre: d.repondre === true, lancer: d.lancer === true };

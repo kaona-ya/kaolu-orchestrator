@@ -15,7 +15,7 @@ const noyau = require('./noyau');
 const ETAT_AFFICHE_MAX = 400 * 1024;
 const GIT_DELAI_MS = 6000;
 
-// (Audit P2-3) `git` est appelé par chemin absolu, comme claude et node : jamais par son seul nom, que Windows chercherait
+// `git` est appelé par chemin absolu, comme claude et node : jamais par son seul nom, que Windows chercherait
 // d'abord dans le dossier courant. Emplacements connus d'abord ; le PATH ne sert qu'à défaut, et seuls ses dossiers
 // absolus comptent. Introuvable : les dépôts s'affichent sans statut Git (git() renvoie null).
 function candidatsGit({ plateforme = process.platform, env = process.env, maison = os.homedir() } = {}) {

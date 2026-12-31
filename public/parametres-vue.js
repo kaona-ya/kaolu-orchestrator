@@ -120,12 +120,12 @@
         ' ',
         el('span', 'kad-muted', tx('appairé à {cree}, vu à {vu}, valable jusqu\'à {expire}', { cree: heureDe(a.cree), vu: heureDe(a.vu), expire: heureDe(a.expire) })),
       );
-      // (Audit P2-2) L'adresse Tailscale à laquelle le jeton est lié, et le nom du nœud quand Tailscale le donne.
+      // L'adresse Tailscale à laquelle le jeton est lié, et le nom du nœud quand Tailscale le donne.
       li.append(el('div', null, a.noeud ? tx('Adresse Tailscale {ip} ({noeud})', { ip: a.ip, noeud: a.noeud }) : tx('Adresse Tailscale {ip}', { ip: a.ip })));
       if (a.agent) li.append(el('div', 'kad-muted', a.agent));
       return li;
     }));
-    // (Audit P2-1) Ce que les téléphones ont fait : chaque réponse, fermeture et lancement est signalé ici.
+    // Ce que les téléphones ont fait : chaque réponse, fermeture et lancement est signalé ici.
     const evenements = mobile.evenements || [];
     $('mobile-activite').hidden = !evenements.length;
     $('mobile-evenements').replaceChildren(...evenements.map((e) => {

@@ -41,7 +41,7 @@ function ouvrirAilleurs(adresse, journal) {
 // Session
 
 // Session du cockpit : l'origine du serveur local et son WebSocket, rien d'autre ; presse-papiers seulement.
-// (08/12, audit P1-1) La session pose elle-même le jeton (X-Lanceur-Jeton) sur les requêtes vers le serveur, page et
+// La session pose elle-même le jeton (X-Lanceur-Jeton) sur les requêtes vers le serveur, page et
 // WebSocket compris (politique.entetesCockpit) : la page ne le reçoit jamais.
 function durcirSessionCockpit(ses, origine, jeton) {
   politique.validerOrigine(origine);

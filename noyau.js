@@ -102,7 +102,7 @@ const FLAGS_INTERDITS = [
 const LIGNE_MAX = 32000;
 const PROMPT_MAX = 24000;
 
-// (Audit P1-2) Fichiers de tâche (le prompt), marqueurs de session, instance.json et journaux : jamais dans %TEMP%
+// Fichiers de tâche (le prompt), marqueurs de session, instance.json et journaux : jamais dans %TEMP%
 // (Everyone:FullControl sur certains postes), mais dans le dossier de données de l'application, sous le profil de
 // l'utilisateur. Sous Windows, l'ACL du dossier de données et du dossier des tâches est posée explicitement à chaque
 // démarrage (securiserDossierTaches) : héritage coupé, contrôle total pour l'utilisateur courant et SYSTEM seulement,
@@ -1207,7 +1207,7 @@ function trouverTerminal({ plateforme = process.platform } = {}) {
 
 // Profils de ces navigateurs : dans le dossier de données de l'application (navigateurs/), jamais ailleurs.
 const DOSSIER_APPLI = path.join(DOSSIER_DONNEES, 'navigateurs');
-// (Audit P1-1) L'adresse ouverte porte le secret d'ouverture à usage unique (mode navigateur) : 64 caractères hex.
+// L'adresse ouverte porte le secret d'ouverture à usage unique (mode navigateur) : 64 caractères hex.
 const ADRESSE_LOCALE = /^http:\/\/127\.0\.0\.1:\d{2,5}\/(?:\?ouverture=[0-9a-f]{64})?$/;
 
 function trouverNavigateurs(existe = fs.existsSync, plateforme = process.platform) {
@@ -1277,7 +1277,7 @@ function argsRelaisIntegre(cheminTache, relais = RELAIS) {
 
 // Ouvre une adresse avec le programme par défaut du système, sans shell : rundll32 sous Windows, open sur le Mac.
 // `adresse` vient toujours du serveur (adresse locale du cockpit ou adresse Gemini revérifiée), jamais d'une requête.
-// (08/12, audit P1-3) rundll32 par son chemin absolu (%SystemRoot%\System32) : un rundll32.exe posé dans le dossier
+// rundll32 par son chemin absolu (%SystemRoot%\System32) : un rundll32.exe posé dans le dossier
 // courant ou plus tôt dans le PATH n'est jamais pris.
 const RUNDLL32 = path.win32.join(SYSTEM32, 'rundll32.exe');
 function commandeOuvrir(adresse, plateforme = process.platform) {
@@ -1307,7 +1307,7 @@ function lireCookie(entete, nom) {
   return n === 1 ? valeur : null;
 }
 
-// (08/12, audit P1-1) Authentification d'une requête du cockpit, partagée par les routes /api et l'upgrade WebSocket.
+// Authentification d'une requête du cockpit, partagée par les routes /api et l'upgrade WebSocket.
 // Le jeton n'est plus jamais écrit dans la page. Deux chemins :
 // - l'en-tête X-Lanceur-Jeton, posé par l'application de bureau sur les requêtes de sa session vers l'origine exacte du
 //   serveur (electron/coquille.js) : la page ne le voit pas ;

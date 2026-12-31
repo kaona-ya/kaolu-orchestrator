@@ -10,7 +10,7 @@
 //   processus restant (serveur, relais, petit-enfant) ;
 // - (08/12) la barre intégrée (contrôles natifs réservés) et la bascule Français / English : titre de la fenêtre en liste
 //   fermée, page traduite sans texte manquant, langue gardée par le serveur d'essai et relue au rechargement.
-// - (08/12, audit P1-1) le jeton : reçu par la coquille (canal IPC Node), jamais dans le DOM, les cookies ni /sante ; la
+// - le jeton : reçu par la coquille (canal IPC Node), jamais dans le DOM, les cookies ni /sante ; la
 //   page joint pourtant l'API et le WebSocket (en-tête posé par la session), un faux jeton de la page est remplacé ;
 //   sans la coquille (requête directe sans jeton), l'API refuse.
 // Avec KAONA_ESSAI_CAPTURES=<dossier>, la fenêtre est montrée et deux captures (FR, EN) y sont écrites (largeur : KAONA_ESSAI_LARGEUR, 1440 par défaut).
@@ -88,7 +88,7 @@ app.whenReady().then(async () => {
     await pause(1500);
     r.erreursChargement = [...erreurs];
 
-    // (08/12, audit P1-1) Le jeton n'est nulle part dans la page ; elle joint quand même l'API et le WebSocket.
+    // Le jeton n'est nulle part dans la page ; elle joint quand même l'API et le WebSocket.
     const html = await wc.executeJavaScript('document.documentElement.outerHTML');
     r.jetonDansPage = html.includes(info.jeton) || /lanceur-jeton/.test(html);
     r.cookiesPage = await wc.executeJavaScript('document.cookie');

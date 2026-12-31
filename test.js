@@ -361,7 +361,7 @@ test('serveur : 127.0.0.1 seulement, jeton, Host, Origin et liste fermée', asyn
 
     r = await requete(port, { entetes: { Host: hote } });
     assert.equal(r.statut, 200);
-    // (08/12, audit P1-1) Le jeton n'est plus jamais écrit dans la page.
+    // Le jeton n'est plus jamais écrit dans la page.
     assert.ok(!r.texte.includes(jeton));
     assert.doesNotMatch(r.texte, /lanceur-jeton|__JETON__/);
     assert.equal(r.entetes['set-cookie'], undefined, 'aucun cookie sans secret d\'ouverture');
@@ -866,7 +866,7 @@ test('chantiers : jeton exigé, document de coordination lu seulement si le modu
   const s = chantiers.lireStatut('# branch.oid abc\n# branch.head main\n# branch.upstream origin/main\n# branch.ab +2 -3\n1 .M N... 1 1 1 a b f1\n2 R. N... 1 1 1 a b R100 f2\tf3\nu UU N... 1 1 1 1 a b c f4\n? f5\n? f6\n');
   assert.deepEqual(s, { branche: 'main', amont: 'origin/main', avance: 2, retard: 3, modifies: 2, nonSuivis: 2, conflits: 1 });
   assert.equal(chantiers.lireStatut('# branch.head (detached)\n').branche, null);
-  // (Audit P2-3) git par chemin absolu : emplacements connus d'abord, dossiers absolus du PATH ensuite, jamais un nom nu.
+  // git par chemin absolu : emplacements connus d'abord, dossiers absolus du PATH ensuite, jamais un nom nu.
   const gitWin = chantiers.candidatsGit({ plateforme: 'win32', env: { PATH: 'C:\\outils;relatif', ProgramFiles: 'C:\\Program Files', 'ProgramFiles(x86)': 'C:\\Program Files (x86)', LOCALAPPDATA: 'C:\\Users\\l\\AppData\\Local' }, maison: 'C:\\Users\\l' });
   assert.deepEqual(gitWin, ['C:\\Program Files\\Git\\cmd\\git.exe', 'C:\\Program Files (x86)\\Git\\cmd\\git.exe', 'C:\\Users\\l\\AppData\\Local\\Programs\\Git\\cmd\\git.exe', 'C:\\outils\\git.exe']);
   assert.deepEqual(chantiers.candidatsGit({ plateforme: 'darwin', env: { PATH: '/usr/bin:rel' }, maison: '/Users/user' }), ['/opt/homebrew/bin/git', '/usr/local/bin/git', '/usr/bin/git']);
@@ -960,7 +960,7 @@ test('instance : reprise seulement si la sonde répond, jamais de jeton dans le 
   });
   try {
     const brut = fs.readFileSync(fichier, 'utf8');
-    // (08/12, audit P1-1) Un secret de reprise, jamais le jeton.
+    // Un secret de reprise, jamais le jeton.
     const info = JSON.parse(brut);
     assert.deepEqual(Object.keys(info).sort(), ['essai', 'pid', 'port', 'reprise']);
     assert.deepEqual({ pid: info.pid, port: info.port, essai: info.essai }, { pid: process.pid, port, essai: true });
@@ -1012,7 +1012,7 @@ test('fenêtre d\'application : Edge puis Chrome, arguments fixes, adresse local
   assert.deepEqual(noyau.trouverNavigateurs(() => false, 'win32'), []);
   const args = noyau.argsFenetre(tous[0], 'http://127.0.0.1:51234/');
   assert.equal(args[0], '--app=http://127.0.0.1:51234/');
-  // (08/12, audit P1-1) Le secret d'ouverture à usage unique, et rien d'autre, peut suivre l'adresse.
+  // Le secret d'ouverture à usage unique, et rien d'autre, peut suivre l'adresse.
   const secret = 'ab'.repeat(32);
   assert.equal(noyau.argsFenetre(tous[0], `http://127.0.0.1:51234/?ouverture=${secret}`)[0], `--app=http://127.0.0.1:51234/?ouverture=${secret}`);
   for (const adresse of [`http://127.0.0.1:1234/?ouverture=${secret}&x=1`, 'http://127.0.0.1:1234/?ouverture=abc', `http://127.0.0.1:1234/?jeton=${secret}`, `http://127.0.0.1:1234/x?ouverture=${secret}`]) {
@@ -1323,11 +1323,11 @@ test('démarrage caché : raccourci wscript, script sans console, aucun processu
   assert.match(vbs, /If Not fso\.FolderExists\(dossier & "\\node_modules"\) Then[\s\S]*?npm install[\s\S]*?WScript\.Quit 1/);
   // Repli : node tourne caché (style 0) et le script attend sa fin ; aucune console intermédiaire (cmd, lancer.cmd, cscript).
   assert.match(vbs, /sh\.Run\(commande, 0, True\)/);
-  // (Audit P1-3) Le Node de Program Files d'abord, le PATH seulement à défaut.
+  // Le Node de Program Files d'abord, le PATH seulement à défaut.
   assert.match(vbs, /nodeExe = sh\.ExpandEnvironmentStrings\("%ProgramFiles%"\) & "\\nodejs\\node\.exe"\r?\nIf Not fso\.FileExists\(nodeExe\) Then nodeExe = "node"/);
   assert.match(vbs, /commande = """" & nodeExe & """ """ & dossier & "\\serveur\.js"" --fenetre"/);
   for (const f of [vbs, fs.readFileSync(path.join(__dirname, 'creer-raccourci.vbs'), 'utf8')]) {
-    assert.doesNotMatch(f, /ExpandEnvironmentStrings\("%TEMP%"\)/, 'journaux hors de %TEMP% (audit P1-2)');
+    assert.doesNotMatch(f, /ExpandEnvironmentStrings\("%TEMP%"\)/, 'journaux hors de %TEMP%');
     assert.match(f, /\\KaonaOrchestrator\\taches/);
   }
   assert.doesNotMatch(vbs.replace(/^'.*$/gm, ''), /cmd(\.exe)?\b|lancer\.cmd|cscript|powershell/i);
@@ -1596,7 +1596,7 @@ test('WebSocket : refusé hors 127.0.0.1, avec un mauvais Host, une mauvaise Ori
     headers: Object.fromEntries(Object.entries({ host: controle.hote, origin: controle.origine, 'sec-websocket-protocol': 'kaona-terminaux', 'x-lanceur-jeton': controle.jeton, ...entetes }).filter(([, v]) => v !== undefined)),
   });
   assert.equal(terminauxModule.verifierUpgrade(req('127.0.0.1'), controle), null);
-  // (08/12, audit P1-1) Plus de jeton dans Sec-WebSocket-Protocol : en-tête (application de bureau) ou cookie de session
+  // Plus de jeton dans Sec-WebSocket-Protocol : en-tête (application de bureau) ou cookie de session
   // (mode navigateur, même origine seulement).
   const sansJeton = { 'x-lanceur-jeton': undefined };
   const cookie = `${controle.cookie.nom}=${controle.cookie.valeur}`;
@@ -3732,9 +3732,9 @@ test('barre de titre intégrée : la barre du haut sert de barre de titre (gliss
 });
 
 // ---------------------------------------------------------------------------
-// Audit de sécurité : P1-1 (jeton hors de la page), P1-2 (dossier des tâches), P1-3 (chemins absolus).
+// Sécurité : jeton hors de la page, dossier des tâches, chemins absolus.
 
-test('audit P1-1 : cookie de session lu une seule fois, jeton ou cookie de la même origine seulement', () => {
+test('sécurité : cookie de session lu une seule fois, jeton ou cookie de la même origine seulement', () => {
   assert.equal(noyau.lireCookie('a=1; kaona_orchestrator_5000=abc; b=2', 'kaona_orchestrator_5000'), 'abc');
   assert.equal(noyau.lireCookie('kaona_orchestrator_5000=abc; kaona_orchestrator_5000=def', 'kaona_orchestrator_5000'), null, 'deux fois : refusé');
   assert.equal(noyau.lireCookie('kaona_orchestrator_5001=abc', 'kaona_orchestrator_5000'), null, 'autre port');
@@ -3763,7 +3763,7 @@ test('audit P1-1 : cookie de session lu une seule fois, jeton ou cookie de la m�
   }
 });
 
-test('audit P1-1 : mode navigateur, secret d\'ouverture à usage unique échangé contre un cookie HttpOnly; SameSite=Strict', async (t) => {
+test('sécurité : mode navigateur, secret d\'ouverture à usage unique échangé contre un cookie HttpOnly; SameSite=Strict', async (t) => {
   const s = await demarrer({ essai: true, ouvrirNavigateur: false, journal: () => {} });
   try {
     const hote = `127.0.0.1:${s.port}`;
@@ -3824,7 +3824,7 @@ test('audit P1-1 : mode navigateur, secret d\'ouverture à usage unique échang�
   }
 });
 
-test('audit P1-1 : la page traduit la session absente (403 « jeton refusé ») ; le serveur ouvre ses fenêtres avec un secret', () => {
+test('sécurité : la page traduit la session absente (403 « jeton refusé ») ; le serveur ouvre ses fenêtres avec un secret', () => {
   const app = fs.readFileSync(path.join(__dirname, 'public', 'app.js'), 'utf8');
   assert.match(app, /res\.status === 403 && donnees\.erreur === 'jeton refusé'/);
   const serveurJs = fs.readFileSync(path.join(__dirname, 'serveur.js'), 'utf8');
@@ -3834,7 +3834,7 @@ test('audit P1-1 : la page traduit la session absente (403 « jeton refusé ») 
   assert.doesNotMatch(serveurJs, /journal\([^)]*(adresseOuverture|ouverture=)/, 'le secret ne part pas au journal');
 });
 
-test('audit P1-2 : tâches, marqueurs, instance et journaux hors de %TEMP%, dans un dossier à ACL explicite', () => {
+test('sécurité : tâches, marqueurs, instance et journaux hors de %TEMP%, dans un dossier à ACL explicite', () => {
   // Ici, le dossier de données d'essai (KAONA_ORCHESTRATOR_DATA_DIR) ; sur un poste, celui de l'application.
   assert.equal(noyau.DOSSIER_TACHES, path.join(process.env.KAONA_ORCHESTRATOR_DATA_DIR, 'taches'));
   assert.equal(noyau.FICHIER_CONFIG, path.join(process.env.KAONA_ORCHESTRATOR_DATA_DIR, 'config.json'));
@@ -3874,7 +3874,7 @@ test('audit P1-2 : tâches, marqueurs, instance et journaux hors de %TEMP%, dans
   }
 });
 
-test('audit P1-2 : ACL réelle du dossier des tâches (Windows : protégée, l\'utilisateur et SYSTEM seulement)', { skip: process.platform !== 'win32' ? 'Windows seulement' : false }, () => {
+test('sécurité : ACL réelle du dossier des tâches (Windows : protégée, l\'utilisateur et SYSTEM seulement)', { skip: process.platform !== 'win32' ? 'Windows seulement' : false }, () => {
   noyau.securiserDossierTaches();
   // Une tâche écrite y atterrit, et hérite des deux seuls droits.
   const tache = noyau.ecrireTache('api', 'principal', 'Objectif : essai de l\'ACL.');
@@ -3898,7 +3898,7 @@ test('audit P1-2 : ACL réelle du dossier des tâches (Windows : protégée, l\'
   }
 });
 
-test('audit P1-3 : aucun programme du système appelé par son seul nom (rundll32, icacls, whoami, taskkill)', () => {
+test('sécurité : aucun programme du système appelé par son seul nom (rundll32, icacls, whoami, taskkill)', () => {
   for (const f of ['noyau.js', 'serveur.js', 'terminaux.js', 'chantiers.js', 'mises-a-jour.js', 'relance.js', 'electron/serveur-local.js', 'electron/main.js']) {
     const code = fs.readFileSync(path.join(__dirname, f), 'utf8').split(/\r?\n/).filter((l) => !/^\s*\/\//.test(l)).join('\n');
     assert.doesNotMatch(code, /(exe:\s*|execFile(Sync)?\(\s*|spawn\(\s*)['"](rundll32|icacls|whoami|taskkill)(\.exe)?['"]/i, f);

@@ -159,7 +159,7 @@ test('mobile : 100.64.0.0/10 seulement (CGNAT de Tailscale), IPv4 pointée stric
   assert.equal(mobile.normaliserIp('::1'), null);
 });
 
-test('mobile (audit P1-2) : détection stricte, l\'interface Tailscale nommée ou utunN confirmée, jamais une autre adresse CGNAT seule', () => {
+test('mobile : détection stricte, l\'interface Tailscale nommée ou utunN confirmée, jamais une autre adresse CGNAT seule', () => {
   const detecter = (ifs, plateforme, ipsConfirmees = null) => mobile.detecterTailscale(ifs, { plateforme, ipsConfirmees });
   // Windows : « Tailscale » seulement ; Linux : « tailscale0 » seulement.
   assert.deepEqual(detecter(AVEC_TAILSCALE(), 'win32'), { ip: TS.address, interface: 'Tailscale' });
@@ -167,7 +167,7 @@ test('mobile (audit P1-2) : détection stricte, l\'interface Tailscale nommée o
   assert.match(detecter({ tailscale0: [TS] }, 'win32').erreur, /aucune adresse Tailscale.*« Tailscale »/);
   assert.match(detecter({ Tailscale: [TS] }, 'linux').erreur, /aucune adresse Tailscale.*« tailscale0 »/);
   assert.match(detecter(SANS_TAILSCALE(), 'win32').erreur, /aucune adresse Tailscale/);
-  // Les cas de l'audit, seuls sur le poste : modem d'opérateur, Cloudflare WARP, NetBird. Refusés partout.
+  // Seuls sur le poste : modem d'opérateur, Cloudflare WARP, NetBird. Refusés partout.
   const piegees = [
     { Cellular: [ipv4('100.72.14.9')], 'Wi-Fi': [LAN] },
     { CloudflareWARP: [ipv4('100.96.0.3')] },
@@ -180,7 +180,7 @@ test('mobile (audit P1-2) : détection stricte, l\'interface Tailscale nommée o
       assert.match(r.erreur, /aucune adresse Tailscale/);
     }
   }
-  // Nom en sous-chaîne (audit P3-6) : jamais pris, même énuméré avant la vraie interface.
+  // Nom en sous-chaîne : jamais pris, même énuméré avant la vraie interface.
   assert.deepEqual(detecter({ 'Not-Tailscale-VPN': [ipv4('100.70.0.9')], Tailscale: [TS] }, 'win32'), { ip: TS.address, interface: 'Tailscale' });
   assert.match(detecter({ 'Not-Tailscale-VPN': [ipv4('100.70.0.9')] }, 'win32').erreur, /aucune adresse/);
   // macOS : utunN, et seulement si Tailscale confirme l'adresse.
@@ -211,7 +211,7 @@ function vuesPage() {
   return ctx.window.KaonaTerminaux;
 }
 
-// (Audit P2-3) Les faux négatifs relevés : chacun doit être masqué.
+// Les faux négatifs relevés : chacun doit être masqué.
 const FAUX_NEGATIFS = [
   'db_password=hunter2', 'my_token: abcd1234', 'aws_secret_access_key = abc', 'mysql -u root --password hunter2', 'password is hunter2',
   'le mot de passe est hunter2', 'Authorization: Basic dXNlcjpwYXNz', 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0In0.abc', 'glpat-AbCdEf123456GhIjKl',
@@ -260,7 +260,7 @@ test('mobile : dernières lignes sans séquences d\'échappement, sans répétit
   assert.equal(mobile.dernieresLignes('● Edit(src/advisor.js)\nAdvisor Tool (experimental) is on and may use more tokens · /advisor\n · esc to interrupt', 10), '● Edit(src/advisor.js)');
 });
 
-test('mobile (audit P2-3) : masquer avant le filtre du bruit, et un secret coupé en deux lignes l\'est en entier', () => {
+test('mobile : masquer avant le filtre du bruit, et un secret coupé en deux lignes l\'est en entier', () => {
   // Une ligne de spinner qui porte le début d'une clé : le bloc est masqué même sans sa fin dans le tampon.
   const spinner = mobile.dernieresLignes('● Lecture du fichier\n✻ Reading… -----BEGIN RSA PRIVATE KEY-----\nMIIBOgIBAAJBAK\nq7Zx\nzz9', 10);
   assert.ok(!/MIIBOg|q7Zx|zz9/.test(spinner), spinner);
@@ -273,12 +273,12 @@ test('mobile (audit P2-3) : masquer avant le filtre du bruit, et un secret coup�
   const coupe = mobile.dernieresLignes('● Clé générée\r\nQ2xlZkRlVGVzdDEyMzQ1Ng\r\nNzhBYkNkRWZHaElqS2xNbg\r\n● Suite', 10);
   assert.ok(!coupe.includes('Q2xlZkRl') && !coupe.includes('NzhBYkNk'), coupe);
   assert.match(coupe, /● Suite$/);
-  // Les faux négatifs de l'audit, dans un tampon.
+  // Les faux négatifs connus, dans un tampon.
   const tampon = mobile.dernieresLignes(FAUX_NEGATIFS.join('\r\n'), 40);
   for (const s of ['hunter2', 'abcd1234', 'dXNlcjpwYXNz', 'eyJhbGci', 'glpat-', '482913']) assert.ok(!tampon.includes(s), s);
 });
 
-test('mobile (audit P3-1, P3-5) : expressions linéaires (96 Ko de blancs hostiles en moins d\'une seconde) ; chemins, e-mails et adresses retirés', () => {
+test('mobile : expressions linéaires (96 Ko de blancs hostiles en moins d\'une seconde) ; chemins, e-mails et adresses retirés', () => {
   for (const hostile of ['\u2003'.repeat(96 * 1024) + 'x', ' '.repeat(96 * 1024) + 'x', `${'\u2003'.repeat(48 * 1024)}❯${'\u2003'.repeat(48 * 1024)}x`, 'a_'.repeat(48 * 1024), `${'a'.repeat(96 * 1024)}@`]) {
     const debut = process.hrtime.bigint();
     mobile.dernieresLignes(hostile, 40);
@@ -395,7 +395,7 @@ test('mobile : sans adresse Tailscale, refus de démarrer (rien n\'écoute) ; ja
   assert.equal(m2.serveur(), null);
 });
 
-test('mobile (audit P1-1) : sans certificat HTTPS de Tailscale, l\'activation est bloquée avec une consigne ; aucun HTTP en clair', async () => {
+test('mobile : sans certificat HTTPS de Tailscale, l\'activation est bloquée avec une consigne ; aucun HTTP en clair', async () => {
   const refus = async (plus, motif) => {
     const m = creer({ hoteEcoute: '127.0.0.1', pairAutorise: boucleAutorisee, ...plus });
     await assert.rejects(m.demarrer(), (e) => e.statut === 409 && motif.test(e.message), String(motif));
@@ -461,7 +461,7 @@ test('mobile : appelant hors 100.64.0.0/10, mauvaise interface, mauvais nom TLS 
     const r = await requete(s2.port, { chemin: '/', entetes: s2.H, nomTls: 'autre.exemple-tailnet.ts.net', verifier: false });
     assert.equal(r.statut, 403);
     assert.match(r.json.erreur, /nom TLS/);
-    // Cible illisible (audit P3-7) : 400, rien au journal.
+    // Cible illisible : 400, rien au journal.
     const avant = s2.journal.length;
     const illisible = await new Promise((ok, ko) => {
       const req = https.request({ host: '127.0.0.1', port: s2.port, path: '//[', headers: s2.H, agent: false, servername: NOM_ESSAI, ca: CERT.cert }, (res) => { res.resume(); ok(res.statusCode); });
@@ -595,7 +595,7 @@ test('mobile : rate-limit, 5 codes faux bloquent l\'appelant (429 partout, code 
   }
 });
 
-test('mobile (audit P2-1) : lecture seule par défaut, « répondre » et « lancer » à part ; aucun texte libre, ni « ! » ni « / »', async () => {
+test('mobile : lecture seule par défaut, « répondre » et « lancer » à part ; aucun texte libre, ni « ! » ni « / »', async () => {
   const s = await demarrerMobile({}, { droits: {} });
   try {
     const cookie = await s.appairer();
@@ -679,7 +679,7 @@ test('mobile : un appareil appairé (droits accordés) suit les sessions (masqu�
     r = await requete(s.port, { methode: 'POST', chemin: '/m/api/extraire', entetes: P, corps: { texte: '```json\n[{"profil":"api","prompt":"Corrige le test","titre":"Test"}]\n```' } });
     assert.equal(r.statut, 200, r.texte);
     assert.deepEqual(r.json.lot, [{ profil: 'api', prompt: 'Corrige le test', titre: 'Test', compte: 'principal' }]);
-    // Lot refusé : la raison, sans la liste des profils ni des comptes valides (audit P3-5).
+    // Lot refusé : la raison, sans la liste des profils ni des comptes valides.
     r = await requete(s.port, { methode: 'POST', chemin: '/m/api/extraire', entetes: P, corps: { texte: '[{"profil":"inconnu","prompt":"x"}]' } });
     assert.equal(r.statut, 400);
     assert.match(r.json.erreur, /profil inconnu/);
@@ -701,7 +701,7 @@ test('mobile : un appareil appairé (droits accordés) suit les sessions (masqu�
   }
 });
 
-test('mobile (audit P2-2) : jeton lié à l\'adresse Tailscale de l\'appairage ; présenté d\'ailleurs, l\'appareil est révoqué', async () => {
+test('mobile : jeton lié à l\'adresse Tailscale de l\'appairage ; présenté d\'ailleurs, l\'appareil est révoqué', async () => {
   const s = await demarrerMobile();
   try {
     const cookie = await s.appairer(null, { 'X-Essai-Appelant': '100.80.1.2' });
@@ -724,7 +724,7 @@ test('mobile (audit P2-2) : jeton lié à l\'adresse Tailscale de l\'appairage ;
   }
 });
 
-test('mobile (audit P3-2) : seul le cookie de ce nom exact compte ; un autre port, un doublon ou l\'ancien nom ne bloquent jamais', async () => {
+test('mobile : seul le cookie de ce nom exact compte ; un autre port, un doublon ou l\'ancien nom ne bloquent jamais', async () => {
   const s = await demarrerMobile();
   try {
     const cookie = await s.appairer();
@@ -832,7 +832,7 @@ test('mobile : arrêt (écoute fermée, appareils révoqués) ; l\'adresse Tails
   }
 });
 
-test('mobile (audit P3-4) : la surveillance n\'ouvre jamais une écoute que personne n\'a demandée ; certificat renouvelé avant son échéance', async () => {
+test('mobile : la surveillance n\'ouvre jamais une écoute que personne n\'a demandée ; certificat renouvelé avant son échéance', async () => {
   const appelsCert = [];
   let maintenant = Date.parse('2026-12-09T12:00:00Z');
   const journal = [];

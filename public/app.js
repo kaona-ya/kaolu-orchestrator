@@ -14,7 +14,7 @@
 // dépôt) ou config.json hors règle : Paramètres s'ouvre tout seul.
 
 (function () {
-  // (08/12, audit P1-1) La page ne connaît plus le jeton de session : l'application de bureau le pose elle-même sur les
+  // La page ne connaît plus le jeton de session : l'application de bureau le pose elle-même sur les
   // requêtes vers le serveur ; en mode navigateur, le cookie de session (HttpOnly) part tout seul.
   const $ = (id) => document.getElementById(id);
   const tx = (texte, vars) => window.KaonaLangue.t(texte, vars);

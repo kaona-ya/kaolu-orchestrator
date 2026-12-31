@@ -8,7 +8,7 @@
 // - Ce qui tourne dans le pseudo-terminal est fixé par le serveur : `node relais.js <tâche> --integre`, la même chaîne que
 //   la console externe (tâche à usage unique, profil, compte et réglages revérifiés, marqueur de session). Aucun shell.
 // - WebSocket : les contrôles des routes /api sont refaits à l'upgrade (appelant 127.0.0.1, Host exact, Origin exact,
-//   protocole kaona-terminaux, authentification). (08/12, audit P1-1) La page ne connaît plus le jeton : l'application
+//   protocole kaona-terminaux, authentification). La page ne connaît plus le jeton : l'application
 //   de bureau pose X-Lanceur-Jeton sur la poignée de main WebSocket (session Electron) ; en mode navigateur, le cookie
 //   de session suffit (noyau.authentifierRequete). Plus de jeton dans Sec-WebSocket-Protocol.
 // - Les sessions ne meurent qu'à l'arrêt demandé (bouton Arrêter, Quitter confirmé, fermeture du cockpit) : une page

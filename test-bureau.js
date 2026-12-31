@@ -115,7 +115,7 @@ test('bureau : la fenêtre du cockpit ne charge que son serveur ; messages du se
   assert.ok(politique.navigationCockpitAutorisee(`${o}/#terminaux`, o));
   assert.equal(politique.navigationCockpitAutorisee('https://gemini.google.com/', o), false);
   assert.equal(politique.navigationCockpitAutorisee('http://localhost:54321/', o), false);
-  // (08/12, audit P1-1) « pret » porte le jeton de session (64 hex), jamais autre chose.
+  // « pret » porte le jeton de session (64 hex), jamais autre chose.
   const j = 'ab'.repeat(32);
   assert.deepEqual(politique.lireMessageServeur({ t: 'pret', origine: o, pid: 12, jeton: j }), { t: 'pret', origine: o, pid: 12, jeton: j });
   assert.equal(politique.lireMessageServeur({ t: 'pret', origine: 'http://evil.example:5000', pid: 12, jeton: j }), null);
@@ -131,7 +131,7 @@ test('bureau : la fenêtre du cockpit ne charge que son serveur ; messages du se
   assert.match(politique.texteConfirmation(1).boutons[1], /Arrêter 1 terminal et quitter/);
 });
 
-test('bureau : jeton posé par la session sur le serveur du cockpit seulement (page et WebSocket), jamais confié ailleurs (audit P1-1)', () => {
+test('bureau : jeton posé par la session sur le serveur du cockpit seulement (page et WebSocket), jamais confié ailleurs', () => {
   const o = 'http://127.0.0.1:54321';
   const j = 'cd'.repeat(32);
   const vers = (u, entetes = { Accept: '*/*' }) => politique.entetesCockpit(u, entetes, o, j);
@@ -210,7 +210,7 @@ test('bureau : environnement du serveur sans ELECTRON_*', () => {
   assert.deepEqual(env, { PATH: 'x', CLAUDE_CONFIG_DIR: 'y' });
 });
 
-test('bureau : Node du serveur trouvé à des chemins fixes d\'abord (Windows : Program Files avant le PATH, audit P1-3 ; Mac : Homebrew avant le PATH)', () => {
+test('bureau : Node du serveur trouvé à des chemins fixes d\'abord (Windows : Program Files avant le PATH ; Mac : Homebrew avant le PATH)', () => {
   const win = politique.candidatsNode({ plateforme: 'win32', env: { PATH: 'C:\\outils;relatif;C:\\Program Files\\nodejs', ProgramFiles: 'C:\\Program Files', LOCALAPPDATA: 'C:\\Users\\l\\AppData\\Local' }, maison: 'C:\\Users\\l' });
   assert.deepEqual(win.slice(0, 3), ['C:\\Program Files\\nodejs\\node.exe', 'C:\\Users\\l\\AppData\\Local\\Programs\\nodejs\\node.exe', 'C:\\outils\\node.exe']);
   assert.equal(win.filter((c) => c === 'C:\\Program Files\\nodejs\\node.exe').length, 1, 'sans doublon');
@@ -226,7 +226,7 @@ test('bureau : Node du serveur trouvé à des chemins fixes d\'abord (Windows : 
   assert.throws(() => politique.trouverNode({ plateforme: 'darwin', env: {}, maison: '/Users/user', existe: () => false }), /Node\.js introuvable/);
 });
 
-test('bureau : Node 22.12 minimum, Node de creer-app-macos.sh (KAONA_NODE) en premier et son dossier dans le PATH des sessions (audit P2-1, P2-5)', () => {
+test('bureau : Node 22.12 minimum, Node de creer-app-macos.sh (KAONA_NODE) en premier et son dossier dans le PATH des sessions', () => {
   for (const [v, ok] of [['v22.12.0', true], ['22.12.0', true], ['v22.11.9', false], ['v20.18.0', false], ['v23.0.0', true], ['v24.1.2', true], ['v22.13.1', true], ['n’importe quoi', false]]) {
     assert.equal(politique.versionNodeSuffisante(v), ok, v);
   }
@@ -289,7 +289,7 @@ test('macOS : claude cherché aux chemins du Mac, pas de console externe, ouvert
   assert.ok(noyau.candidatsClaude({ plateforme: 'win32', maison: 'C:\\Users\\l' }).every((c) => c.endsWith('claude.exe')));
   assert.throws(() => noyau.trouverTerminal({ plateforme: 'darwin' }), (e) => e.statut === 501 && /terminal intégré/.test(e.message));
   assert.deepEqual(noyau.commandeOuvrir('https://gemini.google.com/app', 'darwin'), { exe: '/usr/bin/open', args: ['https://gemini.google.com/app'] });
-  // (08/12, audit P1-3) rundll32 par son chemin absolu, jamais par le PATH ou le dossier courant.
+  // rundll32 par son chemin absolu, jamais par le PATH ou le dossier courant.
   assert.deepEqual(noyau.commandeOuvrir('https://gemini.google.com/app', 'win32'), { exe: path.win32.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'rundll32.exe'), args: ['url.dll,FileProtocolHandler', 'https://gemini.google.com/app'] });
   assert.ok(path.win32.isAbsolute(noyau.RUNDLL32) && /\\System32\\rundll32\.exe$/i.test(noyau.RUNDLL32));
   assert.equal(noyau.refusModeLocal({ platform: 'darwin', env: {}, existe: () => false }), null);
@@ -436,7 +436,7 @@ test('coquille : canal IPC en liste fermée (état, quitter confirmé, refus san
   const journal = [];
   const jeton = 'ef'.repeat(32);
   serveurCockpit.brancherCoquille({ arreter: (r) => arrets.push(r), terminaux: { nbVivantes: () => actifs }, origine: 'http://127.0.0.1:5555', jeton }, canal, { journal: (l) => journal.push(l), pid: 42 });
-  // (08/12, audit P1-1) Le jeton part à la coquille par ce canal IPC Node (jamais à la page), et rien d'autre.
+  // Le jeton part à la coquille par ce canal IPC Node (jamais à la page), et rien d'autre.
   assert.deepEqual(envois.shift(), { t: 'pret', origine: 'http://127.0.0.1:5555', pid: 42, jeton });
   canal.emit('message', { t: 'etat' });
   assert.deepEqual(envois.shift(), { t: 'etat', terminaux: 2 });
@@ -470,7 +470,7 @@ test('coquille : vrai serveur et vrai pseudo-terminal, confirmation, puis décon
     const get = (chemin) => new Promise((ok, ko) => http.get({ host: '127.0.0.1', port: u.port, path: chemin, headers: { Host: u.host } }, (res) => {
       let t = ''; res.setEncoding('utf8'); res.on('data', (m) => { t += m; }); res.on('end', () => ok(t));
     }).on('error', ko));
-    // (08/12, audit P1-1) La page ne porte plus le jeton.
+    // La page ne porte plus le jeton.
     assert.ok(!(await get('/')).includes(jeton));
     const corps = JSON.stringify({ profil: 'essai', prompt: 'Objectif : essai de la coquille.' });
     const statut = await new Promise((ok, ko) => {
@@ -593,7 +593,7 @@ test('Electron : essai réel (isolation, une seule page sans pont, session limit
     assert.ok(ligne, `résultat absent : ${sortie.slice(-500)}`);
     const r = JSON.parse(ligne.slice('RESULTAT '.length));
     assert.equal(r.erreur, undefined, r.erreur);
-    // (08/12, audit P1-1) Jeton reçu par la coquille, absent de la page, des cookies et de /sante ; la page joint l'API
+    // Jeton reçu par la coquille, absent de la page, des cookies et de /sante ; la page joint l'API
     // et le WebSocket (en-tête posé par la session, un faux jeton de la page remplacé) ; sans la coquille, 403.
     assert.equal(r.jetonRecu, true);
     assert.equal(r.jetonDansPage, false);

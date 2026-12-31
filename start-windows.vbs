@@ -49,11 +49,11 @@ If Not navigateur And fso.FileExists(electron) Then
   WScript.Quit 0
 End If
 
-' (Audit P1-3) Le Node de C:\Program Files\nodejs d'abord ; le PATH seulement s'il n'y est pas.
+' Le Node de C:\Program Files\nodejs d'abord ; le PATH seulement s'il n'y est pas.
 nodeExe = sh.ExpandEnvironmentStrings("%ProgramFiles%") & "\nodejs\node.exe"
 If Not fso.FileExists(nodeExe) Then nodeExe = "node"
 
-' (Audit P2-1) Node.js 22.12 ou plus : Electron 45 l'exige. Code 0 = assez recent ; 1 = trop ancien ; autre = introuvable.
+' Node.js 22.12 ou plus : Electron 45 l'exige. Code 0 = assez recent ; 1 = trop ancien ; autre = introuvable.
 On Error Resume Next
 verif = sh.Run("""" & nodeExe & """ -e ""const [a,b]=process.versions.node.split('.').map(Number);process.exit(a>22||(a===22&&b>=12)?0:1)""", 0, True)
 If Err.Number = 0 And verif = 1 Then

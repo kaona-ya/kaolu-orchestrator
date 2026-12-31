@@ -4,7 +4,7 @@
 // - Refuse de démarrer hors d'un poste Windows ou macOS (autre système, conteneur, NODE_ENV=production).
 // - Écoute seulement sur 127.0.0.1, port éphémère choisi par le système ; un appelant qui ne vient pas
 //   de 127.0.0.1 est refusé.
-// - Jeton de session en mémoire, exigé sur toutes les routes /api et le WebSocket. (08/12, audit P1-1) Il n'est plus
+// - Jeton de session en mémoire, exigé sur toutes les routes /api et le WebSocket. Il n'est plus
 //   jamais écrit dans la page : l'application de bureau le pose elle-même (en-tête X-Lanceur-Jeton, par sa session
 //   Electron, vers l'origine exacte du serveur) ; en mode navigateur, l'adresse ouverte porte un secret d'ouverture à
 //   usage unique, échangé contre un cookie de session HttpOnly; SameSite=Strict (voir noyau.authentifierRequete).
@@ -104,7 +104,7 @@ const VIE_MIN_NAVIGATEUR_MS = 3000;
 const GRACE_TERMINAUX_MS = 15000;
 const ID_TERMINAL = /^[0-9a-f]{16}$/;
 const CIBLES = ['console', 'cockpit'];
-// (08/12, audit P1-1) Mode navigateur : secret d'ouverture (64 hex, une seule fois, 2 minutes), échangé sur GET / contre
+// Mode navigateur : secret d'ouverture (64 hex, une seule fois, 2 minutes), échangé sur GET / contre
 // le cookie de session `kaona_orchestrator_<port>` (port dans le nom : les cookies de 127.0.0.1 ne distinguent pas les ports).
 // Une seconde fenêtre (second double-clic) obtient le sien par POST /reprise, avec le secret de reprise d'instance.json
 // (dossier des tâches, ACL de l'utilisateur seul), jamais depuis un navigateur.
@@ -372,7 +372,7 @@ function demarrer({
   // Cloisonnement : jamais sur un serveur, dans une image ou en production, même par erreur.
   const refus = noyau.refusModeLocal();
   if (refus) return Promise.reject(new Error(`cockpit refusé : ${refus}`));
-  // (08/12, audit P1-2) Dossier des tâches créé et protégé (ACL) avant toute écriture ; sinon, pas de cockpit.
+  // Dossier des tâches créé et protégé (ACL) avant toute écriture ; sinon, pas de cockpit.
   try {
     noyau.securiserDossierTaches();
   } catch (e) {
@@ -458,7 +458,7 @@ function demarrer({
     journal(`[lanceur] purge des images impossible : ${e.message}`);
   }
   const jeton = crypto.randomBytes(32).toString('hex');
-  // (08/12, audit P1-1) Mode navigateur : valeur du cookie de session, secrets d'ouverture en cours (secret -> échéance)
+  // Mode navigateur : valeur du cookie de session, secrets d'ouverture en cours (secret -> échéance)
   // et secret de reprise (écrit dans instance.json, mode fenêtre seulement). Rien de cela n'atteint la page ni /sante.
   const valeurCookie = crypto.randomBytes(32).toString('hex');
   const reprise = crypto.randomBytes(32).toString('hex');
@@ -876,7 +876,7 @@ function demarrer({
     if (req.headers.host !== hote) return repondreJson(res, 421, { erreur: 'hôte refusé' });
     const url = new URL(req.url, origine);
 
-    // (08/12, audit P1-1) Mode navigateur : l'adresse ouverte par le cockpit porte un secret d'ouverture à usage unique,
+    // Mode navigateur : l'adresse ouverte par le cockpit porte un secret d'ouverture à usage unique,
     // échangé ici contre le cookie de session, puis renvoi vers / (le secret quitte la barre d'adresse et l'historique).
     // Un secret inconnu, déjà servi ou périmé : renvoi vers / sans cookie (la page dira de rouvrir le cockpit).
     if (req.method === 'GET' && url.pathname === '/' && url.searchParams.has('ouverture')) {
@@ -917,7 +917,7 @@ function demarrer({
         // (09/12) Thème (liste fermée sombre / clair) : posé de même avant le premier rendu, sans éclair de l'autre thème ;
         // la couleur de la barre (theme-color) suit, et la coquille de bureau y accorde les contrôles natifs de Windows.
         const theme = noyau.THEMES.includes(parametres.theme()) ? parametres.theme() : noyau.THEME_DEFAUT;
-        // (08/12, audit P1-1) Plus de jeton dans la page : seulement le nonce, la langue, le thème et le titre.
+        // Plus de jeton dans la page : seulement le nonce, la langue, le thème et le titre.
         contenu = contenu.replace('__NONCE__', nonce)
           .replace('<html lang="fr" data-theme="sombre">', `<html lang="${langue}" data-theme="${theme}">`)
           .replace(`<meta name="theme-color" content="${noyau.COULEURS_THEME.sombre}">`, `<meta name="theme-color" content="${noyau.COULEURS_THEME[theme]}">`)
@@ -1096,7 +1096,7 @@ function demarrer({
         }
         return repondreJson(res, 200, mobile.etat());
       }
-      // (Audit P2-1) Droits du téléphone : { repondre, lancer }, booléens. Retirer un droit vaut aussitôt, même si
+      // Droits du téléphone : { repondre, lancer }, booléens. Retirer un droit vaut aussitôt, même si
       // config.json refuse l'écriture ; en accorder un exige que config.json l'ait gardé.
       if (url.pathname === '/api/mobile/droits') {
         const d = lireJson(corps);
@@ -1264,8 +1264,8 @@ function journalFichier(fichier = FICHIER_JOURNAL) {
 //   reçus  { t: 'etat' }                               -> { t: 'etat', terminaux: <nombre de terminaux vivants> }
 //          { t: 'quitter', arreterTerminaux: bool }    -> arrêt propre ; refusé ({ t: 'refus', terminaux }) si des
 //                                                         terminaux tournent sans arreterTerminaux: true
-//   envoyé { t: 'pret', origine, pid, jeton }          l'adresse locale de la page et le jeton de session (08/12, audit
-//                                                      P1-1) : la coquille le pose elle-même sur les requêtes de sa
+//   envoyé { t: 'pret', origine, pid, jeton }          l'adresse locale de la page et le jeton de session :
+//                                                      la coquille le pose elle-même sur les requêtes de sa
 //                                                      session vers cette origine ; la page ne le reçoit plus
 // La coquille qui disparaît (fermée, plantée, tuée) coupe le canal : le cockpit arrête alors ses terminaux et s'arrête,
 // sans orphelin. Tout autre message est ignoré et noté au journal.
@@ -1344,7 +1344,7 @@ async function principal() {
   // Une instance tourne déjà : on lui ouvre une fenêtre de plus et on s'en va.
   const deja = await trouverInstance({ essai });
   if (deja) {
-    // (08/12, audit P1-1) La fenêtre de plus s'ouvre avec un secret d'ouverture demandé à l'instance (secret de reprise
+    // La fenêtre de plus s'ouvre avec un secret d'ouverture demandé à l'instance (secret de reprise
     // d'instance.json). Refus ou silence : une nouvelle instance démarre, comme sans fichier.
     const adresse = ouvrirNavigateur ? await demanderOuverture(deja) : null;
     if (adresse || !ouvrirNavigateur) {

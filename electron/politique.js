@@ -7,7 +7,7 @@
 // serveur et son WebSocket ; un lien vers un autre site part dans le navigateur par défaut (adresse http(s) publique
 // seulement). (07/12) La vue Gemini intégrée et sa session persist:gemini sont retirées : Google refuse la connexion
 // dans une vue embarquée ; Gemini Web s'ouvre dans le navigateur par défaut, par le serveur.
-// (08/12, audit P1-1) Le jeton de session n'est plus dans la page : le serveur le donne à la coquille (message « pret »
+// Le jeton de session n'est plus dans la page : le serveur le donne à la coquille (message « pret »
 // du canal IPC Node, entre les deux processus), et la session du cockpit le pose elle-même (en-tête X-Lanceur-Jeton,
 // webRequest.onBeforeSendHeaders) sur les requêtes vers l'origine exacte du serveur et son WebSocket, rien d'autre.
 // Ni le DOM, ni /sante, ni un preload ne le voient.
@@ -252,13 +252,13 @@ function permissionCockpit(permission, origineDemandeur, origine) {
 
 // Node du système (pas celui d'Electron) : node-pty reste chargé par le Node des tests, et aucune variable
 // ELECTRON_RUN_AS_NODE ne peut fuir vers claude.exe et les applications qu'il lance. Emplacements connus d'abord,
-// partout : sur le Mac, une application ouverte depuis le Finder n'a pas le PATH du shell ; (08/12, audit P1-3) sous
+// partout : sur le Mac, une application ouverte depuis le Finder n'a pas le PATH du shell ; sous
 // Windows, un node.exe posé dans un dossier du PATH modifiable par l'utilisateur ne passe plus avant celui de
 // C:\Program Files\nodejs. Le PATH ne sert qu'à défaut.
 function candidatsNode({ plateforme = process.platform, env = process.env, maison = require('os').homedir() } = {}) {
   const p = plateforme === 'win32' ? path.win32 : path.posix;
   const nom = plateforme === 'win32' ? 'node.exe' : 'node';
-  // (Audit P2-5) KAONA_NODE : le Node trouvé par creer-app-macos.sh (nvm, fnm, asdf, mise, Homebrew…), écrit dans
+  // KAONA_NODE : le Node trouvé par creer-app-macos.sh (nvm, fnm, asdf, mise, Homebrew…), écrit dans
   // l'application ; une application ouverte depuis le Finder n'a que le PATH minimal du système.
   const choisi = env.KAONA_NODE && p.isAbsolute(env.KAONA_NODE) ? [env.KAONA_NODE] : [];
   const fixes = plateforme === 'win32'
@@ -275,7 +275,7 @@ function trouverNode({ plateforme = process.platform, env = process.env, maison,
   return trouve;
 }
 
-// (Audit P2-1) Node.js 22.12.0 ou plus : le minimum d'Electron 45 (son installation charge un module ESM par require()).
+// Node.js 22.12.0 ou plus : le minimum d'Electron 45 (son installation charge un module ESM par require()).
 const NODE_MIN = Object.freeze([22, 12, 0]);
 function versionNodeSuffisante(version) {
   const m = /^v?(\d+)\.(\d+)\.(\d+)/.exec(String(version).trim());
@@ -287,7 +287,7 @@ function versionNodeSuffisante(version) {
 
 // Environnement du serveur : celui de la coquille, sans les variables propres à Electron (ELECTRON_RUN_AS_NODE…), qui
 // changeraient le comportement de toute application Electron lancée plus tard par Claude Code.
-// (Audit P2-5) Avec `node`, le dossier de ce Node passe en tête du PATH : les sessions voient le même Node que le
+// Avec `node`, le dossier de ce Node passe en tête du PATH : les sessions voient le même Node que le
 // serveur, donc un `claude` installé par npm (#!/usr/bin/env node) démarre aussi depuis une application du Finder.
 function envServeur(env = process.env, node = null, plateforme = process.platform) {
   const r = {};
@@ -307,7 +307,7 @@ function envServeur(env = process.env, node = null, plateforme = process.platfor
 function lireMessageServeur(m) {
   if (!m || typeof m !== 'object' || Array.isArray(m)) return null;
   const cles = Object.keys(m).sort().join(',');
-  // (08/12, audit P1-1) « pret » porte le jeton de session (64 hex), que la coquille pose elle-même sur ses requêtes.
+  // « pret » porte le jeton de session (64 hex), que la coquille pose elle-même sur ses requêtes.
   if (m.t === 'pret' && cles === 'jeton,origine,pid,t' && Number.isInteger(m.pid)) {
     try { return { t: 'pret', origine: validerOrigine(m.origine), pid: m.pid, jeton: validerJeton(m.jeton) }; } catch { return null; }
   }

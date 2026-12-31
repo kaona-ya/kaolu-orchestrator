@@ -2,7 +2,7 @@
 // Le serveur local du cockpit, vu de l'application de bureau : `node serveur.js --coquille`, un processus à part, lancé
 // par le Node du système (voir politique.trouverNode), avec un canal IPC. Aucune dépendance à Electron : les tests le
 // pilotent aussi depuis Node.
-// - La coquille reçoit l'origine du serveur (http://127.0.0.1:<port>) et, depuis le 08/12 (audit P1-1), le jeton de
+// - La coquille reçoit l'origine du serveur (http://127.0.0.1:<port>) et le jeton de
 //   session, par ce canal IPC Node (jamais la page) : sa session le pose sur les requêtes vers le serveur. Le jeton
 //   n'est ni écrit au journal, ni montré.
 // - Fermeture : la coquille demande le nombre de terminaux vivants ; s'il y en a, elle demande confirmation (boîte native),

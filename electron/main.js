@@ -28,7 +28,7 @@ const ICI = path.join(__dirname, '..');
 const ICONE_WINDOWS = path.join(ICI, 'icone.ico');
 const ICONE_MAC = path.join(__dirname, 'icone-mac.png');
 const RACCOURCI = path.join(ICI, 'Kaolu Orchestrator.lnk');
-// (Audit P1-2) Journaux dans le dossier des tâches (%LOCALAPPDATA%\KaonaOrchestrator\taches, ACL de l'utilisateur
+// Journaux dans le dossier des tâches (%LOCALAPPDATA%\KaonaOrchestrator\taches, ACL de l'utilisateur
 // seul), jamais dans %TEMP%.
 const JOURNAL = path.join(noyau.DOSSIER_TACHES, 'bureau.log');
 const JOURNAL_SERVEUR = path.join(noyau.DOSSIER_TACHES, 'lanceur.log');

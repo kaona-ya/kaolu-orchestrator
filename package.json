@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "private": true,
   "description": "Kaolu Orchestrator: a local desktop cockpit (Electron, Windows and macOS) for running several Claude Code CLI sessions side by side, with a web orchestrator (Gemini Web by default) planning the work. Local server on 127.0.0.1 only (optional mobile access, off by default, on the Tailscale address only); no API key stored.",
-  "license": "MIT",
+  "license": "GPL-3.0-only",
   "main": "electron/main.js",
   "engines": {
     "node": ">=22.12.0"

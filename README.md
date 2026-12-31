@@ -13,7 +13,7 @@
   <img alt="Node.js 22.12+" src="https://img.shields.io/badge/node-%E2%89%A5%2022.12-2b2b2b?style=flat-square">
   <img alt="Electron 45" src="https://img.shields.io/badge/electron-45-2b2b2b?style=flat-square">
   <img alt="Local server on 127.0.0.1" src="https://img.shields.io/badge/server-127.0.0.1%20only-2b2b2b?style=flat-square">
-  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-2b2b2b?style=flat-square"></a>
+  <a href="LICENSE"><img alt="GPL-3.0 license" src="https://img.shields.io/badge/license-GPL--3.0-2b2b2b?style=flat-square"></a>
 </p>
 
 | Home: review the batch, then launch | Tasks: orders and repositories |
@@ -275,7 +275,12 @@ The interface uses the Kaolu design tokens and the Inter typeface, served by the
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+Copyright (C) 2026 Kaolu Orchestrator
+
+Kaolu Orchestrator is free software under the [GNU General Public License, version 3](LICENSE) (`GPL-3.0-only`):
+use it, read its code, change it and share it, changed or not. If you distribute your version, give its source code
+too, under the same license. The bundled xterm.js keeps its [MIT license](public/vendor/xterm/LICENSE) and the Inter
+typeface its [SIL Open Font License](public/fonts/OFL.txt).
 
 ---
 
@@ -386,4 +391,10 @@ Windows, `0700` sur Mac) et n'est jamais dans le dépôt Git.
 
 ### Licence
 
-MIT — voir [LICENSE](LICENSE).
+Copyright (C) 2026 Kaolu Orchestrator
+
+Kaolu Orchestrator est un logiciel libre, sous [licence publique générale GNU, version 3](LICENSE) (`GPL-3.0-only`) :
+tu peux l'utiliser, lire son code, le modifier et le redistribuer, modifié ou non. Si tu distribues ta version, donne
+aussi son code source, sous la même licence. xterm.js, fourni avec l'appli, garde sa
+[licence MIT](public/vendor/xterm/LICENSE), et la police Inter sa
+[licence SIL OFL](public/fonts/OFL.txt).
